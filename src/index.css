@@ -1,0 +1,299 @@
+@import "tailwindcss";
+
+:root {
+  --wine: #72001d;
+  --red: #c50032;
+  --rose: #a66275;
+  --berry: #872e47;
+  --ink: #292929;
+  --paper: #f5f3f7;
+  --white: #fdfdfd;
+  --blush: #efe5e7;
+  --border: #e3c7ce;
+  --muted: #5c5c5c;
+  --soft: #e4cbd2;
+  --boost: #ffd75e;
+  --boost-ink: #573b00;
+  --green: #4caf50;
+  --green-ink: #0c2b0e;
+}
+
+/* Keep base element resets inside @layer base so Tailwind v4 utility classes
+   always win over base defaults. */
+@layer base {
+  * {
+    box-sizing: border-box;
+  }
+
+  html,
+  body {
+    margin: 0;
+    padding: 0;
+    font-family: "Plus Jakarta Sans", "Vazirmatn", system-ui, -apple-system, "Segoe UI", sans-serif;
+    background: var(--paper);
+    color: var(--ink);
+    font-synthesis: none;
+    -webkit-font-smoothing: antialiased;
+    overflow-x: hidden;
+  }
+
+  html[lang="fa"],
+  html[dir="rtl"],
+  html[lang="fa"] body,
+  html[dir="rtl"] body {
+    font-family: "Vazirmatn", "Plus Jakarta Sans", system-ui, sans-serif;
+    line-height: 1.6;
+  }
+
+  @media (min-width: 600px) {
+    body {
+      background: #e9e3e8;
+    }
+  }
+
+  button {
+    font-family: inherit;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+    touch-action: manipulation;
+  }
+
+  button:disabled {
+    cursor: default;
+  }
+
+  button:focus-visible {
+    outline: 2.5px solid #0075a3;
+    outline-offset: 3px;
+  }
+
+  [tabindex="-1"]:focus {
+    outline: none;
+  }
+}
+
+.tpf-display {
+  font-family: "Plus Jakarta Sans", "Vazirmatn", system-ui, sans-serif;
+  font-weight: 800;
+  text-transform: uppercase;
+  line-height: 1.06;
+  letter-spacing: -0.01em;
+}
+
+html[lang="fa"] .tpf-display,
+html[dir="rtl"] .tpf-display {
+  font-family: "Vazirmatn", "Plus Jakarta Sans", system-ui, sans-serif;
+  text-transform: none;
+  letter-spacing: 0;
+  line-height: 1.28;
+}
+
+.tpf-fa {
+  font-family: "Vazirmatn", system-ui, sans-serif;
+  direction: rtl;
+  unicode-bidi: isolate;
+  line-height: 1.65;
+}
+
+/* Isolated LTR numeric token safe against RTL flipping & translation plugins */
+.tpf-num {
+  direction: ltr;
+  unicode-bidi: isolate;
+  font-variant-numeric: tabular-nums;
+}
+
+.tpf-play-surface {
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  touch-action: manipulation;
+}
+
+.tpf-app-shell {
+  max-width: 430px;
+  width: 100%;
+  min-height: 100svh;
+  margin: 0 auto;
+  background: var(--paper);
+  position: relative;
+  overflow-x: hidden;
+}
+
+@media (min-width: 600px) {
+  .tpf-app-shell {
+    box-shadow: 0 0 36px rgba(41, 0, 27, 0.14);
+  }
+}
+
+.tpf-screen {
+  min-height: 100svh;
+  display: flex;
+  flex-direction: column;
+  padding: calc(env(safe-area-inset-top, 0px) + 18px) 16px calc(env(safe-area-inset-bottom, 0px) + 20px);
+}
+
+.tpf-screen-compact {
+  min-height: 100svh;
+  display: flex;
+  flex-direction: column;
+  padding: calc(env(safe-area-inset-top, 0px) + 12px) 16px calc(env(safe-area-inset-bottom, 0px) + 14px);
+}
+
+@media (max-width: 360px) {
+  .tpf-screen,
+  .tpf-screen-compact {
+    padding-left: 12px;
+    padding-right: 12px;
+  }
+}
+
+/* Subtle architectural circles behind Start Screen content */
+.tpf-start-screen {
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+  padding-top: calc(env(safe-area-inset-top, 0px) + 24px);
+}
+
+.tpf-start-screen::before,
+.tpf-start-screen::after {
+  content: "";
+  position: absolute;
+  z-index: 0;
+  background: rgba(255, 255, 255, 0.055);
+  border-radius: 50%;
+  width: 360px;
+  height: 360px;
+  pointer-events: none;
+}
+
+.tpf-start-screen::before {
+  top: -150px;
+  inset-inline-end: -150px;
+}
+
+.tpf-start-screen::after {
+  inset-inline-start: -130px;
+  bottom: -120px;
+}
+
+/* Station disk subtle inner depth */
+.tpf-disk-depth {
+  box-shadow:
+    inset 0 2px 5px rgba(255, 255, 255, 0.24),
+    inset 0 -3px 6px rgba(0, 0, 0, 0.2),
+    0 4px 12px rgba(114, 0, 29, 0.22);
+}
+
+/* Station SVG working animations driven by CSS custom properties */
+.tpf-tomato,
+.tpf-press,
+.tpf-truck,
+.tpf-wheel {
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+.tpf-tomato {
+  transform-origin: 50% 88%;
+}
+
+.tpf-stirrer {
+  transform-box: fill-box;
+  transform-origin: 50% 0%;
+}
+
+.tpf-ring {
+  background: conic-gradient(var(--red) calc(var(--p, 0) * 1%), rgba(114, 0, 29, 0.14) 0);
+}
+
+.tpf-stn.is-overclocked .tpf-disk {
+  background-color: var(--boost) !important;
+  box-shadow:
+    inset 0 2px 5px rgba(255, 255, 255, 0.45),
+    inset 0 -3px 6px rgba(138, 92, 0, 0.22),
+    0 4px 14px rgba(255, 215, 94, 0.45);
+}
+
+.tpf-stn.is-overclocked .tpf-oc-badge {
+  display: grid;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .tpf-stn.is-working .tpf-tomato {
+    transform: scale(calc(0.7 + 0.3 * var(--job-phase, 0)));
+  }
+  .tpf-stn.is-working .tpf-stirrer {
+    transform: rotate(calc(28deg * var(--job-sway, 0)));
+  }
+  .tpf-stn.is-working .tpf-press {
+    transform: translateY(calc(5px * var(--job-stroke, 0)));
+  }
+  .tpf-stn.is-working .tpf-truck {
+    transform: translateX(calc(3px * var(--job-stroke, 0)));
+  }
+  .tpf-stn.is-working .tpf-wheel {
+    transform: rotate(calc(1turn * var(--job-phase, 0)));
+  }
+}
+
+@keyframes tpf-fx-up {
+  from {
+    transform: translate(-50%, 0);
+    opacity: 1;
+  }
+  to {
+    transform: translate(-50%, -46px);
+    opacity: 0;
+  }
+}
+
+.tpf-fx-float {
+  animation: tpf-fx-up 0.9s ease-out forwards;
+}
+
+/* Subtle urgency pulse when timeLeft <= 5s */
+@keyframes tpf-time-urgent {
+  0%,
+  100% {
+    box-shadow: 0 0 0 0 rgba(255, 215, 94, 0.65);
+  }
+  50% {
+    box-shadow: 0 0 0 4px rgba(255, 215, 94, 0.25);
+  }
+}
+
+.tpf-time-urgent {
+  background-color: #a8002a !important;
+  box-shadow: 0 0 0 2px #ffd75e;
+  animation: tpf-time-urgent 0.85s ease-in-out infinite;
+}
+
+/* 1.5s Shop unlock countdown progress bar */
+@keyframes tpf-unlock-sweep {
+  from {
+    transform: scaleX(1);
+  }
+  to {
+    transform: scaleX(0);
+  }
+}
+
+.tpf-unlock-bar {
+  transform-origin: left center;
+  animation: tpf-unlock-sweep 1.5s linear forwards;
+}
+
+html[dir="rtl"] .tpf-unlock-bar {
+  transform-origin: right center;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+  }
+}

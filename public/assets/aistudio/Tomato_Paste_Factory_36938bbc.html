@@ -1,0 +1,916 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Tomato Paste Factory</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#72001d">
+<meta name="description" content="Run a tomato paste factory: a farm, a cooker, packaging and delivery trucks fill timed orders. Overclock stations, upgrade them between waves, chase the leaderboard.">
+<style>
+:root{
+ --wine:#72001d;--red:#c50032;--rose:#a66275;--berry:#872e47;--ink:#292929;
+ --paper:#f5f3f7;--white:#fdfdfd;--blush:#efe5e7;--border:#e3c7ce;--muted:#777;
+ --soft:#e4cbd2;--boost:#ffd75e;--boost-ink:#674700;--green:#4caf50;
+ font-family:system-ui,-apple-system,"Segoe UI",sans-serif;color:var(--ink);background:var(--paper);font-synthesis:none
+}
+*{box-sizing:border-box}body,h1,h2,h3,p{margin:0}
+button{font:inherit;cursor:pointer;color:inherit;-webkit-tap-highlight-color:transparent;touch-action:manipulation}
+button:disabled{cursor:default}
+button:focus-visible{outline:2px solid #0075a3;outline-offset:3px}
+[tabindex="-1"]:focus{outline:none}
+[hidden]{display:none!important}
+.display{font-family:"Arial Black",Arial,sans-serif;font-weight:900;text-transform:uppercase;line-height:1.05;letter-spacing:.01em}
+.fa{display:block;width:fit-content;color:var(--muted);font-size:12px}
+.wine{background:var(--wine);color:var(--white)}.wine .fa{color:var(--soft)}
+.dark{background:var(--ink);color:var(--white)}.dark .fa{color:var(--soft)}
+.icon{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;vertical-align:middle;flex:none}
+.icon.fill{fill:currentColor;stroke:none}
+.mark{width:20px;height:30px;fill:currentColor;flex:none}
+.sicon{width:24px;height:24px;flex:none}
+#app{max-width:430px;min-height:100svh;margin:auto;background:var(--paper)}
+.screen{min-height:100svh;display:flex;flex-direction:column;padding:calc(env(safe-area-inset-top,0px) + 24px) 16px calc(env(safe-area-inset-bottom,0px) + 28px)}
+@media(min-width:600px){body{background:#e9e3e8}#app{box-shadow:0 0 36px #29001b20}}
+
+/* buttons */
+.pill{display:block;width:100%;min-height:52px;border:1.5px solid transparent;border-radius:50px;background:var(--red);color:#fff;font-size:14px;font-weight:800;letter-spacing:.06em;text-transform:uppercase}
+.pill:disabled{background:var(--blush);color:var(--muted)}
+.pill.light{background:var(--white);color:var(--wine)}
+.pill.outline{background:transparent;border-color:currentColor;color:inherit}
+.round{border:0;border-radius:50%;background:var(--blush);color:var(--wine);width:36px;height:36px;display:grid;place-items:center;flex:none}
+.round:disabled{opacity:.45}
+.time-controls button:disabled{opacity:.3}
+.actions{display:grid;gap:12px;margin-top:auto;padding-top:20px}
+
+/* start */
+.start{position:relative;overflow:hidden;padding-top:calc(env(safe-area-inset-top,0px) + 28px)}
+.start::before,.start::after{content:"";position:absolute;z-index:-1;background:var(--white);border-radius:50%;width:380px;height:380px;pointer-events:none}
+.start::before{top:-150px;left:calc(100% - 210px)}
+.start::after{left:-130px;bottom:-110px}
+.brand{display:flex;align-items:center;gap:10px}
+.brand b{display:block;font-size:15px}.brand small{display:block;font-size:11px;color:var(--soft);letter-spacing:.14em}
+.start-content{margin-top:auto;padding-top:48px}
+.start h1{font-size:clamp(30px,9.4vw,38px)}
+.tagline{margin:14px 0 6px;font-size:11px;font-weight:700;letter-spacing:.22em;text-transform:uppercase}
+.start .fa{font-size:14px}
+.start .actions{margin-top:44px}
+
+/* game header + hud */
+.ghead{display:flex;gap:8px;align-items:center;min-height:40px}
+.ghead .brand{margin-right:auto;color:var(--wine)}
+.ghead .brand .display{font-size:11px;white-space:nowrap}
+.ghead .brand small{font-size:9px;letter-spacing:.16em}
+.hud{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-top:14px}
+.metric{border:1px solid var(--border);border-radius:13px;background:var(--white);padding:8px 10px;min-width:0}
+.metric span{display:block;color:var(--muted);font-size:9px;font-weight:650;letter-spacing:.11em;text-transform:uppercase}
+.metric b{font-size:19px;line-height:1.35;font-variant-numeric:tabular-nums;white-space:nowrap}
+.metric.time{background:var(--red);color:#fff;border-color:transparent}
+.metric.time span{color:#fff}
+.metric.met{background:var(--green);border-color:transparent}
+.metric.met span{color:var(--boost-ink)}
+
+/* factory arc — a larger station board with its ribbon aligned to the station centers */
+.factory{position:relative;height:300px;margin-top:6px;overflow:hidden}
+.ribbon{position:absolute;top:78px;left:50%;transform:translateX(-50%);width:458px;height:458px;border:61px solid var(--blush);border-radius:50%;pointer-events:none}
+.stn{position:absolute;transform:translateX(-50%);z-index:1;border:0;background:none;padding:0;display:grid;justify-items:center;gap:5px}
+.c0{left:14%}.c1{left:37%}.c2{left:63%}.c3{left:86%}
+.ring{display:block;border-radius:50%;padding:4px;background:conic-gradient(var(--red) calc(var(--p,0)*1%),#72001d1f 0)}
+.disk{position:relative;border-radius:50%;background:var(--c);color:#fff;width:var(--size,50px);height:var(--size,50px);display:grid;place-items:center;box-shadow:0 4px 12px #72001d38}
+.stn.oc .disk{background:var(--boost);box-shadow:0 4px 12px #72001d38}
+.disk .sicon{width:calc(var(--size,50px)*.55);height:calc(var(--size,50px)*.55)}
+.tomato,.press,.truck,.wheel{transform-box:fill-box;transform-origin:center}
+.tomato{transform-origin:50% 88%}
+.stirrer{transform-box:fill-box;transform-origin:50% 0%}
+.badge{position:absolute;top:-5px;right:-7px;width:22px;height:22px;border:2px solid var(--white);border-radius:50%;background:var(--red);color:#fff;display:none;place-items:center}
+.badge .icon{width:12px;height:12px}
+.stn.oc .badge{display:grid}
+.cap{font-size:12.5px;font-weight:750;text-align:center;line-height:1.3;color:var(--ink)}
+.cap small{display:block;color:var(--muted);font-weight:600;font-variant-numeric:tabular-nums}
+/* a station's output buffer is drawn on the next station: items not yet processed there */
+.dotsrow{position:absolute;display:grid;justify-items:center;z-index:1;pointer-events:none}
+.d0{left:37%;top:52px;transform:translateX(-50%)}
+.d1{left:63%;top:52px;transform:translateX(-50%)}
+.d2{left:86%;top:101px;transform:translateX(-50%)}
+.dots{display:flex;gap:4px;direction:ltr}
+.dot{width:10px;height:10px;border:2px solid var(--muted);border-radius:50%;background:var(--paper)}
+.dot.on{background:var(--wine);border-color:var(--wine)}
+.flow{position:absolute;z-index:1;color:var(--wine);pointer-events:none;transform:translate(-50%,-50%)}
+.f0{left:25.5%;top:142px;transform:translate(-50%,-50%) rotate(-28deg)}
+.f1{left:50%;top:117px;transform:translate(-50%,-50%)}
+.f2{left:74.5%;top:142px;transform:translate(-50%,-50%) rotate(28deg)}
+.flow .icon{width:15px;height:15px}
+.fx{position:absolute;top:-4px;left:50%;transform:translateX(-50%);z-index:3;pointer-events:none;white-space:nowrap;background:var(--white);color:var(--wine);border:1.5px solid var(--border);border-radius:50px;padding:3px 10px;font-size:12px;font-weight:800;animation:fxup .9s ease-out forwards}
+.fx.no{color:#fff;background:var(--ink);border-color:var(--ink)}
+@keyframes fxup{to{transform:translate(-50%,-46px);opacity:0}}
+/* each station animates its own part while working */
+@media(prefers-reduced-motion:no-preference){
+ .stn.is-working .tomato{transform:scale(calc(.7 + .3*var(--job-phase,0)))}
+ .stn.is-working .stirrer{transform:rotate(calc(28deg*var(--job-sway,0)))}
+ .stn.is-working .press{transform:translateY(calc(5px*var(--job-stroke,0)))}
+ .stn.is-working .truck{transform:translateX(calc(3px*var(--job-stroke,0)))}
+ .stn.is-working .wheel{transform:rotate(calc(1turn*var(--job-phase,0)))}
+}
+
+/* charge hub + hint */
+.hubwrap{display:grid;justify-items:center}
+.hub{width:146px;height:146px;border:2px dashed var(--border);border-radius:50%;display:grid;place-items:center;margin-top:2px}
+.charges{display:flex;gap:10px}
+.charge{width:38px;height:38px;border:2px solid #b88b1a;border-radius:50%;background:var(--boost);color:var(--boost-ink);display:grid;place-items:center}
+.charge.empty{background:transparent;border:2px dashed var(--border);color:transparent}
+.charge .icon{width:17px;height:17px}
+.hubwrap .eyebrow{color:var(--wine);font-size:11px;font-weight:750;letter-spacing:.14em;text-transform:uppercase;margin-top:10px}
+.hint{margin-top:12px;background:var(--blush);border-radius:16px;padding:12px 14px;display:grid;gap:10px}
+.hrow{display:flex;gap:10px;align-items:flex-start}
+.hrow .icon{color:var(--wine);margin-top:2px}
+.hint h2{font-size:13px;color:var(--wine)}
+.hint p{font-size:12px;color:#5a4a4f;line-height:1.45}
+.timebar{height:8px;border-radius:5px;background:var(--soft);overflow:hidden}
+.timebar i{display:block;height:100%;border-radius:inherit;background:var(--red);width:100%}
+.timebar.met i{background:var(--boost-ink)}
+.hfoot{font-size:11.5px;color:var(--berry);font-weight:650}
+
+/* shop */
+.upgrades h1{font-size:clamp(26px,8vw,34px)}
+.upgrades header p{font-size:13px;color:var(--soft);margin:6px 0 2px}
+.eyebrow{font-size:10px;font-weight:750;letter-spacing:.15em;text-transform:uppercase}
+.upgrades>.eyebrow{margin:18px 0 10px;color:var(--soft)}
+.cards{display:grid;gap:10px}
+.card{border:2px solid transparent;border-radius:18px;background:var(--white);color:var(--ink);display:flex;align-items:center;gap:10px;min-height:74px;padding:10px 12px;text-align:left;width:100%}
+.card .disk{width:44px;height:44px;border-radius:50%;background:var(--c);color:#fff;display:grid;place-items:center;flex:none}
+.card b,.card small{display:block}
+.card b{font-size:14px;line-height:1.3}
+.card small{font-size:11px;color:var(--muted);font-variant-numeric:tabular-nums}
+.rarity{display:block;font-weight:800;font-size:10px;text-transform:uppercase;letter-spacing:.08em;color:var(--rarity)}
+.card-price{margin-left:auto;text-align:right;display:grid;gap:2px;flex:none}
+.card-price b{color:var(--wine);font-size:16px;font-variant-numeric:tabular-nums}
+.card-price .sel{display:none;color:var(--red);font-size:10px;font-weight:800;letter-spacing:.08em}
+.card[aria-pressed=true]{background:#f9e5ea;border-color:var(--red)}
+.card[aria-pressed=true] .sel{display:block}
+.card:disabled{opacity:.55}
+.empty-note{font-size:12px;color:var(--soft);margin:4px 0}
+.panel{background:var(--white);color:var(--ink);border-radius:18px;padding:12px 14px;margin-top:12px}
+.panel .time-top{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.time-top h2{font-size:14px;color:var(--wine)}
+.time-top p{font-size:12px;color:var(--muted);margin-top:3px}
+.time-controls{display:flex;align-items:center;gap:8px;flex:none}
+.time-controls b{min-width:34px;text-align:center;font-variant-numeric:tabular-nums}
+#time-price{color:var(--wine);font-weight:900;font-variant-numeric:tabular-nums}
+.shop-note{margin-top:12px;font-size:12px;color:var(--soft)}
+.upgrades .actions{gap:10px}
+
+/* leaderboard */
+.page-head{display:flex;gap:12px;align-items:center;margin-bottom:18px}
+.page-head h1{font-size:21px;color:var(--wine)}
+.filters{display:flex;gap:4px;border-radius:24px;background:var(--blush);padding:4px}
+.filters button{flex:1;border:0;border-radius:20px;background:none;font-size:12px;min-height:34px;color:var(--muted);font-weight:650}
+.filters button[aria-pressed=true]{background:var(--wine);color:#fff}
+.podium{margin:16px 10px 14px;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));align-items:end;gap:8px;text-align:center}
+.place{min-width:0;font-size:12px}
+.place .pd{display:grid;place-items:center;flex:none;margin:0 auto 4px;width:52px;height:52px;background:var(--station,var(--wine));border-radius:50%;color:#fff;font-family:"Arial Black",Arial,sans-serif;font-weight:900;font-size:22px}
+.place.first .pd{width:70px;height:70px;font-size:28px;background:var(--wine)}
+.place.second .pd{background:var(--ink)}
+.place.third .pd{background:var(--rose)}
+.place small{display:block;font-size:12px;color:var(--muted);margin:2px 0}
+.place b{display:block;font-size:13px}
+.pedestal{display:block;border-radius:12px;background:var(--blush);height:52px}
+.place.first .pedestal{height:82px;background:#e1cacf}
+.place.third .pedestal{height:38px}
+.rank-list{display:grid;gap:8px}
+.rank-row{display:flex;gap:12px;align-items:center;border:1px solid var(--border);background:var(--white);border-radius:14px;padding:11px 14px;font-size:13px;min-height:44px}
+.rank-row strong{color:var(--red);font-variant-numeric:tabular-nums}
+.rank-row span{flex:1;min-width:0}
+.rank-row small{color:var(--muted);font-variant-numeric:tabular-nums}
+.rank-row b{font-variant-numeric:tabular-nums}
+.rank-row.you{background:#f7e7eb;border-color:var(--red)}
+.empty-note2{font-size:12px;margin:14px 0;color:var(--muted);text-align:center}
+
+/* station details */
+.detail{border:1px solid var(--border);border-radius:18px;background:var(--white);padding:12px 14px;display:grid;gap:8px}
+.dhead{display:flex;gap:10px;align-items:center}
+.dhead .pd{width:40px;height:40px;border-radius:50%;background:var(--c);color:#fff;display:grid;place-items:center;font-family:"Arial Black",Arial,sans-serif;font-weight:900;font-size:16px;flex:none}
+.dhead h2{font-size:15px}
+.lv,.tag{display:inline-block;border-radius:50px;padding:2px 9px;font-size:10px;font-weight:800;letter-spacing:.06em;vertical-align:middle}
+.lv{background:var(--blush);color:var(--wine);margin-left:6px}
+.tag{background:var(--red);color:#fff;margin-left:6px}
+.detail>p{font-size:12.5px;color:var(--muted)}
+.rates{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.rate span{display:block;color:var(--muted);font-size:9px;font-weight:650;letter-spacing:.11em;text-transform:uppercase}
+.rate b{display:block;font-size:14px;font-variant-numeric:tabular-nums}
+.rate i{display:block;height:4px;border-radius:3px;background:var(--blush);margin-top:4px;overflow:hidden}
+.rate i::before{content:"";display:block;height:100%;width:var(--w,0%);border-radius:inherit;background:var(--wine)}
+.rate.oc i::before{background:var(--red)}
+.dfoot{font-size:12px;color:var(--muted);margin-top:14px}
+
+/* game over */
+.gameover{padding-top:calc(env(safe-area-inset-top,0px) + 64px)}
+.gameover h1{font-size:clamp(38px,12vw,48px)}
+.gameover .fa{margin-top:8px;font-size:15px}
+.score{margin-top:26px;padding:20px;background:var(--white);border-radius:20px;color:var(--ink)}
+.score .eyebrow{color:var(--muted)}
+.score-value{display:block;color:var(--wine);font-size:clamp(34px,11vw,46px);margin:12px 0 16px;overflow-wrap:anywhere}
+.score-stats{display:flex;justify-content:space-between;gap:8px}
+.score-stats b{display:block;font-size:21px;font-variant-numeric:tabular-nums}
+.score-stats small{display:block;font-size:10px;letter-spacing:.1em;color:var(--muted);text-transform:uppercase}
+
+@media(max-width:360px){
+ .screen{padding-left:12px;padding-right:12px}
+ .metric{padding-inline:6px}.metric b{font-size:15px}
+}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+/* tutorial overlay */
+.tutorial-overlay{
+  position:fixed;inset:0;background:rgba(10,6,10,.72);z-index:60;
+  display:flex;flex-direction:column;align-items:center;justify-content:flex-end;
+  pointer-events:auto;opacity:0;transition:opacity .2s;padding-bottom:calc(env(safe-area-inset-bottom,0px) + 16px)
+}
+.tutorial-overlay.visible{opacity:1}
+.tutorial-highlight{
+  position:absolute;z-index:61;border:3px solid var(--boost);
+  border-radius:10px;box-shadow:0 0 0 4px var(--boost),0 0 18px var(--boost);
+  pointer-events:none;background:rgba(255,255,255,.06)
+}
+.tutorial-text{
+  position:relative;z-index:62;background:var(--white);color:var(--ink);
+  border-radius:16px;padding:16px 20px;max-width:270px;pointer-events:auto;
+  border:1.5px solid var(--wine);box-shadow:0 8px 32px rgba(0,0,0,.35);text-align:center;
+  margin:12px 16px
+}
+.tutorial-text h3{margin:0 0 8px;font-size:15px;color:var(--wine)}
+.tutorial-text p{margin:0 0 14px;font-size:13px;line-height:1.5}
+.tutorial-next{width:100%}
+</style>
+</head>
+<body>
+<svg xmlns="http://www.w3.org/2000/svg" width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="mark" viewBox="0 0 24 36"><path d="M2 3h20l-8 15 8 15H2l8-15Z"/></symbol>
+  <symbol id="bolt" viewBox="0 0 24 24"><path d="M13 2 3 14h8l-1 8 11-13h-8Z"/></symbol>
+  <symbol id="sound" viewBox="0 0 24 24"><path d="M4 9h4l5-4v14l-5-4H4zM17 9a4 4 0 0 1 0 6"/></symbol>
+  <symbol id="mute" viewBox="0 0 24 24"><path d="M4 9h4l5-4v14l-5-4H4zM17 10l4 4m0-4-4 4"/></symbol>
+  <symbol id="trophy" viewBox="0 0 24 24"><path d="M7 3h10v5a5 5 0 0 1-10 0zM7 5H3v2a4 4 0 0 0 4 4m10-6h4v2a4 4 0 0 1-4 4m-5 2v5m-4 3h8m-10 0h12"/></symbol>
+  <symbol id="back" viewBox="0 0 24 24"><path d="m14 6-6 6 6 6"/></symbol>
+  <symbol id="next" viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></symbol>
+  <symbol id="plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+  <symbol id="minus" viewBox="0 0 24 24"><path d="M5 12h14"/></symbol>
+  <symbol id="clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></symbol>
+  <symbol id="info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5m0-8v.2"/></symbol>
+</svg>
+<main id="app">
+
+  <section id="start" class="screen start wine" aria-labelledby="start-title">
+    <div class="brand"><svg class="mark" aria-hidden="true"><use href="#mark"/></svg><div><b>Gamein 8</b><small>2027</small></div></div>
+    <div class="start-content">
+      <h1 id="start-title" class="display" tabindex="-1">Tomato<br>Paste<br>Factory</h1>
+      <p class="tagline">Play · Compete · Connect</p>
+      <p class="fa">شبیه‌سازی کارخانهٔ رب گوجه‌فرنگی</p>
+      <div class="actions">
+        <button class="pill light" data-action="play">Play</button>
+        <button class="pill outline" data-action="board">Leaderboard</button>
+        <button class="pill outline" data-action="howto">How to play</button>
+      </div>
+    </div>
+  </section>
+
+  <section id="game" class="screen" aria-label="Factory simulation" hidden>
+    <header class="ghead">
+      <div class="brand" tabindex="-1"><svg class="mark" aria-hidden="true"><use href="#mark"/></svg><div><b class="display">Factory Simulation</b><small>Tomato paste</small></div></div>
+      <button class="round" id="sound-button" data-action="sound" aria-label="Mute"><svg class="icon" aria-hidden="true"><use href="#sound"/></svg></button>
+      <button class="round" data-action="board" aria-label="Leaderboard"><svg class="icon" aria-hidden="true"><use href="#trophy"/></svg></button>
+      <button class="round" data-action="howto" aria-label="Tutorial"><svg class="icon" aria-hidden="true"><use href="#info"/></svg></button>
+    </header>
+    <div class="hud">
+      <div class="metric"><span>Wave</span><b id="hud-wave">1</b></div>
+      <div class="metric"><span>Money</span><b id="hud-money">$20</b></div>
+      <div class="metric" id="hud-orders-card"><span id="hud-orders-label">Orders</span><b id="hud-orders" dir="ltr">0/5</b></div>
+      <div class="metric time"><span>Time</span><b id="hud-time">20s</b></div>
+    </div>
+    <div id="factory" class="factory"></div>
+    <div class="hubwrap"><div class="hub"><div id="charges" class="charges" aria-hidden="true"></div></div><p id="charge-label" class="eyebrow"></p></div>
+    <p id="boost-status" class="fa" role="status" style="position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap"></p>
+  </section>
+
+  <section id="shop" class="screen upgrades wine" aria-labelledby="shop-title" hidden>
+    <header>
+      <h1 id="shop-title" class="display" tabindex="-1"></h1>
+      <p id="shop-summary"></p>
+      <span class="fa">ارتفاع خود را انتخاب کنید</span>
+    </header>
+    <div class="panel" style="margin-top:14px;display:flex;justify-content:space-between;align-items:center;gap:12px">
+      <div><span class="eyebrow" style="color:var(--muted)">Your money</span><strong id="shop-money" style="display:block;color:var(--wine);font-size:28px;font-weight:900;font-variant-numeric:tabular-nums"></strong></div>
+      <p style="text-align:right;font-size:12px;color:var(--muted)">Left after buying<br><b id="shop-remaining" style="color:var(--wine);font-size:15px;font-variant-numeric:tabular-nums"></b></p>
+    </div>
+    <p class="eyebrow" style="margin:16px 0 10px;color:var(--soft)">Pick any upgrades you can afford</p>
+    <div id="cards" class="cards"></div>
+    <section class="panel">
+      <div class="time-top">
+        <div><h2>Permanent time</h2><p>Next second: <strong id="time-price"></strong></p></div>
+        <div class="time-controls"><button class="round" id="time-minus" data-action="time-minus" aria-label="Remove one second"><svg class="icon" aria-hidden="true"><use href="#minus"/></svg></button><b id="time-selected">0s</b><button class="round" id="time-plus" data-action="time-plus" aria-label="Add one second"><svg class="icon" aria-hidden="true"><use href="#plus"/></svg></button></div>
+      </div>
+    </section>
+    <p id="next-wave" class="shop-note"></p>
+    <div class="actions"><button class="pill" id="confirm-shop" data-action="buy" disabled>Confirm purchase</button><button class="pill outline" data-action="skip">Continue without buying</button></div>
+  </section>
+
+  <section id="leaderboard" class="screen" aria-labelledby="board-title" hidden>
+    <header class="page-head"><button class="round" data-action="back" aria-label="Back"><svg class="icon" aria-hidden="true"><use href="#back"/></svg></button><h1 id="board-title" class="display" tabindex="-1">Leaderboard</h1><span class="fa">جدول امتیازات</span></header>
+    <div class="filters" aria-label="Score range">
+      <button data-period="all" aria-pressed="true">All time</button>
+      <button data-period="week" aria-pressed="false">This week</button>
+      <button data-period="today" aria-pressed="false">Today</button>
+    </div>
+    <div id="podium" class="podium"></div><div id="rank-list" class="rank-list"></div>
+    <p id="board-note" class="empty-note2"></p>
+    <button class="pill" data-action="play" style="margin-top:auto">Play again</button>
+  </section>
+
+  <div id="tutorial-overlay" class="tutorial-overlay" hidden>
+    <div id="tutorial-highlight" class="tutorial-highlight"></div>
+    <div class="tutorial-text">
+      <h3 id="tutorial-step-counter">Step 1 / 5</h3>
+      <p id="tutorial-step-text"></p>
+      <button class="pill tutorial-next" id="tutorial-next" data-action="tutorial-next">Next</button>
+    </div>
+  </div>
+
+  <section id="gameover" class="screen gameover dark" aria-labelledby="gameover-title" hidden>
+    <header><h1 id="gameover-title" class="display" tabindex="-1">Game Over</h1><span class="fa">پایان بازی</span></header>
+    <div class="score"><p class="eyebrow">Final score</p><b id="final-score" class="score-value display"></b>
+      <div class="score-stats"><span><b id="final-waves"></b><small>Waves</small></span><span><b id="final-orders"></b><small>Orders</small></span><span><b id="final-rank"></b><small>Rank</small></span></div></div>
+    <div class="actions"><button class="pill" data-action="play">Play again</button><button class="pill outline" data-action="board">View leaderboard</button><button class="pill outline" data-action="home">Home</button></div>
+  </section>
+</main>
+<script>
+'use strict';
+const $ = id => document.getElementById(id);
+const icon = (name, cls='') => `<svg class="icon ${cls}" aria-hidden="true"><use href="#${name}"/></svg>`;
+const money = n => '$' + n.toLocaleString('en-US');
+const num = new Intl.NumberFormat('en-US', {maximumFractionDigits:1}).format;
+
+const stations = [
+  {name:'Source',     base:2,   color:'var(--rose)',  art:'source',    desc:'Grows tomatoes and feeds the line.'},
+  {name:'Processing', base:2.2, color:'var(--wine)',  art:'mixer',     desc:'Cooks tomatoes into paste.'},
+  {name:'Packaging',  base:2,   color:'var(--ink)',   art:'packaging', desc:'Fills and seals the cans.'},
+  {name:'Delivery',   base:2.4, color:'var(--berry)', art:'delivery',  desc:'Ships cans and fills customer orders.'}
+];
+const machineArt = {
+  source: `<g class="tomato">
+    <path d="M20 12.5c0-3 1-5.5 3.5-7.5m-3.5 7.5c-3.5-1.5-7-1-9.2 1.3m9.2-1.3c3.5-1.5 7-1 9.2 1.3" fill="none" stroke="#cce5a0" stroke-width="2"/>
+    <circle cx="20" cy="24" r="10.5" fill="#f66772" stroke="#fff1eb" stroke-width="1.8"/>
+    <path d="M13.5 20.5c-.8 1.2-1.3 2.6-1.3 4" fill="none" stroke="#ffd3cd" stroke-width="2"/>
+  </g>`,
+  mixer: `<path d="M7 19h26l-1.8 9.5A8.5 8.5 0 0 1 23.2 35h-6.4a8.5 8.5 0 0 1-8-6.5Z" fill="#f66772" stroke="#fff1eb" stroke-width="1.8"/>
+    <path d="M6.5 19h27" stroke="#fff1eb" stroke-width="1.8"/>
+    <g class="stirrer"><path d="M20 6.5v10m-4.5 5.5h9" fill="none" stroke="#fff1eb" stroke-width="2"/></g>
+    <rect x="13" y="3" width="14" height="4" rx="2" fill="#ffd6a4"/>`,
+  packaging: `<path d="M9 32.5V10h22v22.5" fill="none" stroke="#fff1eb" stroke-width="1.8"/>
+    <g class="press"><path d="M20 5v7" fill="none" stroke="#fff1eb" stroke-width="2"/><rect x="12.5" y="12" width="15" height="4.5" rx="2" fill="#ffd6a4"/></g>
+    <rect x="12.5" y="20" width="15" height="11" rx="2" fill="#f66772" stroke="#fff1eb" stroke-width="1.6"/>
+    <path d="M12.5 24h15" stroke="#fff1eb" stroke-width="2"/>
+    <path d="M6 32.5h28" stroke="#fff1eb" stroke-width="1.8"/>`,
+  delivery: `<g class="truck">
+    <path d="M4 12h20v14H4Zm20 4.5h6l6 5.5v4H24Z" fill="#f66772" stroke="#fff1eb" stroke-width="1.8"/>
+    <path d="M27 19h2.5l2.8 3H27Z" fill="#fff1eb"/>
+    <path d="M8 16h9m-9 4h5" fill="none" stroke="#fff1eb" stroke-width="1.6"/>
+    <g class="wheel"><circle cx="11" cy="27" r="4" fill="#292929" stroke="#fff1eb" stroke-width="1.6"/><path d="M11 24.5v5" stroke="#fff1eb" stroke-width="1.4"/></g>
+    <g class="wheel"><circle cx="29" cy="27" r="4" fill="#292929" stroke="#fff1eb" stroke-width="1.6"/><path d="M29 24.5v5" stroke="#fff1eb" stroke-width="1.4"/></g>
+  </g>`
+};
+const stationIcon = i => `<svg class="sicon" viewBox="0 0 40 40" aria-hidden="true">${machineArt[stations[i].art]}</svg>`;
+
+const CFG = {cap:5, maxLv:8, speedUp:.78, reward:6, extraReward:9, ocMult:2, startMoney:20,
+             baseCost:30, costGrowth:1.6, timeCost:15, timeStep:1.22, timeMax:999, waveTime:20};
+const RAR = [{name:'Common', weight:60, levels:1, mult:1,   color:'#536572'},
+             {name:'Rare',   weight:30, levels:2, mult:2.5, color:'#2f63af'},
+             {name:'Epic',   weight:10, levels:3, mult:5,   color:'#7740ab'}];
+const RIVALS = [['Nova Retail',3420,9],['Orbit Labs',3110,8],['Apex FMCG',2870,7],
+                ['Delta Chain',2340,7],['Kappa Supply',1980,6],['Lumen Mart',1120,4],['Pixel Trade',980,3]]
+               .map(([name,money_,waves]) => ({name, money:money_, waves, orders:0, date:0}));
+const storeKey = 'tomato-paste-factory-scores-v1';
+const step = 1/60;
+
+let screen='start', origin='start', run=null, waveS=null, shop=null;
+let oc=new Set(), muted=false, audio=null, frame=null, last=null, carry=0, period='all', latest=null;
+let scores=[];
+try {
+  const saved = JSON.parse(localStorage.getItem(storeKey) || '[]');
+  if (Array.isArray(saved)) scores = saved.filter(s => s && [s.money,s.waves,s.orders,s.date].every(Number.isFinite));
+} catch {}
+
+const cycle = (i, l = run.levels[i]) => stations[i].base * Math.pow(CFG.speedUp, l - 1);
+const slotsAt = w => Math.min(4, 1 + Math.floor(w / 10));
+const slots = (w = run.wave) => slotsAt(w);
+const rateOf = (i, l = run.levels[i]) => 1 / cycle(i, l);
+
+/* ---------- demand model ----------
+   Maximum cans per wave under optimal play, simulated ahead wave by wave:
+   - overclock: discrete tick simulation, slots go to busy stations with the most work remaining
+   - purchases: greedy by marginal cans per dollar (next wave), levels at the rarity-weighted
+     expected price and at most 3 level offers per shop (as in the real shop), seconds at exact prices
+   - income: $6 per can up to quota, $9 per extra can, as in deliver()
+   Demand is a proportion of that maximum, set so the wave a player reaches is
+   normally distributed. Player skill (fraction of the maximum actually achieved)
+   is modelled as N(SKILL_MEAN, SKILL_SD); requiring fraction f(w) each wave makes
+   the reached wave R satisfy f(R) ~= skill, so R ~ N(WAVE_MEAN, WAVE_SD) when
+   f(w) = SKILL_MEAN + SKILL_SD * (w - WAVE_MEAN) / WAVE_SD, capped at 100%.
+   Wave 30 is exactly 2 SD past the mean: f = .80 + .075 * 2 = .95 (5% offset). */
+const SKILL_MEAN = .80, SKILL_SD = .075, WAVE_MEAN = 20, WAVE_SD = 5;
+const MODEL = {wave:0, max:[], quota:[], levels:[1,1,1,1], bonus:0, money:CFG.startMoney};
+const cycleAt = (i, l) => stations[i].base * Math.pow(CFG.speedUp, l - 1);
+function modelRate(levels, w) {
+  const c = levels.map((l, i) => cycleAt(i, l)), k = slotsAt(w);
+  let lo = 0, hi = CFG.ocMult / Math.max(...c);
+  for (let n = 0; n < 48; n++) {
+    const mid = (lo + hi) / 2;
+    if (c.reduce((s, ci) => s + Math.max(0, mid * ci - 1), 0) <= k) lo = mid; else hi = mid;
+  }
+  return lo;
+}
+const modelCansContinuous = (levels, bonus, w) => modelRate(levels, w) * (CFG.waveTime + bonus);
+function simulateModelWave(levels, bonus, w) {
+  const cyc = levels.map((l, i) => cycleAt(i, l)), k = slotsAt(w);
+  const buffers = [0, 0, 0], busy = [false, false, false, false], prog = [0, 0, 0, 0];
+  let left = CFG.waveTime + bonus, delivered = 0;
+  while (left > 1e-9) {
+    for (let i = 3; i >= 0; i--) {
+      const last = i === 3;
+      if (!busy[i] && (i === 0 || buffers[i - 1] > 0) && (last || buffers[i] < CFG.cap)) {
+        if (i > 0) buffers[i - 1]--;
+        busy[i] = true; prog[i] = 0;
+      }
+    }
+    const oc = new Set([0, 1, 2, 3].filter(i => busy[i]).sort((a, b) => (cyc[b] - prog[b]) - (cyc[a] - prog[a])).slice(0, k));
+    for (let i = 3; i >= 0; i--) {
+      if (!busy[i]) continue;
+      prog[i] += step * (oc.has(i) ? CFG.ocMult : 1);
+      if (prog[i] + 1e-9 >= cyc[i]) {
+        busy[i] = false;
+        if (i < 3) buffers[i]++; else delivered++;
+      }
+    }
+    left = Math.max(0, left - step);
+  }
+  return delivered;
+}
+const modelLevelPrice = l => Math.round(RAR.reduce((s, r) => s + (r.weight / 100) * CFG.baseCost * Math.pow(CFG.costGrowth, l - 1) * r.mult / r.levels, 0) / 5) * 5;
+const modelTimePrice = b => Math.round(CFG.timeCost * Math.pow(CFG.timeStep, b));
+function modelShop(nextWave) {
+  let bought = 0;
+  while (true) {
+    const cur = modelCansContinuous(MODEL.levels, MODEL.bonus, nextWave);
+    let best = null, bestRatio = 0;
+    if (bought < 3) for (let i = 0; i < 4; i++) {
+      if (MODEL.levels[i] >= CFG.maxLv) continue;
+      const price = modelLevelPrice(MODEL.levels[i]);
+      if (price > MODEL.money) continue;
+      const trial = MODEL.levels.slice(); trial[i]++;
+      const ratio = (modelCansContinuous(trial, MODEL.bonus, nextWave) - cur) / price;
+      if (ratio > bestRatio) { bestRatio = ratio; best = ['lv', i, price]; }
+    }
+    if (MODEL.bonus < CFG.timeMax) {
+      const price = modelTimePrice(MODEL.bonus);
+      if (price <= MODEL.money) {
+        const ratio = (modelCansContinuous(MODEL.levels, MODEL.bonus + 1, nextWave) - cur) / price;
+        if (ratio > bestRatio) { bestRatio = ratio; best = ['t', 0, price]; }
+      }
+    }
+    if (!best) return;
+    MODEL.money -= best[2];
+    if (best[0] === 'lv') { MODEL.levels[best[1]]++; bought++; } else MODEL.bonus++;
+  }
+}
+function demandFor(w, pmax) {
+  const f = Math.min(1, SKILL_MEAN + SKILL_SD * (w - WAVE_MEAN) / WAVE_SD);
+  return Math.max(1, Math.min(pmax, Math.round(f * pmax)));
+}
+function extendModel(upTo) {
+  while (MODEL.wave < upTo) {
+    const w = MODEL.wave + 1;
+    const pmax = simulateModelWave(MODEL.levels, MODEL.bonus, w);
+    MODEL.max[w] = pmax;
+    MODEL.quota[w] = demandFor(w, pmax);
+    MODEL.wave = w;
+    MODEL.money += CFG.reward * Math.min(pmax, MODEL.quota[w]) + CFG.extraReward * Math.max(0, pmax - MODEL.quota[w]);
+    modelShop(w + 1);
+  }
+}
+const maxCans = w => { extendModel(w); return MODEL.max[w]; };
+const quota = w => { extendModel(w); return MODEL.quota[w]; };
+const timePrice = offset => Math.round(CFG.timeCost * Math.pow(CFG.timeStep, run.bonusTime + offset));
+
+/* ---------- audio ---------- */
+function tone(f, dur=.12, type='sine', vol=.09) {
+  if (muted) return;
+  try {
+    const C = window.AudioContext || window.webkitAudioContext;
+    if (!C) return;
+    if (!audio || audio.state === 'closed') audio = new C();
+    if (audio.state === 'suspended') audio.resume();
+    if (audio.state !== 'running') return;
+    const o = audio.createOscillator(), g = audio.createGain(), t = audio.currentTime;
+    o.type = type; o.frequency.value = f;
+    g.gain.setValueAtTime(vol, t);
+    g.gain.exponentialRampToValueAtTime(.001, t + dur);
+    o.connect(g); g.connect(audio.destination);
+    o.start(t); o.stop(t + dur + .02);
+  } catch {}
+}
+const ding  = () => { tone(660,.1,'sine',.1); tone(880,.14,'sine',.09); };
+const chord = (fs, gap, dur) => fs.forEach((f,k) => setTimeout(() => tone(f, dur, 'triangle', .12), k*gap));
+const fanfare = () => chord([523,659,784,1047], 110, .28);
+const sad     = () => chord([392,330,262,196], 160, .3);
+const place   = () => tone(510,.1,'square',.07);
+const freeT   = () => tone(390,.08,'square',.06);
+const nope    = () => tone(180,.14,'triangle',.11);
+
+/* ---------- screens ---------- */
+function show(next) {
+  $(screen).hidden = true;
+  screen = next;
+  $(screen).hidden = false;
+  $(screen).querySelector('[tabindex="-1"]')?.focus({preventScroll:true});
+  window.scrollTo(0,0);
+  stopClock();
+  if (screen === 'game') resumeClock();
+}
+
+/* ---------- tutorial overlay ---------- */
+const tutorialSteps = [
+  { text: 'This is your orders goal. Deliver this many cans before time runs out.', target: 'hud-orders-card' },
+  { text: 'Stations process cans in a line: Source → Process → Package → Deliver.', target: 'factory' },
+  { text: 'The dots between stations are buffers. They hold up to 5 items, so a fast station can keep working while a slower one catches up.', target: 'dots0' },
+  { text: 'Tap a station to double its speed and use one overclock charge ⚡.', target: 'stn0' },
+  { text: 'Tap the same station again to remove the overclock and free its charge.', target: 'stn0' },
+];
+let tutorialStep = -1;
+
+function startTutorial() {
+  tutorialStep = 0;
+  const ov = $('tutorial-overlay');
+  ov.hidden = false;
+  requestAnimationFrame(() => {
+    ov.classList.add('visible');
+    showTutorialStep();
+  });
+  stopClock();
+}
+
+function showTutorialStep() {
+  const step = tutorialSteps[tutorialStep];
+  if (!step) return;
+  /* text first, so it always advances even if a target rect is unavailable */
+  $('tutorial-step-counter').textContent = 'Step ' + (tutorialStep + 1) + ' / ' + tutorialSteps.length;
+  $('tutorial-step-text').textContent = step.text;
+  $('tutorial-next').textContent = tutorialStep === tutorialSteps.length - 1 ? 'Start Playing' : 'Next';
+  const hl = $('tutorial-highlight');
+  const target = $(step.target);
+  const rect = target ? target.getBoundingClientRect() : null;
+  if (!rect || rect.width === 0) { hl.style.display = 'none'; return; }
+  hl.style.display = '';
+  hl.style.left = (rect.left - 6) + 'px';
+  hl.style.top = (rect.top - 6) + 'px';
+  hl.style.width = (rect.width + 12) + 'px';
+  hl.style.height = (rect.height + 12) + 'px';
+}
+
+function nextTutorialStep() {
+  tutorialStep++;
+  if (tutorialStep >= tutorialSteps.length) {
+    endTutorial();
+  } else {
+    showTutorialStep();
+  }
+}
+
+function endTutorial() {
+  const ov = $('tutorial-overlay');
+  ov.classList.remove('visible');
+  setTimeout(() => { ov.hidden = true; if (screen === 'game') resumeClock(); }, 200);
+}
+
+window.addEventListener('resize', () => {
+  if (!$('tutorial-overlay').hidden && tutorialStep >= 0) showTutorialStep();
+});
+
+/* ---------- run / wave ---------- */
+function newRun() {
+  return {wave:1, money:CFG.startMoney, levels:[1,1,1,1], bonusTime:0, totalOrders:0, earned:0};
+}
+function startWave() {
+  oc.clear();
+  waveS = {quota:quota(run.wave), delivered:0, left:CFG.waveTime + run.bonusTime,
+           dur:CFG.waveTime + run.bonusTime, buffers:[0,0,0],
+           work:stations.map(() => ({busy:false, p:0}))};
+  carry = 0; last = null;
+  $('boost-status').textContent = '';
+  renderCharges();
+  drawGame();
+  show('game');
+}
+function startGame() { run = newRun(); startWave(); }
+
+function stopClock() { if (frame !== null) cancelAnimationFrame(frame); frame = last = null; }
+function resumeClock() { if (!document.hidden && frame === null) frame = requestAnimationFrame(tick); }
+
+function tick(now) {
+  frame = null;
+  carry += last === null ? 0 : Math.min(.1, (now - last) / 1000);
+  last = now;
+  while (carry + 1e-9 >= step && waveS.left > 0) {
+    advance(step);
+    carry -= step;
+  }
+  drawGame();
+  if (waveS.left <= 0) endWave();
+  else resumeClock();
+}
+
+function advance(dt) {
+  for (let i = stations.length - 1; i >= 0; i--) {
+    const w = waveS.work[i], last = i === stations.length - 1;
+    if (!w.busy && (i === 0 || waveS.buffers[i-1] > 0) && (last || waveS.buffers[i] < CFG.cap)) {
+      if (i > 0) waveS.buffers[i-1]--;
+      w.busy = true; w.p = 0;
+    }
+    if (!w.busy) continue;
+    w.p += dt * (oc.has(i) ? CFG.ocMult : 1);
+    if (w.p + 1e-9 < cycle(i)) continue;
+    w.busy = false;
+    if (!last) waveS.buffers[i]++;
+    else deliver();
+  }
+  waveS.left = Math.max(0, waveS.left - dt);
+}
+
+function deliver() {
+  waveS.delivered++;
+  run.totalOrders++;
+  const extra = waveS.delivered > waveS.quota;
+  const pay = extra ? CFG.extraReward : CFG.reward;
+  run.money += pay; run.earned += pay;
+  fx(3, '+' + money(pay));
+  ding();
+  if (waveS.delivered === waveS.quota) { fanfare(); $('boost-status').textContent = 'Quota met. Extra orders pay ' + money(CFG.extraReward) + ' each.'; }
+}
+
+function toggleStation(i) {
+  if (!run || screen !== 'game') return;
+  if (oc.has(i)) {
+    oc.delete(i);
+    $('boost-status').textContent = 'Overclock removed from ' + stations[i].name + '. The charge is free again.';
+    freeT();
+  } else if (oc.size >= slots()) {
+    $('boost-status').textContent = 'No free charge. Tap a boosted station to free its charge.';
+    fx(i, 'No free charge', 'no');
+    nope();
+    return;
+  } else {
+    oc.add(i);
+    $('boost-status').textContent = stations[i].name + ' speed doubled.';
+    place();
+    if (navigator.vibrate) navigator.vibrate(12);
+  }
+  renderCharges();
+  drawGame();
+}
+
+function endWave() {
+  if (waveS.delivered < waveS.quota) { recordScore(); sad(); show('gameover'); return; }
+  $('shop-title').textContent = 'Wave ' + run.wave + ' complete';
+  $('shop-summary').textContent = 'Orders delivered ' + waveS.delivered + '/' + waveS.quota + ' · Earned ' + money(run.earned);
+  shop = {offers: chooseOffers(), selected: new Set(), seconds: 0};
+  $('cards').innerHTML = shop.offers.map((o, n) => {
+    const s = stations[o.index], level = run.levels[o.index];
+    return `<button class="card" data-offer="${n}" style="--rarity:${o.rarity.color};--c:${s.color}" aria-pressed="false">
+      <span class="disk">${stationIcon(o.index)}</span>
+      <span><small class="rarity">${o.rarity.name}</small><b>${s.name} · Lv ${level} → ${level + o.gain}</b>
+      <small>${num(cycle(o.index))}s → ${num(cycle(o.index, level + o.gain))}s per unit</small></span>
+      <span class="card-price"><b>${money(o.price)}</b><span class="sel">Selected</span></span></button>`;
+  }).join('') || '<p class="empty-note">Every station is already at max level.</p>';
+  renderShop();
+  show('shop');
+  tone(980);
+  /* anti-mistap: ignore shop taps for 1.5 s */
+  const buttons = [...$('shop').querySelectorAll('button')];
+  buttons.forEach(b => b.disabled = true);
+  $('next-wave').textContent = 'Buttons unlock in a moment…';
+  setTimeout(() => { buttons.forEach(b => b.disabled = b.dataset.keepDisabled === '1'); renderShop(); }, 1500);
+}
+
+function chooseOffers() {
+  const options = [...run.levels.keys()].filter(i => run.levels[i] < CFG.maxLv);
+  for (let i = options.length - 1; i > 0; i--) {
+    const swap = Math.floor(Math.random() * (i + 1));
+    [options[i], options[swap]] = [options[swap], options[i]];
+  }
+  return options.slice(0,3).map(index => {
+    let roll = Math.random() * 100;
+    const rarity = RAR.find(tier => (roll -= tier.weight) < 0) || RAR[0];
+    const gain = Math.min(rarity.levels, CFG.maxLv - run.levels[index]);
+    const price = Math.round(CFG.baseCost * Math.pow(CFG.costGrowth, run.levels[index] - 1) * rarity.mult * (gain / rarity.levels) / 5) * 5;
+    return {index, rarity, gain, price};
+  });
+}
+
+function shopTotal() {
+  let total = 0;
+  for (const n of shop.selected) total += shop.offers[n].price;
+  for (let k = 0; k < shop.seconds; k++) total += timePrice(k);
+  return total;
+}
+
+function renderShop() {
+  const total = shopTotal(), remaining = run.money - total, next = timePrice(shop.seconds);
+  $('cards').querySelectorAll('[data-offer]').forEach((card, n) => {
+    const offer = shop.offers[n], selected = shop.selected.has(n);
+    card.setAttribute('aria-pressed', selected);
+    card.disabled = !selected && offer.price > remaining;
+  });
+  $('shop-money').textContent = money(run.money);
+  $('shop-remaining').textContent = money(remaining);
+  $('time-selected').textContent = '+' + shop.seconds + 's (total +' + (run.bonusTime + shop.seconds) + 's)';
+  $('time-price').textContent = money(next);
+  $('time-minus').disabled = shop.seconds === 0;
+  $('time-plus').disabled = shop.seconds >= CFG.timeMax || next > remaining;
+  $('confirm-shop').disabled = total === 0 || remaining < 0;
+  $('confirm-shop').textContent = total ? 'Buy for ' + money(total) : 'Confirm purchase';
+  const nw = run.wave + 1;
+  $('next-wave').textContent = 'Next up — wave ' + nw + ': ' + quota(nw) + ' orders in ' + (CFG.waveTime + run.bonusTime + shop.seconds) + 's. Extra orders pay ' + money(CFG.extraReward) + ' each.';
+}
+
+function finishShop(buy) {
+  if (buy) {
+    const total = shopTotal();
+    if (total === 0 || total > run.money) return;
+    run.money -= total;
+    for (const n of shop.selected) run.levels[shop.offers[n].index] += shop.offers[n].gain;
+    run.bonusTime += shop.seconds;
+  }
+  shop = null;
+  run.wave++;
+  startWave();
+}
+
+/* ---------- leaderboard ---------- */
+function ranked() {
+  return [...RIVALS, ...scores].sort((a,b) => b.money - a.money || b.waves - a.waves || (a.date - b.date));
+}
+function recordScore() {
+  latest = {name:'You · Team Gamein', money:run.money, waves:run.wave - 1, orders:run.totalOrders, date:Date.now(), you:true};
+  scores.push(latest);
+  if (scores.length > 50) scores = scores.slice(-50);
+  try { localStorage.setItem(storeKey, JSON.stringify(scores)); } catch {}
+  $('final-score').textContent = money(latest.money);
+  $('final-waves').textContent = latest.waves;
+  $('final-orders').textContent = latest.orders;
+  $('final-rank').textContent = '#' + (ranked().indexOf(latest) + 1);
+}
+function renderBoard() {
+  const cutoff = new Date(); cutoff.setHours(0,0,0,0);
+  if (period === 'week') cutoff.setDate(cutoff.getDate() - (cutoff.getDay() + 6) % 7);
+  const entries = ranked().filter(s => period === 'all' || s.date >= cutoff.getTime() || s.date === 0);
+  const places = [{rank:1, cls:'first'},{rank:2, cls:'second'},{rank:3, cls:'third'}];
+  $('podium').innerHTML = places.map(({rank, cls}) => {
+    const s = entries[rank - 1];
+    return `<div class="place ${cls}"><span class="pd">${rank}</span><b>${s ? s.name : '—'}</b><small>${s ? money(s.money) : '—'}</small><span class="pedestal"></span></div>`;
+  }).join('');
+  const rows = entries.slice(3, 8);
+  const best = [...scores].sort((a,b) => b.money - a.money)[0];
+  const shown = new Set(rows);
+  if (best && !shown.has(best) && entries.indexOf(best) >= 8) rows.push(best);
+  $('rank-list').innerHTML = rows.map(s =>
+    `<div class="rank-row${s.you ? ' you' : ''}"><strong>${entries.indexOf(s) + 1}</strong><span>${s.name}</span><small>W${s.waves}</small><b>${money(s.money)}</b></div>`).join('');
+  $('board-note').textContent = entries.length
+    ? 'Rival factories are shown for comparison. Your scores are saved on this device.'
+    : 'No scores in this range yet.';
+  document.querySelectorAll('[data-period]').forEach(b => b.setAttribute('aria-pressed', b.dataset.period === period));
+}
+
+/* ---------- station details ---------- */
+function renderDetails() {
+  const levels = run ? run.levels : [1,1,1,1];
+  const rates = levels.map((_, i) => rateOf(i, levels[i]));
+  const slowest = Math.min(...rates);
+  $('details').innerHTML = stations.map((s, i) => {
+    const level = levels[i], now = rateOf(i, level), next = level < CFG.maxLv ? rateOf(i, level + 1) : now, oced = now * 2;
+    const maxRate = Math.max(now, next, oced);
+    return `<div class="detail">
+      <div class="dhead"><span class="pd" style="--c:${s.color}">${i + 1}</span>
+        <h2>${s.name}<span class="lv">Lv ${level}</span>${now === slowest ? '<span class="tag">Bottleneck</span>' : ''}</h2></div>
+      <p>${s.desc}</p>
+      <div class="rates">
+        <span class="rate"><span>Now</span><b>${num(now)}/s</b><i style="--w:${now / maxRate * 100}%"></i></span>
+        <span class="rate"><span>Next</span><b>${level < CFG.maxLv ? num(next) + '/s' : 'Max'}</b><i style="--w:${next / maxRate * 100}%"></i></span>
+        <span class="rate oc"><span>Overclock</span><b>${num(oced)}/s</b><i style="--w:${oced / maxRate * 100}%"></i></span>
+      </div></div>`;
+  }).join('');
+}
+
+/* ---------- game rendering ---------- */
+const dotEls = [];
+const CENTER_Y = [166, 117, 117, 166];
+const STATION_SIZE = 80;
+function buildFactory() {
+  $('factory').innerHTML =
+    '<span class="ribbon" aria-hidden="true"></span>' +
+    stations.map((s, i) =>
+      `<button type="button" class="stn c${i}" id="stn${i}" data-station="${i}" style="--c:${s.color};--size:${STATION_SIZE}px" aria-label="Overclock ${s.name}" aria-pressed="false">
+        <span class="ring" id="ring${i}"><span class="disk">${stationIcon(i)}<span class="badge">${icon('bolt','fill')}</span></span></span>
+        <span class="cap">${s.name}<small id="rate${i}"></small></span>
+      </button>`).join('') +
+    [0,1,2].map(i =>
+      `<span class="dotsrow d${i}" aria-hidden="true"><span class="dots" id="dots${i}">${'<span class="dot"></span>'.repeat(CFG.cap)}</span></span>`).join('') +
+    [0,1,2].map(i => `<span class="flow f${i}" aria-hidden="true">${icon('next')}</span>`).join('');
+  for (let i = 0; i < 3; i++) dotEls.push([...$('dots' + i).children]);
+}
+
+function drawGame() {
+  $('hud-wave').textContent = run.wave;
+  $('hud-money').textContent = money(run.money);
+  $('hud-orders').textContent = waveS.delivered + '/' + waveS.quota;
+  $('hud-orders-label').textContent = waveS.delivered >= waveS.quota ? 'Goal met' : 'Orders';
+  $('hud-orders-card').classList.toggle('met', waveS.delivered >= waveS.quota);
+  $('hud-time').textContent = Math.ceil(waveS.left - 1e-9) + 's';
+
+  const rates = run.levels.map((_, i) => rateOf(i));
+  const slow = Math.min(...rates);
+  const slowIndex = rates.indexOf(slow);
+
+  stations.forEach((s, i) => {
+    const stn = $('stn' + i), work = waveS.work[i];
+    stn.style.top = (CENTER_Y[i] - STATION_SIZE / 2) + 'px';
+    const phase = work.busy ? Math.min(1, work.p / cycle(i)) : 0;
+    $('ring' + i).style.setProperty('--p', phase * 100);
+    stn.classList.toggle('oc', oc.has(i));
+    stn.classList.toggle('is-working', work.busy);
+    stn.setAttribute('aria-pressed', oc.has(i));
+    stn.style.setProperty('--job-phase', phase.toFixed(3));
+    stn.style.setProperty('--job-sway', (phase ? Math.sin(phase * Math.PI * 4) : 0).toFixed(3));
+    stn.style.setProperty('--job-stroke', (phase ? Math.sin(phase * Math.PI) : 0).toFixed(3));
+    $('rate' + i).textContent = num(cycle(i) / (oc.has(i) ? 2 : 1)) + 's per unit';
+    if (i < 3) {
+      const filled = waveS.buffers[i];
+      dotEls[i].forEach((d, k) => d.classList.toggle('on', k >= CFG.cap - filled));
+    }
+  });
+}
+
+function renderCharges() {
+  const free = slots() - oc.size;
+  $('charges').innerHTML = Array.from({length: slots()}, (_, i) =>
+    `<span class="charge${i < free ? '' : ' empty'}">${i < free ? icon('bolt','fill') : ''}</span>`).join('');
+  $('charge-label').textContent = 'Overclock · ' + free + ' / ' + slots();
+}
+
+function fx(i, text, cls='') {
+  const el = document.createElement('span');
+  el.className = 'fx ' + cls;
+  el.textContent = text;
+  $('stn' + i).appendChild(el);
+  setTimeout(() => el.remove(), 900);
+}
+
+/* ---------- events ---------- */
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) stopClock();
+  else if (screen === 'game' && waveS && waveS.left > 0) resumeClock();
+});
+
+$('app').addEventListener('click', event => {
+  const button = event.target.closest('button');
+  if (!button || button.disabled) return;
+  const {action, station, offer, period: filter} = button.dataset;
+  const ov = $('tutorial-overlay');
+  if (!ov.hidden && action !== 'tutorial-next') return;
+  if (action === 'sound') {
+    muted = !muted;
+    button.setAttribute('aria-label', muted ? 'Unmute' : 'Mute');
+    button.innerHTML = icon(muted ? 'mute' : 'sound');
+    if (!muted) tone(660, .1, 'sine', .08);
+    return;
+  }
+  if (action === 'play') { origin = 'start'; startGame(); startTutorial(); return; }
+  if (action === 'home') return show('start');
+  if (action === 'back') return show(origin);
+  if (action === 'board') {
+    origin = screen; period = 'all'; renderBoard(); return show('leaderboard');
+  }
+  if (action === 'howto') { origin = screen; if (screen !== 'game') startGame(); startTutorial(); return; }
+  if (action === 'tutorial-next') return nextTutorialStep();
+  if (filter) { period = filter; renderBoard(); return; }
+  if (station !== undefined) return toggleStation(Number(station));
+  if (screen === 'shop' && shop) {
+    if (action === 'buy' || action === 'skip') return finishShop(action === 'buy');
+    const remaining = run.money - shopTotal();
+    if (offer !== undefined) {
+      const n = Number(offer);
+      if (!shop.selected.delete(n) && shop.offers[n].price <= remaining) shop.selected.add(n);
+      else if (!shop.selected.has(n)) { nope(); }
+    }
+    if (action === 'time-minus' && shop.seconds > 0) shop.seconds--;
+    if (action === 'time-plus' && shop.seconds < CFG.timeMax && timePrice(shop.seconds) <= remaining) shop.seconds++;
+    renderShop();
+  }
+});
+
+buildFactory();
+</script>
+</body>
+</html>

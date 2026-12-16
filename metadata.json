@@ -1,0 +1,6 @@
+{
+  "name": "Tomato Paste Factory",
+  "description": "Gamein 8 · 2027 tomato paste factory simulation: manage a four-station production line, overclock bottlenecks, upgrade between waves, and climb the leaderboard.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
