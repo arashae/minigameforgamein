@@ -314,7 +314,59 @@ async function startServer(): Promise<void> {
   });
 
 
+  const abuseStrikes = new Map<string, { count: number; resetAt: number }>();
+  const abuseBans = new Map<string, number>();
+  const ALLOWED_ORIGIN_RE = /^https:\/\/(?:www\.)?gamein8\.(?:com|ir)(?:\/|$)/i;
+  const CLI_UA_RE = /(curl|wget|python-requests|python-urllib|httpx|aiohttp|node-fetch|undici|postmanruntime|go-http-client|httpie|libwww-perl|sqlmap|nikto)/i;
+
+  function isIpBanned(ip: string): boolean {
+    const until = abuseBans.get(ip);
+    if (!until) return false;
+    if (Date.now() > until) {
+      abuseBans.delete(ip);
+      return false;
+    }
+    return true;
+  }
+
+  function recordAbuseStrike(ip: string, reason: string): void {
+    const now = Date.now();
+    const cur = abuseStrikes.get(ip);
+    if (!cur || now > cur.resetAt) {
+      abuseStrikes.set(ip, { count: 1, resetAt: now + 10 * 60_000 });
+      return;
+    }
+    cur.count += 1;
+    if (cur.count >= 6) {
+      abuseBans.set(ip, now + 30 * 60_000);
+      abuseStrikes.delete(ip);
+      console.warn(`[SECURITY] Temp-banned IP ${ip} for 30m (reason: ${reason})`);
+    }
+  }
+
+  function requireBrowserRequest(req: Request, res: Response): boolean {
+    const ip = getClientIp(req);
+    if (isIpBanned(ip)) {
+      res.status(429).json({ error: 'Temporarily banned due to abusive requests' });
+      return false;
+    }
+    if (!IS_PROD) return true;
+    const ua = String(req.headers['user-agent'] || '');
+    const origin = String(req.headers['origin'] || '');
+    const referer = String(req.headers['referer'] || '');
+    const secFetchSite = String(req.headers['sec-fetch-site'] || '');
+    const originOk = ALLOWED_ORIGIN_RE.test(origin) || ALLOWED_ORIGIN_RE.test(referer);
+    const fetchSiteOk = !secFetchSite || secFetchSite === 'same-origin';
+    if (!ua || CLI_UA_RE.test(ua) || !originOk || !fetchSiteOk) {
+      recordAbuseStrike(ip, 'non-browser-request');
+      res.status(403).json({ error: 'Browser origin required' });
+      return false;
+    }
+    return true;
+  }
+
   app.post('/api/run/start', (req: Request, res: Response) => {
+    if (!requireBrowserRequest(req, res)) return;
     if (isRateLimited(writeBuckets, getClientIp(req), 30, 60_000)) {
       res.status(429).json({ error: 'Too many requests' });
       return;
@@ -336,6 +388,7 @@ async function startServer(): Promise<void> {
 
   // Submit a completed run score
   app.post('/api/scores', (req: Request, res: Response) => {
+    if (!requireBrowserRequest(req, res)) return;
     if (isRateLimited(writeBuckets, getClientIp(req), 20, 60_000)) {
       res.status(429).json({ error: 'Too many submissions' });
       return;
@@ -371,7 +424,7 @@ async function startServer(): Promise<void> {
       return;
     }
 
-    if (IS_PROD && waves >= 4 && body.runToken === undefined) {
+    if (IS_PROD && body.runToken === undefined) {
       res.status(403).json({ error: 'Missing run token' });
       return;
     }
@@ -420,7 +473,7 @@ async function startServer(): Promise<void> {
       }
       const elapsedMs = Date.now() - vt.issuedAt;
       // Each wave is at least 15s (baseWaveTime=20s)
-      if (waves > 0 && elapsedMs < waves * 15_000) {
+      if (elapsedMs < Math.max(12_000, waves * 15_000)) {
         res.status(400).json({ error: 'Run duration implausible' });
         return;
       }
@@ -573,6 +626,7 @@ async function startServer(): Promise<void> {
 
   // Allow the submitting player to update their team name on Game Over using their editSecret
   app.patch('/api/scores/:id', (req: Request, res: Response) => {
+    if (!requireBrowserRequest(req, res)) return;
     if (isRateLimited(writeBuckets, getClientIp(req), 20, 60_000)) {
       res.status(429).json({ error: 'Too many requests' });
       return;
