@@ -1,0 +1,231 @@
+/* Shop totals and ranked results use the same paper and enamel as the game. */
+#shop #preview small {
+  display: block;
+  color: #355259;
+  font-size: 13px;
+}
+
+#shop .sheet-head .actor {
+  width: min(25%, 110px);
+}
+
+#shop .wallet,
+.ranked-receipt .wallet {
+  flex-wrap: wrap;
+  gap: 3px 8px;
+}
+
+.ranked-receipt .sheet-head .actor {
+  width: min(14dvh, 30%);
+  margin: 0;
+}
+
+.ranked-receipt #numbers .winner {
+  flex-grow: 1.45;
+}
+
+.ranked-receipt #numbers b {
+  font-size: clamp(26px, 8vw, 36px);
+  overflow-wrap: anywhere;
+}
+
+.record-profile {
+  display: grid;
+  gap: 4px;
+  margin-block-start: 12px;
+  text-align: start;
+}
+
+.record-profile label,
+.record-profile [role='alert'] {
+  font-size: 14px;
+}
+
+.record-profile [role='alert'] {
+  color: #a01810;
+}
+
+.record-profile > div {
+  display: flex;
+  gap: 8px;
+}
+
+.record-profile input {
+  min-width: 0;
+  min-height: 44px;
+  padding-block: 5px;
+  text-align: start;
+}
+
+.record-profile input[aria-invalid='true'] {
+  border-color: #a01810;
+}
+
+.record-profile button {
+  min-width: 78px;
+  padding-inline: 10px;
+  background: var(--teal);
+  color: var(--milk);
+  border: 2px solid var(--ink);
+  border-radius: 10px;
+  white-space: nowrap;
+}
+
+.record-profile button .icon {
+  stroke: currentColor;
+}
+
+/* Ranked survival board. The trophy and rank numbers read right to left.
+   The highest step stays in the middle, with second on its left. */
+.ranking .sheet-head .circle .icon {
+  transform: scaleX(-1);
+}
+
+.ranking .cup {
+  width: 50px;
+  height: 50px;
+}
+
+.ranking .sheet-head h2 {
+  font-size: clamp(26px, 7vw, 38px);
+}
+
+.ranking .tabs {
+  margin-block: 8px;
+  font-size: clamp(14px, 4vw, 16px);
+}
+
+.ranking select {
+  width: 100%;
+  min-height: 44px;
+  padding-inline: 8px;
+  font: inherit;
+  color: var(--ink);
+  background-color: #fff9e6;
+  border: 2px solid var(--ink);
+  border-radius: 10px;
+}
+
+.ranking .podium {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 4px;
+  align-items: end;
+  border-block-end: 4px solid var(--ink);
+  margin-block: 18px 5px;
+  font-size: clamp(13px, 3.6vw, 16px);
+}
+
+.podium-spot {
+  grid-row: 1;
+  grid-column: 1;
+  display: grid;
+  --metal: #ec9c65;
+  --step: 42px;
+}
+
+.podium-spot:first-child {
+  grid-column: 2;
+  --metal: var(--gold);
+  --step: 72px;
+}
+
+.podium-spot:nth-child(2) {
+  grid-column: 3;
+  --metal: #c6e2e4;
+  --step: 55px;
+}
+
+.podium-step {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin-block-start: 8px;
+  background: var(--metal);
+  border: 3px solid var(--ink);
+  border-block-end: 0;
+  border-radius: 14px 14px 0 0;
+  box-shadow:
+    inset 0 4px 0 #ffffff7a,
+    inset 0 -6px 0 #72340e1a;
+  height: var(--step);
+  font: 30px/1 var(--title);
+}
+
+.podium-step .icon {
+  width: 0.85em;
+}
+
+.ranking .entry-name {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 6px;
+  min-width: 0;
+}
+
+.podium-spot .entry-name {
+  justify-content: center;
+}
+
+.ranking .entry-name bdi {
+  max-width: 100%;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  overflow: hidden;
+}
+
+.ranking .own .entry-name,
+.ranking .rank-line > strong {
+  color: #aa2211;
+}
+
+.ranking small {
+  display: block;
+  font-size: 12px;
+  color: #355259;
+  overflow-wrap: anywhere;
+}
+
+.ranking .invite-bonus {
+  color: #0c6659;
+}
+
+.ranking .rank-line {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 9px 4px;
+  border-block-end: 1px dashed #a76b35;
+  font-size: 14px;
+  text-align: start;
+}
+
+.rank-line .entry-info {
+  flex: 1;
+  min-width: 0;
+}
+
+.rank-line .place {
+  display: grid;
+  place-items: center;
+  background: #f5d087;
+  min-width: 32px;
+  min-height: 32px;
+  padding-inline: 4px;
+  border-radius: 50%;
+}
+
+.ranking .rank-line.own {
+  background: #ffda7f80;
+}
+
+.ranking .empty-ranks .actor {
+  margin: 16px auto 6px;
+  width: min(34%, 126px);
+}
+
+.ranking .pinned-score,
+.ranking .fine {
+  margin-block: 14px;
+}

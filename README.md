@@ -1,24 +1,16 @@
-# Tomato Paste Factory (Gamein 8 · 2027)
+# کارخونهٔ رُبی · Gamein 8
 
-## Robi · Persian mini game
-
-Open [the game](public/robi/index.html) in a browser from a local checkout, or serve
-`/robi/index.html` from the Vite build. Use the full filename, since the Express server
-can fall back to the existing app for directory URLs. The root game keeps its own
-registration, scoring and referrals. Robi uses local scores and shareable challenge codes.
-
-See [Robi's rules, release checks and sample challenge](docs/robi.md).
-
-## Existing event game
-
-Production-ready React + TypeScript + Vite implementation of the **Tomato Paste Factory** technical design specification with bilingual English/Persian (RTL-safe) support, pre-game player registration (Name + Phone Number), and a lightweight shared leaderboard backend with automatic `localStorage` fallback.
+The Persian game runs at the root of the existing React + TypeScript + Vite app.
+The quick challenge needs no registration. Survival uses the event's player
+profiles, referrals, shared scores and on-device fallback. See
+[the review guide](docs/robi.md) for screenshots, a sample challenge and test commands.
 
 ## Architecture
 
 - `src/config/gameConfig.ts` — Externalized simulation, economy, rarity, station, rival, and demand-model constants.
 - `src/core/` — Pure deterministic domain layer (`simulation.ts`, `economy.ts`, `demandModel.ts`, `types.ts`) with zero DOM, clock, or global RNG dependencies.
 - `src/ports/` — Platform adapters (`clock.ts`, `rng.ts`, `scoreStore.ts`, `audio.ts`, `haptics.ts`, `locale.ts`).
-- `src/ui/` — Presentation layer (`StartScreen`, `GameScreen` with true equal-chord circular arc & O(stations) dirty-checked 60fps updates, `TutorialOverlay`, `ShopScreen`, `LeaderboardScreen`, `GameOverScreen`).
+- `src/ui/` — Robi’s title screen, factory, shop, invitations, results and leaderboard.
 - `server.ts` — Ultra-lightweight Express backend (< 30 MB RAM) exposing `GET /api/health`, `GET /api/leaderboard`, `POST /api/scores`, and `PATCH /api/scores/:id`, persisting capped top/recent scores atomically to `data/scores.json`.
 - `src/core/__tests__/tdd.test.ts` — Automated unit, scenario (S1–S6), property, leaderboard/validation, and Appendix B demand-model regression suite.
 
@@ -27,7 +19,7 @@ Production-ready React + TypeScript + Vite implementation of the **Tomato Paste 
 ```bash
 npm install
 npm run dev     # Run Express + Vite dev server on port 3000
-npm run test    # Run TDD §16 formula, scenario, property, leaderboard & Appendix B tests
+npm run test    # Run simulation, economy, leaderboard and challenge tests
 npm run lint    # TypeScript strict check (tsc --noEmit)
 npm run build   # Build static production bundle into dist/
 npm run start   # Run production Node server serving dist/ + /api/* on port 3000

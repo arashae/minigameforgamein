@@ -1,18 +1,18 @@
 @font-face {
   font-family: Title;
-  src: url('assets/title.ttf') format('truetype');
+  src: url('/robi/assets/title.ttf') format('truetype');
   font-display: swap;
 }
 @font-face {
   font-family: Body;
-  src: url('assets/body.ttf') format('truetype');
+  src: url('/robi/assets/body.ttf') format('truetype');
   font-display: swap;
 }
-:root {
-  --factory: url('assets/factory.webp');
-  --valley: url('assets/valley.webp');
-  --robi: url('assets/robi.webp');
-  --machines: url('assets/machines.webp');
+#app {
+  --factory: url('/robi/assets/factory.webp');
+  --valley: url('/robi/assets/valley.webp');
+  --robi: url('/robi/assets/robi.webp');
+  --machines: url('/robi/assets/machines.webp');
   --ink: #103445;
   --red: #c62e18;
   --gold: #ffc331;
@@ -27,25 +27,24 @@
   box-sizing: border-box;
   -webkit-tap-highlight-color: transparent;
 }
-html,
-body {
+#app {
   margin: 0;
   background-color: #139797;
   color: var(--ink);
   font: 16px/1.75 var(--font);
   font-synthesis: none;
 }
-body {
+#app {
   overflow-x: hidden;
   overscroll-behavior: none;
 }
-button,
-input,
-textarea {
+:where(#app) button,
+:where(#app) input,
+:where(#app) textarea {
   font: inherit;
   color: inherit;
 }
-button {
+:where(#app) button {
   border: 0;
   background: none;
   cursor: pointer;
@@ -58,12 +57,12 @@ button {
     translate 0.14s,
     filter 0.14s;
 }
-button:disabled {
+:where(#app) button:disabled {
   cursor: default;
   filter: grayscale(0.7);
   opacity: 0.62;
 }
-:focus-visible {
+:where(#app) :focus-visible {
   outline: 4px solid #1b86ff;
   outline-offset: 4px;
 }
@@ -71,12 +70,12 @@ button:disabled {
   outline: none;
 }
 @media (hover: hover) {
-  button:hover:not(:disabled) {
+  :where(#app) button:hover:not(:disabled) {
     filter: brightness(1.08);
     translate: 0 -2px;
   }
 }
-button:active:not(:disabled) {
+:where(#app) button:active:not(:disabled) {
   translate: 0 3px;
   filter: brightness(0.94);
 }
@@ -84,20 +83,20 @@ button:active:not(:disabled) {
 dialog:not([open]) {
   display: none !important;
 }
-h1,
-h2,
-h3,
-p {
+:where(#app) h1,
+:where(#app) h2,
+:where(#app) h3,
+:where(#app) p {
   margin: 0;
 }
-h1,
-h2,
-h3,
-b,
-strong {
+:where(#app) h1,
+:where(#app) h2,
+:where(#app) h3,
+:where(#app) b,
+:where(#app) strong {
   font-weight: 400;
 }
-h2 {
+:where(#app) h2 {
   font: clamp(30px, 5dvh, 44px) / 1.35 var(--title);
 }
 .icon {
@@ -1414,8 +1413,8 @@ dialog p {
   padding-inline-start: 12px;
   border-inline-start: 4px solid var(--gold);
 }
-input,
-textarea {
+:where(#app) input,
+:where(#app) textarea {
   border: 2px solid var(--ink);
   background: #fff9e2;
   border-radius: 10px;
@@ -1447,7 +1446,7 @@ textarea {
 #join:has(button:disabled) #target {
   color: #b42113;
 }
-textarea {
+:where(#app) textarea {
   height: 140px;
   font-size: 15px;
   resize: vertical;
@@ -1678,4 +1677,48 @@ textarea {
   .wall:after {
     inset-inline: calc(50% - max(80vw, 106cqh));
   }
+}
+
+#register {
+  text-align: start;
+  font-size: 15px;
+}
+#register label {
+  display: block;
+  margin-block-start: 10px;
+}
+#register [role='alert'] {
+  display: block;
+  color: #a42211;
+}
+#register [aria-invalid='true'] {
+  border-color: var(--red);
+}
+#register input,
+#register select {
+  font: 16px/1.5 var(--font);
+  min-height: 46px;
+}
+#register select {
+  width: 100%;
+  background-color: #fff9e2;
+  border: 2px solid var(--ink);
+  border-radius: 10px;
+  padding-inline: 8px;
+  text-overflow: ellipsis;
+}
+.affiliations {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+.affiliations input {
+  margin-block-start: 5px;
+}
+.referral {
+  text-align: center;
+  margin-block-start: 14px;
+}
+.referral p {
+  margin: 0;
 }

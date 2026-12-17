@@ -209,6 +209,18 @@ function isValidScoreRecord(raw: unknown): raw is ScoreRecord {
   );
 }
 
+// Preserve the same ranking and group data when a stored score is read back.
+function leaderboardFields(record: ScoreRecord) {
+  const university = sanitizeUniversity(record.university);
+  const major = sanitizeUniversity(record.major);
+  const fields: Partial<Record<'score' | 'invested' | 'attempts' | 'referralBonus' | 'referralCount', number>> = {};
+  for (const key of ['score','invested','attempts','referralBonus','referralCount'] as const) {
+    const value = record[key];
+    if (typeof value === 'number' && Number.isFinite(value) && value >= 0) fields[key] = value;
+  }
+  return { ...fields, ...(university ? {university} : {}), ...(major ? {major} : {}) };
+}
+
 async function fetchWithTimeout(
   url: string,
   init: RequestInit,
@@ -270,6 +282,7 @@ export function createLocalStorageScoreStore(
           const phone = sanitizePhoneNumber(r.phone);
           return {
             id: typeof r.id === 'string' ? r.id : undefined,
+            ...leaderboardFields(r),
             name: r.name,
             ...(phone ? { phone } : {}),
             money: r.money,
@@ -309,6 +322,7 @@ export function createLocalStorageScoreStore(
       const phone = sanitizePhoneNumber(item.phone);
       const normalized: ScoreRecord = {
         id,
+        ...leaderboardFields(item),
         name: item.name,
         ...(phone ? { phone } : {}),
         money: item.money,
