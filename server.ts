@@ -447,9 +447,9 @@ async function startServer(): Promise<void> {
         if (
           webdriver ||
           !Number.isFinite(untrustedClicks) ||
-          untrustedClicks >= 3 ||
+          untrustedClicks >= 8 ||
           !Number.isFinite(ocSwaps) ||
-          (waves >= 6 && ocSwaps > waves * 45)
+          (waves >= 6 && ocSwaps > waves * 65)
         ) {
           res.status(403).json({ error: 'Automated input detected' });
           return;
@@ -469,7 +469,7 @@ async function startServer(): Promise<void> {
       }
       const elapsedMs = Date.now() - vt.issuedAt;
       // Each wave is at least 15s (baseWaveTime=20s)
-      if (elapsedMs < Math.max(12_000, waves * 15_000)) {
+      if (elapsedMs < Math.max(10_000, waves * 12_000)) {
         res.status(400).json({ error: 'Run duration implausible' });
         return;
       }
