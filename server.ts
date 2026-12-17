@@ -397,7 +397,6 @@ async function startServer(): Promise<void> {
           untrustedClicks > 0 ||
           sub45msClicks >= 6 ||
           ocBurstMax >= 20 ||
-          (minDeltaMs !== null && (!Number.isFinite(minDeltaMs) || minDeltaMs < 40)) ||
           !Number.isFinite(maxClicksIn1s) ||
           maxClicksIn1s > 12 ||
           !Number.isFinite(ocSwaps) ||

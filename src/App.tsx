@@ -475,8 +475,8 @@ export default function App() {
         const stName = stringsRef.current.stations[bottleneckIdx];
         const stLvl = run.levels[bottleneckIdx];
         const lossReason = stringsRef.current.isRtl
-          ? `${shortBy} قوطی تا حدنصاب کم آوردید (${wave.delivered} از ${wave.quota}). گلوگاه خط: ${stName} (سطح ${stLvl}، ${slowestCycle.toFixed(2)}s) — در دور بعد زودتر ارتقا یا اورکلاک کنید.`
-          : `Short by ${shortBy} cans (${wave.delivered}/${wave.quota}). Bottleneck: ${stName} (Lv.${stLvl}, ${slowestCycle.toFixed(2)}s/can) — upgrade or overclock it earlier next run.`;
+          ? `${shortBy} قوطی کم آوردید (${wave.delivered} از ${wave.quota}) · گلوگاه: ${stName} (سطح ${stLvl})`
+          : `Short by ${shortBy} cans (${wave.delivered}/${wave.quota}) · Bottleneck: ${stName} (Lv.${stLvl})`;
         const optimisticRank = computeRankForScore([...scores, record], scoreId, record.money, nowMs);
         setGameOverSummary({
           finalScore: record.score ?? 0,

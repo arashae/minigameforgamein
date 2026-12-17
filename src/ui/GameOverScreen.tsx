@@ -117,7 +117,7 @@ export function GameOverScreen({
           <span>{strings.gameOver.investedLabel}: <b dir="ltr" className="tpf-num text-[#292929]">{formatMoney(totalInvested)}</b></span>
         </div>
         {lossReason && (
-          <div className="mb-2.5 rounded-xl border border-[#E3C7CE] bg-[#F7E7EB]/70 px-3 py-2 text-[11.5px] font-semibold text-[#72001D]">
+          <div dir={strings.isRtl ? 'rtl' : 'ltr'} className="mb-2.5 rounded-xl border border-[#E3C7CE] bg-[#F7E7EB]/70 px-3 py-2 text-start text-[11.5px] font-semibold text-[#72001D]">
             <span className="block text-[10px] font-extrabold uppercase tracking-[0.06em] text-[#A66275]">
               {strings.gameOver.lossReasonTitle}
             </span>

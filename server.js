@@ -581,7 +581,7 @@ async function startServer() {
         const sub45msClicks = Number(tel.sub45msClicks ?? 0);
         const ocBurstMax = Number(tel.ocBurstMax ?? 0);
         const webdriver = Boolean(tel.webdriver);
-        if (webdriver || !Number.isFinite(untrustedClicks) || untrustedClicks > 0 || sub45msClicks >= 6 || ocBurstMax >= 20 || minDeltaMs !== null && (!Number.isFinite(minDeltaMs) || minDeltaMs < 40) || !Number.isFinite(maxClicksIn1s) || maxClicksIn1s > 12 || !Number.isFinite(ocSwaps) || waves >= 3 && ocSwaps > waves * 28) {
+        if (webdriver || !Number.isFinite(untrustedClicks) || untrustedClicks > 0 || sub45msClicks >= 6 || ocBurstMax >= 20 || !Number.isFinite(maxClicksIn1s) || maxClicksIn1s > 12 || !Number.isFinite(ocSwaps) || waves >= 3 && ocSwaps > waves * 28) {
           res.status(403).json({ error: "Automated input detected" });
           return;
         }
