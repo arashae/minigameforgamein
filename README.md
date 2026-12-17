@@ -1,5 +1,16 @@
 # Tomato Paste Factory (Gamein 8 · 2027)
 
+## Robi · Persian mini game
+
+Open [the game](public/robi/index.html) in a browser from a local checkout, or serve
+`/robi/index.html` from the Vite build. Use the full filename, since the Express server
+can fall back to the existing app for directory URLs. The root game keeps its own
+registration, scoring and referrals. Robi uses local scores and shareable challenge codes.
+
+See [Robi's rules, release checks and sample challenge](docs/robi.md).
+
+## Existing event game
+
 Production-ready React + TypeScript + Vite implementation of the **Tomato Paste Factory** technical design specification with bilingual English/Persian (RTL-safe) support, pre-game player registration (Name + Phone Number), and a lightweight shared leaderboard backend with automatic `localStorage` fallback.
 
 ## Architecture
