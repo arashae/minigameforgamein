@@ -17,6 +17,7 @@ export interface RunState {
   bonusTime: number;
   totalOrders: number;
   totalEarned: number;
+  totalInvested: number;
   overclocks: Set<StationIndex>;
 }
 
@@ -60,8 +61,9 @@ export interface SimulationStepResult {
 }
 
 export interface OverclockToggleResult {
-  readonly status: 'added' | 'removed' | 'rejected';
+  readonly status: 'added' | 'removed' | 'rejected' | 'swapped';
   readonly stationIndex: StationIndex;
+  readonly swappedFrom?: StationIndex;
 }
 
 export interface DemandModelSnapshot {

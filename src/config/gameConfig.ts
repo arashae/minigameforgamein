@@ -30,9 +30,18 @@ export interface ScoreRecord {
   readonly id?: string;
   readonly name: string;
   readonly phone?: string;
+  readonly university?: string;
+  readonly major?: string;
+  readonly referralCode?: string;
+  readonly referredBy?: string;
+  readonly referralBonus?: number;
+  readonly referralCount?: number;
   readonly money: number;
   readonly waves: number;
   readonly orders: number;
+  readonly invested?: number;
+  readonly score?: number;
+  readonly attempts?: number;
   readonly dateEpochMs: number;
   readonly isPlayer?: boolean;
 }
@@ -128,13 +137,37 @@ export const DEFAULT_CONFIG: GameConfig = {
     waveMean: 20,
     waveSd: 5,
   },
-  rivals: [
-    { name: 'Nova Retail', money: 3420, waves: 9, orders: 0, dateEpochMs: 0 },
-    { name: 'Orbit Labs', money: 3110, waves: 8, orders: 0, dateEpochMs: 0 },
-    { name: 'Apex FMCG', money: 2870, waves: 7, orders: 0, dateEpochMs: 0 },
-    { name: 'Delta Chain', money: 2340, waves: 7, orders: 0, dateEpochMs: 0 },
-    { name: 'Kappa Supply', money: 1980, waves: 6, orders: 0, dateEpochMs: 0 },
-    { name: 'Lumen Mart', money: 1120, waves: 4, orders: 0, dateEpochMs: 0 },
-    { name: 'Pixel Trade', money: 980, waves: 3, orders: 0, dateEpochMs: 0 },
-  ],
+  rivals: [],
 };
+
+export interface SelectOption {
+  readonly value: string;
+  readonly fa: string;
+  readonly en: string;
+}
+
+export const UNIVERSITY_OPTIONS: readonly SelectOption[] = [
+  { value: 'دانشگاه صنعتی شریف', fa: 'دانشگاه صنعتی شریف', en: 'Sharif University of Technology' },
+  { value: 'دانشگاه تهران', fa: 'دانشگاه تهران', en: 'University of Tehran' },
+  { value: 'دانشگاه صنعتی امیرکبیر', fa: 'دانشگاه صنعتی امیرکبیر', en: 'Amirkabir University (AUT)' },
+  { value: 'دانشگاه علم و صنعت ایران', fa: 'دانشگاه علم و صنعت ایران', en: 'Iran Univ. of Science & Tech (IUST)' },
+  { value: 'دانشگاه شهید بهشتی', fa: 'دانشگاه شهید بهشتی', en: 'Shahid Beheshti University' },
+  { value: 'دانشگاه صنعتی خواجه نصیر', fa: 'دانشگاه صنعتی خواجه نصیر', en: 'K. N. Toosi University (KNTU)' },
+  { value: 'دانشگاه تربیت مدرس', fa: 'دانشگاه تربیت مدرس', en: 'Tarbiat Modares University' },
+  { value: 'دانشگاه فردوسی مشهد', fa: 'دانشگاه فردوسی مشهد', en: 'Ferdowsi University of Mashhad' },
+  { value: 'دانشگاه صنعتی اصفهان', fa: 'دانشگاه صنعتی اصفهان', en: 'Isfahan University of Technology' },
+  { value: 'دانشگاه آزاد اسلامی', fa: 'دانشگاه آزاد اسلامی', en: 'Islamic Azad University' },
+];
+
+export const MAJOR_OPTIONS: readonly SelectOption[] = [
+  { value: 'مهندسی صنایع', fa: 'مهندسی صنایع', en: 'Industrial Engineering' },
+  { value: 'مهندسی کامپیوتر', fa: 'مهندسی کامپیوتر', en: 'Computer Engineering' },
+  { value: 'مهندسی برق', fa: 'مهندسی برق', en: 'Electrical Engineering' },
+  { value: 'مهندسی مکانیک', fa: 'مهندسی مکانیک', en: 'Mechanical Engineering' },
+  { value: 'مهندسی عمران', fa: 'مهندسی عمران', en: 'Civil Engineering' },
+  { value: 'مهندسی شیمی و نفت', fa: 'مهندسی شیمی و نفت', en: 'Chemical & Petroleum Eng.' },
+  { value: 'مهندسی مواد و متالورژی', fa: 'مهندسی مواد و متالورژی', en: 'Materials Engineering' },
+  { value: 'مهندسی هوافضا', fa: 'مهندسی هوافضا', en: 'Aerospace Engineering' },
+  { value: 'مدیریت و اقتصاد', fa: 'مدیریت و اقتصاد', en: 'Management & Economics' },
+  { value: 'علوم پایه (ریاضی / فیزیک)', fa: 'علوم پایه (ریاضی / فیزیک)', en: 'Math / Physics / Sciences' },
+];

@@ -1,9 +1,23 @@
 import { DEFAULT_CONFIG, type GameConfig, type ScoreRecord } from '../config/gameConfig';
+import { computeCompositeScore, getEntryScore } from '../core/economy';
 import type { LeaderboardPeriod } from '../core/types';
 
 export interface PlayerProfile {
   readonly name: string;
   readonly phone: string;
+  readonly university?: string;
+  readonly major?: string;
+}
+
+export interface InputTelemetry {
+  readonly totalClicks: number;
+  readonly untrustedClicks: number;
+  readonly minDeltaMs: number | null;
+  readonly maxClicksIn1s: number;
+  readonly ocSwaps: number;
+  readonly sub45msClicks?: number;
+  readonly ocBurstMax?: number;
+  readonly webdriver?: boolean;
 }
 
 export interface ScoreSyncResult {
@@ -18,6 +32,8 @@ export interface ScoreStorePort {
     record: ScoreRecord,
     editSecret: string,
     timeoutMs?: number,
+    runToken?: string | null,
+    telemetry?: InputTelemetry,
   ): Promise<ScoreSyncResult>;
   updateScoreProfile(
     scoreId: string,
@@ -46,24 +62,40 @@ export function normalizeDigits(raw: string): string {
     .replace(/[\u0660-\u0669]/g, (ch) => String(ch.charCodeAt(0) - 0x0660));
 }
 
+export function sanitizeUniversity(raw: unknown): string {
+  if (typeof raw !== 'string') return '';
+  return raw
+    .replace(/[\u0000-\u001F\u007F]/g, '')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, 48);
+}
+
 export function normalizePhoneNumber(raw: string): string {
-  return normalizeDigits(raw).trim().replace(/[\s\-().]/g, '');
+  let digits = normalizeDigits(raw).trim().replace(/[\s\-().]/g, '');
+  if (digits.startsWith('+98')) digits = '0' + digits.slice(3);
+  else if (digits.startsWith('0098')) digits = '0' + digits.slice(4);
+  else if (digits.startsWith('98') && digits.length === 12) digits = '0' + digits.slice(2);
+  else if (digits.startsWith('9') && digits.length === 10) digits = '0' + digits;
+  return digits;
 }
 
 export function isValidPhoneNumber(raw: string): boolean {
   const normalized = normalizePhoneNumber(raw);
-  return /^\+?[0-9]{10,15}$/.test(normalized);
+  return /^09[0-9]{9}$/.test(normalized);
 }
 
 export function sanitizePhoneNumber(raw: unknown): string | undefined {
   if (typeof raw !== 'string') return undefined;
   const normalized = normalizePhoneNumber(raw);
-  return /^\+?[0-9]{10,15}$/.test(normalized) ? normalized : undefined;
+  return /^09[0-9]{9}$/.test(normalized) ? normalized : undefined;
 }
 
 export function validatePlayerProfile(
   nameRaw: string,
   phoneRaw: string,
+  universityRaw = '',
+  majorRaw = '',
 ): {
   valid: boolean;
   nameValid: boolean;
@@ -72,13 +104,21 @@ export function validatePlayerProfile(
 } {
   const name = sanitizeTeamName(nameRaw);
   const phone = normalizePhoneNumber(phoneRaw);
+  const university = sanitizeUniversity(universityRaw);
+  const major = sanitizeUniversity(majorRaw);
   const nameValid = name.length >= 1;
-  const phoneValid = /^\+?[0-9]{10,15}$/.test(phone);
+  const phoneValid = /^09[0-9]{9}$/.test(phone);
+  const sanitized: PlayerProfile = {
+    name,
+    phone,
+    ...(university ? { university } : {}),
+    ...(major ? { major } : {}),
+  };
   return {
     valid: nameValid && phoneValid,
     nameValid,
     phoneValid,
-    sanitized: { name, phone },
+    sanitized,
   };
 }
 
@@ -92,7 +132,14 @@ export function loadSavedPlayerProfile(): PlayerProfile {
         const obj = parsed as Record<string, unknown>;
         const name = typeof obj.name === 'string' ? sanitizeTeamName(obj.name) : '';
         const phone = typeof obj.phone === 'string' ? normalizePhoneNumber(obj.phone) : '';
-        return { name, phone };
+        const university = typeof obj.university === 'string' ? sanitizeUniversity(obj.university) : '';
+        const major = typeof obj.major === 'string' ? sanitizeUniversity(obj.major) : '';
+        return {
+          name,
+          phone,
+          ...(university ? { university } : {}),
+          ...(major ? { major } : {}),
+        };
       }
     }
     // Graceful migration from earlier name-only key
@@ -107,9 +154,13 @@ export function loadSavedPlayerProfile(): PlayerProfile {
 }
 
 export function savePlayerProfile(profile: PlayerProfile): PlayerProfile {
+  const university = sanitizeUniversity(profile.university ?? '');
+  const major = sanitizeUniversity(profile.major ?? '');
   const cleaned: PlayerProfile = {
     name: sanitizeTeamName(profile.name),
     phone: normalizePhoneNumber(profile.phone),
+    ...(university ? { university } : {}),
+    ...(major ? { major } : {}),
   };
   try {
     if (typeof localStorage !== 'undefined') {
@@ -294,7 +345,7 @@ export function createLocalStorageScoreStore(
     }
     try {
       const res = await fetchWithTimeout(
-        '/api/leaderboard',
+        `${import.meta.env.BASE_URL}api/leaderboard`,
         { method: 'GET', headers: { Accept: 'application/json' } },
         timeoutMs,
       );
@@ -316,6 +367,8 @@ export function createLocalStorageScoreStore(
     record: ScoreRecord,
     editSecret: string,
     timeoutMs: number = DEFAULT_API_TIMEOUT_MS,
+    runToken?: string | null,
+    telemetry?: InputTelemetry,
   ): Promise<ScoreSyncResult> {
     const id = record.id || createScoreId();
     const phone = sanitizePhoneNumber(record.phone);
@@ -334,7 +387,7 @@ export function createLocalStorageScoreStore(
 
     try {
       const res = await fetchWithTimeout(
-        '/api/scores',
+        `${import.meta.env.BASE_URL}api/scores`,
         {
           method: 'POST',
           headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
@@ -342,6 +395,13 @@ export function createLocalStorageScoreStore(
             id: enriched.id,
             name: enriched.name,
             phone: enriched.phone,
+            ...(enriched.university ? { university: enriched.university } : {}),
+            ...(enriched.major ? { major: enriched.major } : {}),
+            ...(enriched.referralCode ? { referralCode: enriched.referralCode } : {}),
+            ...(enriched.referredBy ? { referredBy: enriched.referredBy } : {}),
+            ...(typeof enriched.invested === 'number' ? { invested: enriched.invested } : {}),
+            ...(runToken ? { runToken } : {}),
+            ...(telemetry ? { telemetry } : {}),
             money: enriched.money,
             waves: enriched.waves,
             orders: enriched.orders,
@@ -390,7 +450,7 @@ export function createLocalStorageScoreStore(
 
     try {
       const res = await fetchWithTimeout(
-        `/api/scores/${encodeURIComponent(scoreId)}`,
+        `${import.meta.env.BASE_URL}api/scores/${encodeURIComponent(scoreId)}`,
         {
           method: 'PATCH',
           headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
@@ -424,8 +484,41 @@ export function mergeAndRankScores(
   rivals: readonly ScoreRecord[] = DEFAULT_CONFIG.rivals,
 ): ScoreRecord[] {
   return [...rivals, ...playerScores].sort(
-    (a, b) => b.money - a.money || b.waves - a.waves || a.dateEpochMs - b.dateEpochMs,
+    (a, b) =>
+      getEntryScore(b) - getEntryScore(a) ||
+      b.waves - a.waves ||
+      b.money - a.money ||
+      a.dateEpochMs - b.dateEpochMs,
   );
+}
+
+export { computeCompositeScore, getEntryScore };
+
+export function deduplicateByPhone(sortedScores: readonly ScoreRecord[]): ScoreRecord[] {
+  const seenPhones = new Set<string>();
+  const playerPhones = new Set<string>();
+  for (const s of sortedScores) {
+    if (s.isPlayer && s.phone) {
+      playerPhones.add(s.phone);
+    }
+  }
+  const result: ScoreRecord[] = [];
+  for (const s of sortedScores) {
+    if (!s.phone) {
+      result.push(s);
+      continue;
+    }
+    if (seenPhones.has(s.phone)) {
+      continue;
+    }
+    seenPhones.add(s.phone);
+    if (playerPhones.has(s.phone) && !s.isPlayer) {
+      result.push({ ...s, isPlayer: true });
+    } else {
+      result.push(s);
+    }
+  }
+  return result;
 }
 
 export function filterScoresByPeriod(
@@ -434,7 +527,7 @@ export function filterScoresByPeriod(
   nowMs: number = Date.now(),
 ): ScoreRecord[] {
   if (period === 'all') {
-    return [...rankedScores];
+    return deduplicateByPhone(rankedScores);
   }
   const cutoff = new Date(nowMs);
   cutoff.setHours(0, 0, 0, 0);
@@ -444,7 +537,8 @@ export function filterScoresByPeriod(
     cutoff.setDate(cutoff.getDate() - daysSinceMonday);
   }
   const cutoffMs = cutoff.getTime();
-  return rankedScores.filter((s) => s.dateEpochMs === 0 || s.dateEpochMs >= cutoffMs);
+  const filtered = rankedScores.filter((s) => s.dateEpochMs === 0 || s.dateEpochMs >= cutoffMs);
+  return deduplicateByPhone(filtered);
 }
 
 export interface RankedEntry {
@@ -477,4 +571,98 @@ export function buildLeaderboardView(entries: readonly ScoreRecord[]): Leaderboa
       : null;
 
   return { topThree, rows, pinnedPlayerBest };
+}
+
+
+const REFERRAL_CODE_KEY = 'tomato-paste-factory-ref-code-v1';
+const REFERRED_BY_KEY = 'tomato-paste-factory-referred-by-v1';
+const REFERRAL_USED_KEY = 'tomato-paste-factory-ref-used-v1';
+
+export function getOrCreateReferralCode(phone?: string): string {
+  try {
+    if (phone && /^09[0-9]{9}$/.test(phone)) {
+      let hash = 0;
+      for (let i = 0; i < phone.length; i++) {
+        hash = (hash * 31 + phone.charCodeAt(i)) >>> 0;
+      }
+      const code = 'G8' + hash.toString(36).toUpperCase().padStart(5, '0').slice(0, 5);
+      if (typeof localStorage !== 'undefined') localStorage.setItem(REFERRAL_CODE_KEY, code);
+      return code;
+    }
+    if (typeof localStorage !== 'undefined') {
+      const existing = localStorage.getItem(REFERRAL_CODE_KEY);
+      if (existing && /^[A-Z0-9]{5,12}$/.test(existing)) return existing;
+      const rand = 'G8' + Math.random().toString(36).toUpperCase().slice(2, 7);
+      localStorage.setItem(REFERRAL_CODE_KEY, rand);
+      return rand;
+    }
+  } catch {
+    // ignore
+  }
+  return 'G800000';
+}
+
+export function captureReferredByFromUrl(): string | null {
+  try {
+    if (typeof window === 'undefined') return null;
+    const params = new URLSearchParams(window.location.search);
+    const ref = params.get('ref')?.trim().toUpperCase();
+    if (ref && /^[A-Z0-9]{4,16}$/.test(ref)) {
+      localStorage.setItem(REFERRED_BY_KEY, ref);
+      return ref;
+    }
+    return localStorage.getItem(REFERRED_BY_KEY);
+  } catch {
+    return null;
+  }
+}
+
+export function getActiveReferralStartBonus(myCode: string): { referredBy: string | null; startBonus: number } {
+  try {
+    if (typeof localStorage === 'undefined') return { referredBy: null, startBonus: 0 };
+    const ref = localStorage.getItem(REFERRED_BY_KEY);
+    const used = localStorage.getItem(REFERRAL_USED_KEY) === '1';
+    if (ref && ref !== myCode && !used) {
+      return { referredBy: ref, startBonus: 10 };
+    }
+  } catch {
+    // ignore
+  }
+  return { referredBy: null, startBonus: 0 };
+}
+
+export function markReferralUsed(): void {
+  try {
+    if (typeof localStorage !== 'undefined') {
+      localStorage.setItem(REFERRAL_USED_KEY, '1');
+    }
+  } catch {
+    // ignore
+  }
+}
+
+export async function fetchAdminScores(adminKey: string): Promise<{ scores: ScoreRecord[]; allScores?: ScoreRecord[]; stats: Record<string, unknown> }> {
+  const res = await fetch(`${import.meta.env.BASE_URL}api/admin/scores`, {
+    headers: { 'X-Admin-Key': adminKey },
+  });
+  if (!res.ok) {
+    throw new Error(`HTTP ${res.status}`);
+  }
+  return (await res.json()) as { scores: ScoreRecord[]; allScores?: ScoreRecord[]; stats: Record<string, unknown> };
+}
+
+
+export async function startServerRun(timeoutMs = 1500): Promise<string | null> {
+  try {
+    const res = await fetchWithTimeout(
+      `${import.meta.env.BASE_URL}api/run/start`,
+      { method: 'POST' },
+      timeoutMs,
+    );
+    if (!res.ok) return null;
+    const data = (await res.json()) as { runToken?: string };
+    return typeof data.runToken === 'string' ? data.runToken : null;
+  } catch {
+    return null;
+  }
 }

@@ -52,7 +52,7 @@ interface GameScreenProps {
   floatingFx: readonly FloatingFeedback[];
   tutorialActive: boolean;
   onLocaleChange: (locale: Locale) => void;
-  onToggleStation: (index: StationIndex) => void;
+  onToggleStation: (index: StationIndex, isTrusted: boolean) => void;
   onToggleMute: () => void;
   onOpenLeaderboard: () => void;
   onOpenTutorial: () => void;
@@ -311,7 +311,7 @@ export const GameScreen = forwardRef<GameScreenHandle, GameScreenProps>(function
     if (tutorialActive) return;
     if (event.button !== 0 && event.pointerType === 'mouse') return;
     event.preventDefault();
-    onToggleStation(index);
+    onToggleStation(index, event.nativeEvent.isTrusted);
   };
 
   const handleStationKeyDown = (
@@ -321,7 +321,7 @@ export const GameScreen = forwardRef<GameScreenHandle, GameScreenProps>(function
     if (tutorialActive) return;
     if (event.key === 'Enter' || event.key === ' ') {
       event.preventDefault();
-      onToggleStation(index);
+      onToggleStation(index, event.nativeEvent.isTrusted);
     }
   };
 

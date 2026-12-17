@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import type { Locale, LocaleStrings } from '../ports/locale';
-import { validatePlayerProfile } from '../ports/scoreStore';
+import { MAJOR_OPTIONS, UNIVERSITY_OPTIONS } from '../config/gameConfig';
+import { getOrCreateReferralCode, validatePlayerProfile } from '../ports/scoreStore';
 import { BrandMark } from './icons';
 import { LanguageToggle } from './LanguageToggle';
 
@@ -9,12 +10,17 @@ interface StartScreenProps {
   locale: Locale;
   playerName: string;
   playerPhone: string;
+  playerUniversity: string;
+  playerMajor: string;
   onPlayerNameChange: (name: string) => void;
   onPlayerPhoneChange: (phone: string) => void;
+  onPlayerUniversityChange: (university: string) => void;
+  onPlayerMajorChange: (major: string) => void;
   onLocaleChange: (locale: Locale) => void;
   onPlay: () => void;
   onLeaderboard: () => void;
   onHowToPlay: () => void;
+  botResetWarning?: boolean;
 }
 
 export function StartScreen({
@@ -22,23 +28,44 @@ export function StartScreen({
   locale,
   playerName,
   playerPhone,
+  playerUniversity,
+  playerMajor,
   onPlayerNameChange,
   onPlayerPhoneChange,
+  onPlayerUniversityChange,
+  onPlayerMajorChange,
   onLocaleChange,
   onPlay,
   onLeaderboard,
   onHowToPlay,
+  botResetWarning,
 }: StartScreenProps) {
   const headingRef = useRef<HTMLHeadingElement>(null);
   const nameInputRef = useRef<HTMLInputElement>(null);
   const phoneInputRef = useRef<HTMLInputElement>(null);
   const [attemptedSubmit, setAttemptedSubmit] = useState(false);
+  const [copiedRef, setCopiedRef] = useState(false);
+  const isCustomUni = Boolean(playerUniversity) && !UNIVERSITY_OPTIONS.some((o) => o.value === playerUniversity);
+  const isCustomMajor = Boolean(playerMajor) && !MAJOR_OPTIONS.some((o) => o.value === playerMajor);
+  const [uniOtherMode, setUniOtherMode] = useState(isCustomUni);
+  const [majorOtherMode, setMajorOtherMode] = useState(isCustomMajor);
 
   useEffect(() => {
     headingRef.current?.focus({ preventScroll: true });
   }, []);
 
-  const validation = validatePlayerProfile(playerName, playerPhone);
+  const validation = validatePlayerProfile(playerName, playerPhone, playerUniversity, playerMajor);
+  const myRefCode = getOrCreateReferralCode(validation.sanitized.phone);
+  const handleCopyReferral = () => {
+    const base = typeof window !== 'undefined' ? `${window.location.origin}${window.location.pathname}` : '';
+    const url = `${base}?ref=${myRefCode}`;
+    if (typeof navigator !== 'undefined' && navigator.clipboard) {
+      void navigator.clipboard.writeText(url).then(() => {
+        setCopiedRef(true);
+        setTimeout(() => setCopiedRef(false), 2000);
+      }).catch(() => {});
+    }
+  };
   const showNameError = attemptedSubmit && !validation.nameValid;
   const showPhoneError = attemptedSubmit && !validation.phoneValid;
 
@@ -124,6 +151,16 @@ export function StartScreen({
         >
           {strings.start.secondarySubtitle}
         </p>
+
+        {botResetWarning && (
+          <div
+            role="alert"
+            dir={strings.isRtl ? 'rtl' : 'ltr'}
+            className="mt-3 rounded-2xl border border-[#FFD75E] bg-[#3A0010]/95 px-3.5 py-2.5 text-[12px] font-bold leading-relaxed text-[#FFD75E] shadow-md"
+          >
+            {strings.start.botResetWarning}
+          </div>
+        )}
 
         {/* Pre-Game Player Registration Form (Required Name + Phone) */}
         <form
@@ -217,6 +254,102 @@ export function StartScreen({
             )}
           </div>
 
+          <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+            <div>
+              <label
+                htmlFor="start-player-university"
+                dir={strings.isRtl ? 'rtl' : 'ltr'}
+                className="mb-1 flex items-center justify-between text-[11px] font-bold tracking-[0.04em] text-[#F4DFE4]"
+              >
+                <span>{strings.start.universityLabel}</span>
+              </label>
+              <select
+                id="start-player-university"
+                value={uniOtherMode ? '__other__' : playerUniversity}
+                onChange={(e) => {
+                  const v = e.target.value;
+                  if (v === '__other__') {
+                    setUniOtherMode(true);
+                    if (UNIVERSITY_OPTIONS.some((o) => o.value === playerUniversity)) {
+                      onPlayerUniversityChange('');
+                    }
+                  } else {
+                    setUniOtherMode(false);
+                    onPlayerUniversityChange(v);
+                  }
+                }}
+                dir={strings.isRtl ? 'rtl' : 'ltr'}
+                className="min-h-[40px] w-full rounded-xl border border-white/25 bg-[#3A0010] px-2.5 text-[12.5px] font-medium text-[#FFFFFF] focus:border-[#FFD75E] focus:outline-none"
+              >
+                <option value="">{strings.start.selectOptional}</option>
+                {UNIVERSITY_OPTIONS.map((opt) => (
+                  <option key={opt.value} value={opt.value}>
+                    {strings.isRtl ? opt.fa : opt.en}
+                  </option>
+                ))}
+                <option value="__other__">{strings.start.otherOption}</option>
+              </select>
+              {uniOtherMode && (
+                <input
+                  type="text"
+                  maxLength={48}
+                  value={playerUniversity}
+                  onChange={(e) => onPlayerUniversityChange(e.target.value)}
+                  placeholder={strings.start.universityOtherPlaceholder}
+                  dir="auto"
+                  className="mt-1.5 min-h-[38px] w-full rounded-xl border border-white/25 bg-black/25 px-3 text-[12.5px] font-medium text-[#FFFFFF] placeholder:text-[#E4CBD2]/60 focus:border-[#FFD75E] focus:outline-none"
+                />
+              )}
+            </div>
+
+            <div>
+              <label
+                htmlFor="start-player-major"
+                dir={strings.isRtl ? 'rtl' : 'ltr'}
+                className="mb-1 flex items-center justify-between text-[11px] font-bold tracking-[0.04em] text-[#F4DFE4]"
+              >
+                <span>{strings.start.majorLabel}</span>
+              </label>
+              <select
+                id="start-player-major"
+                value={majorOtherMode ? '__other__' : playerMajor}
+                onChange={(e) => {
+                  const v = e.target.value;
+                  if (v === '__other__') {
+                    setMajorOtherMode(true);
+                    if (MAJOR_OPTIONS.some((o) => o.value === playerMajor)) {
+                      onPlayerMajorChange('');
+                    }
+                  } else {
+                    setMajorOtherMode(false);
+                    onPlayerMajorChange(v);
+                  }
+                }}
+                dir={strings.isRtl ? 'rtl' : 'ltr'}
+                className="min-h-[40px] w-full rounded-xl border border-white/25 bg-[#3A0010] px-2.5 text-[12.5px] font-medium text-[#FFFFFF] focus:border-[#FFD75E] focus:outline-none"
+              >
+                <option value="">{strings.start.selectOptional}</option>
+                {MAJOR_OPTIONS.map((opt) => (
+                  <option key={opt.value} value={opt.value}>
+                    {strings.isRtl ? opt.fa : opt.en}
+                  </option>
+                ))}
+                <option value="__other__">{strings.start.otherOption}</option>
+              </select>
+              {majorOtherMode && (
+                <input
+                  type="text"
+                  maxLength={48}
+                  value={playerMajor}
+                  onChange={(e) => onPlayerMajorChange(e.target.value)}
+                  placeholder={strings.start.majorOtherPlaceholder}
+                  dir="auto"
+                  className="mt-1.5 min-h-[38px] w-full rounded-xl border border-white/25 bg-black/25 px-3 text-[12.5px] font-medium text-[#FFFFFF] placeholder:text-[#E4CBD2]/60 focus:border-[#FFD75E] focus:outline-none"
+                />
+              )}
+            </div>
+          </div>
+
           <button
             type="submit"
             className="mt-1 w-full min-h-[48px] rounded-full bg-[#FDFDFD] text-[#72001D] text-[14.5px] font-extrabold tracking-[0.06em] uppercase shadow-[0_6px_20px_rgba(0,0,0,0.22)] transition-transform hover:bg-white active:scale-[0.98]"
@@ -240,6 +373,19 @@ export function StartScreen({
             className="w-full min-h-[46px] rounded-full border-[1.5px] border-white/80 bg-white/[0.04] px-3 text-[#FFFFFF] text-[12.5px] font-extrabold tracking-[0.04em] uppercase transition-colors hover:bg-white/12 active:scale-[0.98]"
           >
             {strings.start.howToPlay}
+          </button>
+        </div>
+        <div
+          dir={strings.isRtl ? 'rtl' : 'ltr'}
+          className="mt-2.5 flex items-center justify-between gap-2 rounded-2xl border border-white/15 bg-black/20 px-3 py-2 text-[11px] text-[#F4DFE4]"
+        >
+          <span className="leading-snug">{strings.start.referralBadge}</span>
+          <button
+            type="button"
+            onClick={handleCopyReferral}
+            className="shrink-0 rounded-full bg-[#FFD75E] px-2.5 py-1 text-[10.5px] font-extrabold text-[#292929] transition-transform active:scale-95"
+          >
+            {copiedRef ? strings.start.referralCopied : strings.start.copyReferral}
           </button>
         </div>
       </div>

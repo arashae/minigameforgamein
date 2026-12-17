@@ -10,10 +10,13 @@ import { CheckIcon } from './icons';
 
 interface GameOverScreenProps {
   strings: LocaleStrings;
+  finalScore: number;
   finalMoney: number;
+  totalInvested: number;
   wavesPassed: number;
   totalOrders: number;
   rank: number;
+  lossReason?: string;
   playerName: string;
   playerPhone: string;
   onUpdateProfile: (profile: PlayerProfile) => void;
@@ -24,10 +27,13 @@ interface GameOverScreenProps {
 
 export function GameOverScreen({
   strings,
+  finalScore,
   finalMoney,
+  totalInvested,
   wavesPassed,
   totalOrders,
   rank,
+  lossReason,
   playerName,
   playerPhone,
   onUpdateProfile,
@@ -103,8 +109,21 @@ export function GameOverScreen({
           translate="no"
           className="tpf-display tpf-num my-2 block break-words text-[clamp(30px,9.5vw,42px)] text-[#72001D]"
         >
-          {formatMoney(finalMoney)}
+          {strings.leaderboard.formatPts(finalScore)}
         </b>
+        <div className="mb-2 flex flex-wrap items-center gap-3 text-[11.5px] font-semibold text-[#5C5C5C]">
+          <span>{strings.gameOver.cashLabel}: <b dir="ltr" className="tpf-num text-[#292929]">{formatMoney(finalMoney)}</b></span>
+          <span>·</span>
+          <span>{strings.gameOver.investedLabel}: <b dir="ltr" className="tpf-num text-[#292929]">{formatMoney(totalInvested)}</b></span>
+        </div>
+        {lossReason && (
+          <div className="mb-2.5 rounded-xl border border-[#E3C7CE] bg-[#F7E7EB]/70 px-3 py-2 text-[11.5px] font-semibold text-[#72001D]">
+            <span className="block text-[10px] font-extrabold uppercase tracking-[0.06em] text-[#A66275]">
+              {strings.gameOver.lossReasonTitle}
+            </span>
+            {lossReason}
+          </div>
+        )}
 
         <div className="mt-2.5 flex justify-between gap-2 border-t border-[#EFE5E7] pt-3">
           <div>

@@ -225,6 +225,7 @@ export function confirmShopPurchase(
     money: run.money - total,
     levels: nextLevels,
     bonusTime: run.bonusTime + shop.seconds,
+    totalInvested: run.totalInvested + total,
     wave: run.wave + 1,
     overclocks: new Set<StationIndex>(),
   };
@@ -236,4 +237,39 @@ export function skipShop(run: RunState): RunState {
     wave: run.wave + 1,
     overclocks: new Set<StationIndex>(),
   };
+}
+
+export function computeCompositeScore(
+  waves: number,
+  orders: number,
+  money: number,
+  invested = 0,
+  referralBonus = 0,
+  startMoney: number = DEFAULT_CONFIG.startMoney,
+): number {
+  const base = Math.max(
+    0,
+    Math.round(1000 * waves + 10 * orders + 0.5 * (money + invested - startMoney)),
+  );
+  return base + Math.max(0, Math.trunc(referralBonus));
+}
+
+export function getEntryScore(entry: {
+  waves: number;
+  orders: number;
+  money: number;
+  invested?: number;
+  referralBonus?: number;
+  score?: number;
+}): number {
+  if (typeof entry.score === "number" && Number.isFinite(entry.score)) {
+    return entry.score;
+  }
+  return computeCompositeScore(
+    entry.waves,
+    entry.orders,
+    entry.money,
+    entry.invested ?? 0,
+    entry.referralBonus ?? 0,
+  );
 }

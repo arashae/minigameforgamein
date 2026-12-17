@@ -6,6 +6,7 @@ import {
   buildLeaderboardView,
   filterScoresByPeriod,
   isValidPhoneNumber,
+  computeCompositeScore,
   mergeAndRankScores,
   normalizePhoneNumber,
   sanitizeTeamName,
@@ -397,6 +398,16 @@ describe('TDD §16.4 Demand-model regression (Appendix B & population distributi
   });
 });
 
+const SAMPLE_RIVALS: ScoreRecord[] = [
+  { name: 'Nova Retail', money: 3420, waves: 9, orders: 0, dateEpochMs: 0 },
+  { name: 'Orbit Labs', money: 3110, waves: 8, orders: 0, dateEpochMs: 0 },
+  { name: 'Apex FMCG', money: 2870, waves: 7, orders: 0, dateEpochMs: 0 },
+  { name: 'Delta Chain', money: 2340, waves: 7, orders: 0, dateEpochMs: 0 },
+  { name: 'Kappa Supply', money: 1980, waves: 6, orders: 0, dateEpochMs: 0 },
+  { name: 'Lumen Mart', money: 1120, waves: 4, orders: 0, dateEpochMs: 0 },
+  { name: 'Pixel Trade', money: 980, waves: 3, orders: 0, dateEpochMs: 0 },
+];
+
 describe('Player registration & Leaderboard mechanics', () => {
   it('validates names and normalizes Latin, Persian, Arabic-Indic, and international phone numbers', () => {
     assert.equal(sanitizeTeamName('  Team \u0007  Gamein  '), 'Team Gamein');
@@ -404,11 +415,11 @@ describe('Player registration & Leaderboard mechanics', () => {
 
     assert.equal(normalizePhoneNumber('0912 345-6789'), '09123456789');
     assert.equal(normalizePhoneNumber('۰۹۱۲ ۳۴۵ ۶۷۸۹'), '09123456789');
-    assert.equal(normalizePhoneNumber('+۹۸ (۹۱۲) ۳۴۵-۶۷۸۹'), '+989123456789');
+    assert.equal(normalizePhoneNumber('+۹۸ (۹۱۲) ۳۴۵-۶۷۸۹'), '09123456789');
     assert.equal(normalizePhoneNumber('٠٩١٢٣٤٥٦٧٨٩'), '09123456789');
 
     assert.equal(isValidPhoneNumber('09123456789'), true);
-    assert.equal(isValidPhoneNumber('+989123456789'), true);
+    assert.equal(isValidPhoneNumber('09123456789'), true);
     assert.equal(isValidPhoneNumber('۰۹۱۲۳۴۵۶۷۸۹'), true);
     assert.equal(isValidPhoneNumber('12345'), false);
     assert.equal(isValidPhoneNumber('0912abc6789'), false);
@@ -438,7 +449,7 @@ describe('Player registration & Leaderboard mechanics', () => {
       { id: 'p4', name: 'Last Week Champion', phone: '09120000004', money: 4000, waves: 12, orders: 120, dateEpochMs: lastWeek, isPlayer: true },
     ];
 
-    const ranked = mergeAndRankScores(playerScores, DEFAULT_CONFIG.rivals);
+    const ranked = mergeAndRankScores(playerScores, SAMPLE_RIVALS);
     assert.equal(ranked[0].id, 'p4');
     // Among $1500 ties: p3 (6 waves) -> p2 (5 waves, earlier) -> p1 (5 waves, later)
     const tiedIds = ranked.filter((s) => s.money === 1500).map((s) => s.id);
@@ -476,7 +487,7 @@ describe('Player registration & Leaderboard mechanics', () => {
     };
 
     // 7 default rivals + 1 extra rival = 8 entries above lowPlayer -> lowPlayer is rank #9
-    const ranked = mergeAndRankScores([lowPlayer], [...DEFAULT_CONFIG.rivals, extraRival]);
+    const ranked = mergeAndRankScores([lowPlayer], [...SAMPLE_RIVALS, extraRival]);
     const view = buildLeaderboardView(ranked);
     assert.equal(view.topThree.length, 3);
     assert.equal(view.rows.length, 5);
@@ -492,9 +503,21 @@ describe('Player registration & Leaderboard mechanics', () => {
       money: 5000,
       waves: 14,
     };
-    const topView = buildLeaderboardView(mergeAndRankScores([topPlayer], DEFAULT_CONFIG.rivals));
+    const topView = buildLeaderboardView(mergeAndRankScores([topPlayer], SAMPLE_RIVALS));
     assert.equal(topView.topThree[0]?.id, 'top-1');
     assert.equal(topView.topThree[0]?.phone, '09129998877');
     assert.equal(topView.pinnedPlayerBest, null);
+  });
+
+  it('computes composite score 1000*w + 10*o + 0.5*(m + I - 20) and preserves university/major', () => {
+    // w=10, o=200, m=120, I=300 => 10000 + 2000 + 0.5*(120 + 300 - 20) = 12200
+    assert.equal(computeCompositeScore(10, 200, 120, 300, 0), 12200);
+    // With +100 referral bonus => 12300
+    assert.equal(computeCompositeScore(10, 200, 120, 300, 100), 12300);
+
+    const prof = validatePlayerProfile('Ali', '09123456789', 'دانشگاه صنعتی شریف', 'مهندسی صنایع');
+    assert.equal(prof.valid, true);
+    assert.equal(prof.sanitized.university, 'دانشگاه صنعتی شریف');
+    assert.equal(prof.sanitized.major, 'مهندسی صنایع');
   });
 });

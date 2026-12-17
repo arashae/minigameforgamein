@@ -55,6 +55,17 @@ export interface LocaleStrings {
     readonly phoneLabel: string;
     readonly phonePlaceholder: string;
     readonly phoneError: string;
+    readonly universityLabel: string;
+    readonly universityPlaceholder: string;
+    readonly referralBadge: string;
+    readonly referralCopied: string;
+    readonly copyReferral: string;
+    readonly majorLabel: string;
+    readonly selectOptional: string;
+    readonly otherOption: string;
+    readonly universityOtherPlaceholder: string;
+    readonly majorOtherPlaceholder: string;
+    readonly botResetWarning: string;
     readonly play: string;
     readonly leaderboard: string;
     readonly howToPlay: string;
@@ -77,6 +88,7 @@ export interface LocaleStrings {
     readonly noFreeCharge: string;
     readonly statusOverclockAdded: (stationName: string) => string;
     readonly statusOverclockRemoved: (stationName: string) => string;
+    readonly statusOverclockSwapped: (stationName: string) => string;
     readonly statusNoCharge: string;
     readonly statusQuotaMet: (extraPay: string) => string;
   };
@@ -124,6 +136,12 @@ export interface LocaleStrings {
     readonly youTag: string;
     readonly rivalTag: string;
     readonly yourBestLabel: string;
+    readonly yourCurrentRank: (rank: number | null) => string;
+    readonly formatPts: (pts: number) => string;
+    readonly filterAllGroups: string;
+    readonly filterByUni: string;
+    readonly filterByMajor: string;
+    readonly groupRank: (group: string, rank: number, total: number) => string;
     readonly sharedNote: string;
     readonly rivalsNote: string;
     readonly emptyNote: string;
@@ -134,6 +152,9 @@ export interface LocaleStrings {
     readonly title: string;
     readonly secondarySubtitle: string;
     readonly finalScore: string;
+    readonly cashLabel: string;
+    readonly investedLabel: string;
+    readonly lossReasonTitle: string;
     readonly waves: string;
     readonly orders: string;
     readonly rank: string;
@@ -173,7 +194,18 @@ const EN_STRINGS: LocaleStrings = {
     teamNameError: 'Please enter your name or team name.',
     phoneLabel: 'Phone Number',
     phonePlaceholder: '09123456789',
-    phoneError: 'Enter a valid phone number (10–15 digits, e.g. 09123456789).',
+    phoneError: 'Enter an 11-digit mobile number starting with 09 (e.g. 09123456789).',
+    universityLabel: 'University / Major (Optional)',
+    universityPlaceholder: 'e.g. Sharif - Industrial Eng.',
+    referralBadge: 'Invite friends: +100 pts for you & +$10 start bonus for them',
+    referralCopied: 'Invite link copied!',
+    copyReferral: 'Copy Invite Link',
+    majorLabel: 'Major (Optional)',
+    selectOptional: 'Select (Optional)',
+    otherOption: 'Other...',
+    universityOtherPlaceholder: 'Enter your university...',
+    majorOtherPlaceholder: 'Enter your major...',
+    botResetWarning: 'Run stopped and reset: automated or AI-assisted input was detected. Please play manually without scripts or bots.',
     play: 'Play',
     leaderboard: 'Leaderboard',
     howToPlay: 'How to play',
@@ -197,6 +229,7 @@ const EN_STRINGS: LocaleStrings = {
     statusOverclockAdded: (stationName: string) => `${stationName} speed doubled.`,
     statusOverclockRemoved: (stationName: string) =>
       `Overclock removed from ${stationName}. The charge is free again.`,
+    statusOverclockSwapped: (name) => `Overclock moved to ${name}.`,
     statusNoCharge: 'No free charge. Tap a boosted station to free its charge.',
     statusQuotaMet: (extraPay: string) => `Quota met. Extra orders pay ${extraPay} each.`,
   },
@@ -263,8 +296,14 @@ const EN_STRINGS: LocaleStrings = {
     youTag: 'You',
     rivalTag: 'Rival',
     yourBestLabel: 'Your best score',
-    sharedNote: 'Live shared leaderboard · Rival factories are shown for comparison.',
-    rivalsNote: 'Rival factories are shown for comparison. Your scores are saved on this device.',
+    yourCurrentRank: (rank) => (rank ? `Your current rank: #${rank}` : 'Your current rank: Not ranked yet'),
+    formatPts: (pts) => `${pts.toLocaleString()} pts`,
+    filterAllGroups: 'All Players',
+    filterByUni: 'University',
+    filterByMajor: 'Major',
+    groupRank: (group, rank, total) => `Rank in ${group}: #${rank} of ${total}`,
+    sharedNote: 'Live shared leaderboard · Best score per player.',
+    rivalsNote: 'Your best scores are saved on this device.',
     emptyNote: 'No scores in this range yet.',
     playAgain: 'Play again',
     playerDefaultName: 'Team Gamein',
@@ -273,6 +312,9 @@ const EN_STRINGS: LocaleStrings = {
     title: 'Game Over',
     secondarySubtitle: 'پایان بازی',
     finalScore: 'Final score',
+    cashLabel: 'Cash',
+    investedLabel: 'Invested',
+    lossReasonTitle: 'Why the line stopped',
     waves: 'Waves',
     orders: 'Orders',
     rank: 'Rank',
@@ -312,7 +354,18 @@ const FA_STRINGS: LocaleStrings = {
     teamNameError: 'لطفاً نام خود یا نام تیم را وارد کنید.',
     phoneLabel: 'شماره تماس',
     phonePlaceholder: '09123456789',
-    phoneError: 'شماره تماس معتبر وارد کنید (۱۰ تا ۱۵ رقم، مثلاً 09123456789).',
+    phoneError: 'شماره موبایل ۱۱ رقمی با 09 وارد کنید (مثلاً 09123456789).',
+    universityLabel: 'دانشگاه / رشته (اختیاری)',
+    universityPlaceholder: 'مثلاً شریف - مهندسی صنایع',
+    referralBadge: 'دعوت از دوستان: +100 امتیاز برای شما و +$10 شروع برای دوستتان',
+    referralCopied: 'لینک دعوت کپی شد!',
+    copyReferral: 'کپی لینک دعوت',
+    majorLabel: 'رشته (اختیاری)',
+    selectOptional: 'انتخاب کنید (اختیاری)',
+    otherOption: 'سایر...',
+    universityOtherPlaceholder: 'نام دانشگاه را وارد کنید...',
+    majorOtherPlaceholder: 'نام رشته را وارد کنید...',
+    botResetWarning: 'بازی به دلیل تشخیص قطعی فعالیت ربات / هوش مصنوعی متوقف و ریست شد. لطفاً بدون اسکریپت یا ابزار خودکار بازی کنید.',
     play: 'شروع بازی',
     leaderboard: 'جدول امتیازات',
     howToPlay: 'راهنمای بازی',
@@ -336,6 +389,7 @@ const FA_STRINGS: LocaleStrings = {
     statusOverclockAdded: (stationName: string) => `سرعت ایستگاه ${stationName} دو برابر شد.`,
     statusOverclockRemoved: (stationName: string) =>
       `اورکلاک ایستگاه ${stationName} برداشته شد و شارژ آزاد گردید.`,
+    statusOverclockSwapped: (name) => `اورکلاک به ایستگاه ${name} منتقل شد.`,
     statusNoCharge: 'شارژ آزاد ندارید. روی یک ایستگاه اورکلاک‌شده بزنید تا شارژش آزاد شود.',
     statusQuotaMet: (extraPay: string) =>
       `هدف سفارش‌ها محقق شد. هر سفارش اضافه ${extraPay} درآمد دارد.`,
@@ -403,6 +457,12 @@ const FA_STRINGS: LocaleStrings = {
     youTag: 'شما',
     rivalTag: 'رقیب',
     yourBestLabel: 'بهترین امتیاز شما',
+    yourCurrentRank: (rank) => (rank ? `رتبه فعلی شما: #${rank}` : 'رتبه فعلی شما: هنوز ثبت نشده'),
+    formatPts: (pts) => `${pts.toLocaleString()} امتیاز`,
+    filterAllGroups: 'همه شرکت‌کنندگان',
+    filterByUni: 'بر اساس دانشگاه',
+    filterByMajor: 'بر اساس رشته',
+    groupRank: (group, rank, total) => `رتبه شما در ${group}: #${rank} از ${total}`,
     sharedNote: 'جدول امتیازات اشتراکی · کارخانه‌های رقیب برای مقایسه نمایش داده می‌شوند.',
     rivalsNote: 'کارخانه‌های رقیب برای مقایسه نمایش داده می‌شوند. امتیازات شما روی این دستگاه ذخیره می‌شود.',
     emptyNote: 'هنوز امتیازی در این بازه ثبت نشده است.',
@@ -413,6 +473,9 @@ const FA_STRINGS: LocaleStrings = {
     title: 'پایان بازی',
     secondarySubtitle: 'Game Over',
     finalScore: 'امتیاز نهایی',
+    cashLabel: 'پول باقی‌مانده',
+    investedLabel: 'هزینه ارتقاها',
+    lossReasonTitle: 'علت توقف خط تولید',
     waves: 'موج‌ها',
     orders: 'سفارش‌ها',
     rank: 'رتبه',

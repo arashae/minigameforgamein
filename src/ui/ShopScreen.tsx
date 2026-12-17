@@ -18,6 +18,7 @@ interface ShopScreenProps {
   onAdjustSeconds: (delta: -1 | 1) => void;
   onConfirm: () => void;
   onSkip: () => void;
+  onShopInput?: (isTrusted: boolean) => boolean;
 }
 
 const RARITY_STYLES: Record<RarityId, { text: string; bg: string }> = {
@@ -39,6 +40,7 @@ export function ShopScreen({
   onAdjustSeconds,
   onConfirm,
   onSkip,
+  onShopInput,
 }: ShopScreenProps) {
   const headingRef = useRef<HTMLHeadingElement>(null);
 
@@ -133,7 +135,7 @@ export function ShopScreen({
                   type="button"
                   disabled={disabled}
                   aria-pressed={selected}
-                  onClick={() => onToggleOffer(idx)}
+                  onClick={(e) => { if (onShopInput && !onShopInput(e.nativeEvent.isTrusted)) return; onToggleOffer(idx); }}
                   className={`flex min-h-[66px] w-full items-center gap-2.5 rounded-[16px] border-2 px-3 py-2 text-start transition-all ${
                     selected
                       ? 'border-[#C50032] bg-[#FBECEF] text-[#292929] shadow-[0_3px_12px_rgba(197,0,50,0.18)]'
@@ -217,7 +219,7 @@ export function ShopScreen({
               <button
                 type="button"
                 disabled={locked || shop.seconds <= 0}
-                onClick={() => onAdjustSeconds(-1)}
+                onClick={(e) => { if (onShopInput && !onShopInput(e.nativeEvent.isTrusted)) return; onAdjustSeconds(-1); }}
                 aria-label={strings.shop.removeSecondAria}
                 className="grid h-10 w-10 place-items-center rounded-full bg-[#EFE5E7] text-[#72001D] transition-transform active:scale-95 disabled:opacity-35"
               >
@@ -239,7 +241,7 @@ export function ShopScreen({
                   run.bonusTime + shop.seconds >= config.timeMax ||
                   nextSecPrice > remaining
                 }
-                onClick={() => onAdjustSeconds(1)}
+                onClick={(e) => { if (onShopInput && !onShopInput(e.nativeEvent.isTrusted)) return; onAdjustSeconds(1); }}
                 aria-label={strings.shop.addSecondAria}
                 className="grid h-10 w-10 place-items-center rounded-full bg-[#EFE5E7] text-[#72001D] transition-transform active:scale-95 disabled:opacity-35"
               >
@@ -277,7 +279,7 @@ export function ShopScreen({
           <button
             type="button"
             disabled={locked || total <= 0 || remaining < 0}
-            onClick={onConfirm}
+            onClick={(e) => { if (onShopInput && !onShopInput(e.nativeEvent.isTrusted)) return; onConfirm(); }}
             className="w-full min-h-[46px] rounded-full bg-[#C50032] text-[#FFFFFF] text-[14px] font-extrabold tracking-[0.05em] uppercase shadow-[0_4px_14px_rgba(0,0,0,0.22)] transition-transform active:scale-[0.98] disabled:bg-[#EFE5E7] disabled:text-[#4F4F4F] disabled:shadow-none"
           >
             {strings.shop.buyFor(formatMoney(total))}
@@ -286,7 +288,7 @@ export function ShopScreen({
           <button
             type="button"
             disabled={locked}
-            onClick={onSkip}
+            onClick={(e) => { if (onShopInput && !onShopInput(e.nativeEvent.isTrusted)) return; onSkip(); }}
             className="w-full min-h-[44px] rounded-full border-[1.5px] border-white/80 bg-transparent text-[#FFFFFF] text-[14px] font-extrabold tracking-[0.05em] uppercase transition-colors hover:bg-white/10 active:scale-[0.98] disabled:opacity-45"
           >
             {strings.shop.skip}

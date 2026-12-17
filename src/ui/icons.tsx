@@ -183,70 +183,79 @@ export function MachineGlyph({ art, className = 'w-6 h-6' }: MachineGlyphProps) 
   return (
     <svg viewBox="0 0 40 40" className={`shrink-0 ${className}`} aria-hidden="true">
       {art === 'source' && (
-        <g className="tpf-tomato">
-          <path
-            d="M20 12.5c0-3 1-5.5 3.5-7.5m-3.5 7.5c-3.5-1.5-7-1-9.2 1.3m9.2-1.3c3.5-1.5 7-1 9.2 1.3"
-            fill="none"
-            stroke="#cce5a0"
-            strokeWidth="2"
-          />
-          <circle cx="20" cy="24" r="10.5" fill="#f66772" stroke="#fff1eb" strokeWidth="1.8" />
-          <path d="M13.5 20.5c-.8 1.2-1.3 2.6-1.3 4" fill="none" stroke="#ffd3cd" strokeWidth="2" />
+        <g>
+          {/* Receiving dock platform */}
+          <path d="M4 31 L16 25 L36 29 L24 35 Z" fill="#4B1321" stroke="#fff1eb" strokeWidth="1.2" opacity="0.9" />
+          {/* Unloading hopper / crate */}
+          <path d="M19 20 L31 18 L33 27 L21 29 Z" fill="#8C1D35" stroke="#fff1eb" strokeWidth="1.4" />
+          <g className="tpf-tomato">
+            <circle cx="24" cy="18" r="3.3" fill="#f66772" stroke="#fff1eb" strokeWidth="1.1" />
+            <circle cx="29" cy="17.5" r="3.1" fill="#e63946" stroke="#fff1eb" strokeWidth="1.1" />
+            <circle cx="26.5" cy="14.5" r="3.2" fill="#ff5a67" stroke="#fff1eb" strokeWidth="1.1" />
+            <path d="M26.5 11.2v-1.8m-1.8 2.2l1.8-.4 1.6.5" stroke="#cce5a0" strokeWidth="1.3" fill="none" />
+          </g>
+          {/* Mini tomato delivery truck backing into dock */}
+          <g className="tpf-truck">
+            <rect x="4" y="13" width="12" height="10" rx="1.5" fill="#f66772" stroke="#fff1eb" strokeWidth="1.3" />
+            <path d="M16 16h4l2.5 3.5V23H16Z" fill="#ffd6a4" stroke="#fff1eb" strokeWidth="1.3" />
+            <circle cx="8" cy="24" r="2.3" fill="#292929" stroke="#fff1eb" strokeWidth="1.2" />
+            <circle cx="19" cy="24" r="2.3" fill="#292929" stroke="#fff1eb" strokeWidth="1.2" />
+          </g>
         </g>
       )}
       {art === 'mixer' && (
-        <>
-          <path
-            d="M7 19h26l-1.8 9.5A8.5 8.5 0 0 1 23.2 35h-6.4a8.5 8.5 0 0 1-8-6.5Z"
-            fill="#f66772"
-            stroke="#fff1eb"
-            strokeWidth="1.8"
-          />
-          <path d="M6.5 19h27" stroke="#fff1eb" strokeWidth="1.8" />
+        <g>
+          {/* Industrial 2.5D boiler tank & pipes */}
+          <path d="M4 21h5M31 21h5" stroke="#ffd6a4" strokeWidth="2.2" strokeLinecap="round" />
+          <ellipse cx="20" cy="31.5" rx="11" ry="3.8" fill="#540014" stroke="#fff1eb" strokeWidth="1.4" />
+          <path d="M9 17v14.5c0 2.1 4.9 3.8 11 3.8s11-1.7 11-3.8V17Z" fill="#f66772" stroke="#fff1eb" strokeWidth="1.5" />
+          <ellipse cx="20" cy="17" rx="11" ry="3.8" fill="#ff8a93" stroke="#fff1eb" strokeWidth="1.5" />
+          {/* Steam & motorized stirrer */}
           <g className="tpf-stirrer">
-            <path d="M20 6.5v10m-4.5 5.5h9" fill="none" stroke="#fff1eb" strokeWidth="2" />
+            <path d="M20 7v11.5m-5 0h10" fill="none" stroke="#fff1eb" strokeWidth="2" strokeLinecap="round" />
           </g>
-          <rect x="13" y="3" width="14" height="4" rx="2" fill="#ffd6a4" />
-        </>
+          <rect x="14" y="3.5" width="12" height="4" rx="1.8" fill="#ffd6a4" stroke="#fff1eb" strokeWidth="1" />
+          <path d="M12 11c0-2 2-2 2-4m14 4c0-2-2-2-2-4" fill="none" stroke="#fff1eb" strokeWidth="1.3" strokeLinecap="round" opacity="0.75" />
+        </g>
       )}
       {art === 'packaging' && (
-        <>
-          <path d="M9 32.5V10h22v22.5" fill="none" stroke="#fff1eb" strokeWidth="1.8" />
+        <g>
+          {/* Gantry frame & pneumatic press */}
+          <path d="M9 30V9.5h22V30" fill="none" stroke="#fff1eb" strokeWidth="1.7" />
           <g className="tpf-press">
-            <path d="M20 5v7" fill="none" stroke="#fff1eb" strokeWidth="2" />
-            <rect x="12.5" y="12" width="15" height="4.5" rx="2" fill="#ffd6a4" />
+            <path d="M20 5.5v6.5" fill="none" stroke="#fff1eb" strokeWidth="2" />
+            <rect x="13" y="12" width="14" height="4" rx="1.5" fill="#ffd6a4" stroke="#fff1eb" strokeWidth="1" />
           </g>
-          <rect
-            x="12.5"
-            y="20"
-            width="15"
-            height="11"
-            rx="2"
-            fill="#f66772"
-            stroke="#fff1eb"
-            strokeWidth="1.6"
-          />
-          <path d="M12.5 24h15" stroke="#fff1eb" strokeWidth="2" />
-          <path d="M6 32.5h28" stroke="#fff1eb" strokeWidth="1.8" />
-        </>
+          {/* Tomato paste cans on conveyor */}
+          <rect x="6" y="22.5" width="6.5" height="7" rx="1.2" fill="#e63946" stroke="#fff1eb" strokeWidth="1.2" />
+          <rect x="15.5" y="19.5" width="9" height="10" rx="1.5" fill="#f66772" stroke="#fff1eb" strokeWidth="1.5" />
+          <path d="M15.5 23.5h9" stroke="#ffd6a4" strokeWidth="1.8" />
+          <rect x="27.5" y="22.5" width="6.5" height="7" rx="1.2" fill="#e63946" stroke="#fff1eb" strokeWidth="1.2" />
+          {/* Conveyor belt with rollers */}
+          <rect x="3" y="29.5" width="34" height="4.5" rx="2.2" fill="#292929" stroke="#fff1eb" strokeWidth="1.4" />
+          <circle cx="7" cy="31.7" r="1.1" fill="#ffd6a4" />
+          <circle cx="20" cy="31.7" r="1.1" fill="#ffd6a4" />
+          <circle cx="33" cy="31.7" r="1.1" fill="#ffd6a4" />
+        </g>
       )}
       {art === 'delivery' && (
-        <g className="tpf-truck">
-          <path
-            d="M4 12h20v14H4Zm20 4.5h6l6 5.5v4H24Z"
-            fill="#f66772"
-            stroke="#fff1eb"
-            strokeWidth="1.8"
-          />
-          <path d="M27 19h2.5l2.8 3H27Z" fill="#fff1eb" />
-          <path d="M8 16h9m-9 4h5" fill="none" stroke="#fff1eb" strokeWidth="1.6" />
-          <g className="tpf-wheel">
-            <circle cx="11" cy="27" r="4" fill="#292929" stroke="#fff1eb" strokeWidth="1.6" />
-            <path d="M11 24.5v5" stroke="#fff1eb" strokeWidth="1.4" />
-          </g>
-          <g className="tpf-wheel">
-            <circle cx="29" cy="27" r="4" fill="#292929" stroke="#fff1eb" strokeWidth="1.6" />
-            <path d="M29 24.5v5" stroke="#fff1eb" strokeWidth="1.4" />
+        <g>
+          {/* Warehouse loading bay */}
+          <path d="M4 11 L13 7 L22 11 V28 H4 Z" fill="#4B1321" stroke="#fff1eb" strokeWidth="1.4" />
+          <rect x="6.5" y="15" width="9" height="13" rx="1" fill="#292929" stroke="#fff1eb" strokeWidth="1.1" />
+          <path d="M6.5 19h9m-9 3.5h9" stroke="#fff1eb" strokeWidth="0.9" opacity="0.7" />
+          {/* Dispatch truck */}
+          <g className="tpf-truck">
+            <path d="M14 15h14v11H14Zm14 3.5h5l4 4v3.5h-9Z" fill="#f66772" stroke="#fff1eb" strokeWidth="1.5" />
+            <path d="M30 20h2.5l2 2.5H30Z" fill="#fff1eb" />
+            <g className="tpf-wheel">
+              <circle cx="19" cy="27" r="3.4" fill="#292929" stroke="#fff1eb" strokeWidth="1.4" />
+              <path d="M19 25v4" stroke="#fff1eb" strokeWidth="1.2" />
+            </g>
+            <g className="tpf-wheel">
+              <circle cx="32.5" cy="27" r="3.4" fill="#292929" stroke="#fff1eb" strokeWidth="1.4" />
+              <path d="M32.5 25v4" stroke="#fff1eb" strokeWidth="1.2" />
+            </g>
           </g>
         </g>
       )}

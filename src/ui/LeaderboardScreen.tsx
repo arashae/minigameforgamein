@@ -1,9 +1,10 @@
-import { useEffect, useRef } from 'react';
-import type { ScoreRecord } from '../config/gameConfig';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { MAJOR_OPTIONS, UNIVERSITY_OPTIONS, type ScoreRecord } from '../config/gameConfig';
 import type { LeaderboardPeriod } from '../core/types';
 import { formatMoney, type LocaleStrings } from '../ports/locale';
 import {
   buildLeaderboardView,
+  getEntryScore,
   filterScoresByPeriod,
   mergeAndRankScores,
   type RankedEntry,
@@ -14,6 +15,9 @@ interface LeaderboardScreenProps {
   strings: LocaleStrings;
   scores: readonly ScoreRecord[];
   rivals: readonly ScoreRecord[];
+  playerPhone?: string;
+  playerUniversity?: string;
+  playerMajor?: string;
   isShared: boolean;
   period: LeaderboardPeriod;
   onPeriodChange: (period: LeaderboardPeriod) => void;
@@ -25,6 +29,9 @@ export function LeaderboardScreen({
   strings,
   scores,
   rivals,
+  playerPhone,
+  playerUniversity,
+  playerMajor,
   isShared,
   period,
   onPeriodChange,
@@ -32,6 +39,9 @@ export function LeaderboardScreen({
   onPlayAgain,
 }: LeaderboardScreenProps) {
   const headingRef = useRef<HTMLHeadingElement>(null);
+  const [groupMode, setGroupMode] = useState<'all' | 'uni' | 'major'>('all');
+  const [selectedUni, setSelectedUni] = useState<string>(playerUniversity || '');
+  const [selectedMajor, setSelectedMajor] = useState<string>(playerMajor || '');
 
   useEffect(() => {
     headingRef.current?.focus({ preventScroll: true });
@@ -44,8 +54,41 @@ export function LeaderboardScreen({
   ];
 
   const merged = mergeAndRankScores(scores, rivals);
-  const entries = filterScoresByPeriod(merged, period);
+  const periodEntries = filterScoresByPeriod(merged, period);
+
+  const uniChoices = useMemo(() => {
+    const set = new Set<string>(UNIVERSITY_OPTIONS.map((o) => o.value));
+    for (const e of periodEntries) if (e.university) set.add(e.university);
+    if (playerUniversity) set.add(playerUniversity);
+    return [...set];
+  }, [periodEntries, playerUniversity]);
+
+  const majorChoices = useMemo(() => {
+    const set = new Set<string>(MAJOR_OPTIONS.map((o) => o.value));
+    for (const e of periodEntries) if (e.major) set.add(e.major);
+    if (playerMajor) set.add(playerMajor);
+    return [...set];
+  }, [periodEntries, playerMajor]);
+
+  const activeUni = selectedUni || uniChoices[0] || '';
+  const activeMajor = selectedMajor || majorChoices[0] || '';
+
+  const entries = useMemo(() => {
+    if (groupMode === 'uni' && activeUni) {
+      return periodEntries.filter((e) => e.university === activeUni);
+    }
+    if (groupMode === 'major' && activeMajor) {
+      return periodEntries.filter((e) => e.major === activeMajor);
+    }
+    return periodEntries;
+  }, [periodEntries, groupMode, activeUni, activeMajor]);
+
   const view = buildLeaderboardView(entries);
+  const myIdx = entries.findIndex(
+    (e) => e.isPlayer || (playerPhone && e.phone === playerPhone),
+  );
+  const myRank = myIdx >= 0 ? myIdx + 1 : null;
+  const myEntry = myIdx >= 0 ? entries[myIdx] : null;
 
   // Podium layout matching Figma WF4: 2nd (left), 1st (center tallest), 3rd (right)
   const podiumSlots = [
@@ -116,9 +159,29 @@ export function LeaderboardScreen({
                 <span aria-hidden="true">·</span>
               </>
             )}
+            {(entry.university || entry.major) && (
+              <>
+                <span className="truncate max-w-[150px] font-medium text-[#5C5C5C]">
+                  {[entry.university, entry.major].filter(Boolean).join(' · ')}
+                </span>
+                <span aria-hidden="true">·</span>
+              </>
+            )}
+            <span dir="ltr" translate="no" className="tpf-num font-semibold text-[#5C5C5C]">
+              {formatMoney(entry.money)}
+            </span>
+            <span aria-hidden="true">·</span>
             <span translate="no" className="tpf-num font-semibold">
               {strings.leaderboard.waveTag(entry.waves)}
             </span>
+            {(entry.referralBonus ?? 0) > 0 && (
+              <>
+                <span aria-hidden="true">·</span>
+                <span className="rounded bg-[#FFD75E]/35 px-1 text-[10px] font-bold text-[#72001D]">
+                  +${entry.referralBonus} ref
+                </span>
+              </>
+            )}
             {!isRival && (
               <>
                 <span aria-hidden="true">·</span>
@@ -128,8 +191,8 @@ export function LeaderboardScreen({
           </div>
         </div>
 
-        <b dir="ltr" translate="no" className="tpf-num shrink-0 text-[14px] font-extrabold text-[#292929]">
-          {formatMoney(entry.money)}
+        <b dir="ltr" translate="no" className="tpf-num shrink-0 text-[13.5px] font-extrabold text-[#292929]">
+          {strings.leaderboard.formatPts(getEntryScore(entry))}
         </b>
       </div>
     );
@@ -169,6 +232,18 @@ export function LeaderboardScreen({
       </header>
 
       <div
+        dir={strings.isRtl ? 'rtl' : 'ltr'}
+        className="mb-3 flex items-center justify-between rounded-xl border border-[#C50032]/30 bg-[#F7E7EB] px-3.5 py-2 text-[12.5px] font-extrabold text-[#72001D]"
+      >
+        <span>{strings.leaderboard.yourCurrentRank(myRank)}</span>
+        {myEntry && (
+          <span dir="ltr" className="tpf-num text-[13px] font-extrabold text-[#292929]">
+            {strings.leaderboard.formatPts(getEntryScore(myEntry))}
+          </span>
+        )}
+      </div>
+
+      <div
         role="group"
         aria-label={strings.leaderboard.filterAria}
         className="flex gap-1 rounded-3xl bg-[#EFE5E7] p-1"
@@ -191,6 +266,80 @@ export function LeaderboardScreen({
             </button>
           );
         })}
+      </div>
+
+      {/* University / Major Group Filter */}
+      <div className="mt-2 space-y-1.5">
+        <div className="flex gap-1 rounded-2xl bg-[#EFE5E7]/80 p-1">
+          {([
+            { id: 'all', label: strings.leaderboard.filterAllGroups },
+            { id: 'uni', label: strings.leaderboard.filterByUni },
+            { id: 'major', label: strings.leaderboard.filterByMajor },
+          ] as const).map((tab) => {
+            const active = groupMode === tab.id;
+            return (
+              <button
+                key={tab.id}
+                type="button"
+                aria-pressed={active}
+                onClick={() => setGroupMode(tab.id)}
+                className={`min-h-[32px] flex-1 rounded-xl px-2 text-[11px] font-bold transition-colors ${
+                  active
+                    ? 'bg-[#292929] text-white shadow-sm'
+                    : 'bg-transparent text-[#5C5C5C] hover:text-[#292929]'
+                }`}
+              >
+                {tab.label}
+              </button>
+            );
+          })}
+        </div>
+
+        {groupMode === 'uni' && (
+          <select
+            value={activeUni}
+            onChange={(e) => setSelectedUni(e.target.value)}
+            dir={strings.isRtl ? 'rtl' : 'ltr'}
+            className="min-h-[36px] w-full rounded-xl border border-[#E3C7CE] bg-white px-2.5 text-[12px] font-semibold text-[#292929] focus:border-[#72001D] focus:outline-none"
+          >
+            {uniChoices.map((u) => {
+              const opt = UNIVERSITY_OPTIONS.find((o) => o.value === u);
+              return (
+                <option key={u} value={u}>
+                  {opt ? (strings.isRtl ? opt.fa : opt.en) : u}
+                </option>
+              );
+            })}
+          </select>
+        )}
+
+        {groupMode === 'major' && (
+          <select
+            value={activeMajor}
+            onChange={(e) => setSelectedMajor(e.target.value)}
+            dir={strings.isRtl ? 'rtl' : 'ltr'}
+            className="min-h-[36px] w-full rounded-xl border border-[#E3C7CE] bg-white px-2.5 text-[12px] font-semibold text-[#292929] focus:border-[#72001D] focus:outline-none"
+          >
+            {majorChoices.map((m) => {
+              const opt = MAJOR_OPTIONS.find((o) => o.value === m);
+              return (
+                <option key={m} value={m}>
+                  {opt ? (strings.isRtl ? opt.fa : opt.en) : m}
+                </option>
+              );
+            })}
+          </select>
+        )}
+
+        {groupMode !== 'all' && myRank && (
+          <p dir={strings.isRtl ? 'rtl' : 'ltr'} className="text-center text-[11px] font-bold text-[#72001D]">
+            {strings.leaderboard.groupRank(
+              groupMode === 'uni' ? activeUni : activeMajor,
+              myRank,
+              entries.length,
+            )}
+          </p>
+        )}
       </div>
 
       {/* Podium (kept LTR so 2 - 1 - 3 visual symmetry is preserved) */}
@@ -230,7 +379,7 @@ export function LeaderboardScreen({
                 translate="no"
                 className="tpf-num my-0.5 block text-[12px] font-semibold text-[#5C5C5C]"
               >
-                {entry ? formatMoney(entry.money) : '—'}
+                {entry ? strings.leaderboard.formatPts(getEntryScore(entry)) : '—'}
               </small>
               <span
                 className={`mt-1 block rounded-xl ${

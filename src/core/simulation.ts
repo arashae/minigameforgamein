@@ -9,14 +9,18 @@ import type {
   WaveState,
 } from './types';
 
-export function createRunState(config: GameConfig = DEFAULT_CONFIG): RunState {
+export function createRunState(
+  config: GameConfig = DEFAULT_CONFIG,
+  extraStartMoney = 0,
+): RunState {
   return {
     wave: 1,
-    money: config.startMoney,
+    money: config.startMoney + Math.max(0, Math.trunc(extraStartMoney)),
     levels: [1, 1, 1, 1],
     bonusTime: 0,
     totalOrders: 0,
     totalEarned: 0,
+    totalInvested: 0,
     overclocks: new Set<StationIndex>(),
   };
 }
@@ -52,6 +56,12 @@ export function toggleOverclock(
     return { status: 'removed', stationIndex };
   }
   if (run.overclocks.size >= overclockSlots(run.wave)) {
+    const oldest = run.overclocks.values().next().value as StationIndex | undefined;
+    if (oldest !== undefined) {
+      run.overclocks.delete(oldest);
+      run.overclocks.add(stationIndex);
+      return { status: 'swapped', stationIndex, swappedFrom: oldest };
+    }
     return { status: 'rejected', stationIndex };
   }
   run.overclocks.add(stationIndex);
