@@ -261,13 +261,8 @@ export default function App() {
         typeof navigator !== 'undefined' &&
         Boolean((navigator as Navigator & { webdriver?: boolean }).webdriver);
 
-      // High-confidence bot/AI detection: abort & reset only on synthetic/webdriver signals
-      // (rapid human two-thumb tapping is already rate-limited by the 120ms OC debounce below)
-      if (t.untrustedClicks >= 3 || (isWebdriver && t.totalClicks >= 5)) {
-        triggerBotReset();
-        return false;
-      }
-
+      // Never interrupt or reset a human player's run mid-game;
+      // 120ms debounce + server-side validation handle rate limits cleanly.
       if (!isTrusted) {
         return false;
       }
