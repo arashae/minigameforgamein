@@ -1,18 +1,18 @@
 @font-face {
   font-family: Title;
-  src: url('/robi/assets/title.ttf') format('truetype');
+  src: url('../robi/assets/title.ttf') format('truetype');
   font-display: swap;
 }
 @font-face {
   font-family: Body;
-  src: url('/robi/assets/body.ttf') format('truetype');
+  src: url('../robi/assets/body.ttf') format('truetype');
   font-display: swap;
 }
 #app {
-  --factory: url('/robi/assets/factory.webp');
-  --valley: url('/robi/assets/valley.webp');
-  --robi: url('/robi/assets/robi.webp');
-  --machines: url('/robi/assets/machines.webp');
+  --factory: url('../robi/assets/factory.webp');
+  --valley: url('../robi/assets/valley.webp');
+  --robi: url('../robi/assets/robi.webp');
+  --machines: url('../robi/assets/machines.webp');
   --ink: #103445;
   --red: #c62e18;
   --gold: #ffc331;
