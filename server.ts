@@ -448,12 +448,12 @@ async function startServer(): Promise<void> {
           webdriver ||
           !Number.isFinite(untrustedClicks) ||
           untrustedClicks > 0 ||
-          sub45msClicks >= 6 ||
-          ocBurstMax >= 20 ||
+          sub45msClicks >= 25 ||
+          ocBurstMax >= 45 ||
           !Number.isFinite(maxClicksIn1s) ||
-          maxClicksIn1s > 12 ||
+          maxClicksIn1s > 25 ||
           !Number.isFinite(ocSwaps) ||
-          (waves >= 3 && ocSwaps > waves * 28)
+          (waves >= 3 && ocSwaps > waves * 35)
         ) {
           res.status(403).json({ error: 'Automated input detected' });
           return;

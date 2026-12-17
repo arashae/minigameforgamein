@@ -261,13 +261,9 @@ export default function App() {
         typeof navigator !== 'undefined' &&
         Boolean((navigator as Navigator & { webdriver?: boolean }).webdriver);
 
-      // High-confidence bot/AI detection: abort & reset only when certain
-      if (
-        t.untrustedClicks >= 3 ||
-        (isWebdriver && t.totalClicks >= 5) ||
-        t.sub45msClicks >= 6 ||
-        t.ocBurstMax >= 20
-      ) {
+      // High-confidence bot/AI detection: abort & reset only on synthetic/webdriver signals
+      // (rapid human two-thumb tapping is already rate-limited by the 120ms OC debounce below)
+      if (t.untrustedClicks >= 3 || (isWebdriver && t.totalClicks >= 5)) {
         triggerBotReset();
         return false;
       }
