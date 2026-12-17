@@ -84,6 +84,7 @@ export function StartScreen({
 
   return (
     <section
+      dir={strings.isRtl ? 'rtl' : 'ltr'}
       className="tpf-screen tpf-start-screen bg-[#72001D] text-[#FDFDFD]"
       aria-labelledby="start-title"
     >
