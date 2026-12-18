@@ -392,7 +392,7 @@ async function startServer(): Promise<void> {
         if (seen.has(phoneKey)) continue;
         seen.add(phoneKey);
       }
-      const { editSecretHash: _eh, phone: _ph, ...rest } = item;
+      const { phone: _ph, ...rest } = item;
       out.push({ ...rest, ...(phoneKey ? { phoneHash: phoneKey } : {}) });
     }
     return out;
