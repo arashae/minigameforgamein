@@ -11,10 +11,12 @@ export function quickShop(run: RunState, seed: number, config = DEFAULT_CONFIG):
   const rng = createMulberry32(seed ^ Math.imul(run.wave, 0x9e3779b9));
   const shop = createShopState(run.levels, rng, config);
   const rarity = config.rarities[0];
-  if (!shop.offers.length || shop.offers.some((offer) => offer.rarity === rarity)) return shop;
+  if (!shop.offers.length || shop.offers.some((offer) => offer.type !== 'output' && offer.rarity === rarity)) return shop;
   const offers = [...shop.offers];
   const slot = Math.floor(rng.next() * offers.length);
-  const { stationIndex } = offers[slot];
+  const picked = offers[slot];
+  if (picked.type === 'output') return shop;
+  const { stationIndex } = picked;
   const level = run.levels[stationIndex];
   const levelsGained = Math.min(config.maxLevel - level, rarity.levels);
   const price = calculateOfferPrice(level, rarity, levelsGained, config);

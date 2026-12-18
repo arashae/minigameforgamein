@@ -223,7 +223,7 @@ function rollSingleLevelOffer(
   }
   if (eligible.length === 0) return null;
   const stationIndex = eligible[Math.floor(rng.next() * eligible.length)];
-  const rarity = forceCommon ? config.rarities[0] : rollRarity(rng, config.rarities);
+  const rarity = forceCommon ? config.rarities[0] : rollRarity(rng, config);
   const currentLevel = run.levels[stationIndex];
   const levelsGained = Math.min(rarity.levels, config.maxLevel - currentLevel);
   const price = calculateOfferPrice(currentLevel, rarity, levelsGained, config);

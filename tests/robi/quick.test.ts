@@ -126,7 +126,7 @@ test('quick draws depend on seed and wave, with one common option even on an exp
   for (let seed = 0; seed < 256; seed++) {
     const run = createRunState();
     run.wave = 2;
-    const draw = () => quickShop(run, seed).offers.map((o) => [o.stationIndex, o.rarity.id]);
+    const draw = () => quickShop(run, seed).offers.filter((o) => o.type !== 'output').map((o) => [o.stationIndex, o.rarity.id]);
     const first = draw();
     assert.ok(first.some(([, id]) => id === 'common'));
     run.levels[1] = 4;
