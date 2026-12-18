@@ -512,21 +512,23 @@ export function deduplicateByPhone(sortedScores: readonly ScoreRecord[]): ScoreR
   const seenPhones = new Set<string>();
   const playerPhones = new Set<string>();
   for (const s of sortedScores) {
-    if (s.isPlayer && s.phone) {
-      playerPhones.add(s.phone);
+    const key = s.phone || s.phoneHash;
+    if (s.isPlayer && key) {
+      playerPhones.add(key);
     }
   }
   const result: ScoreRecord[] = [];
   for (const s of sortedScores) {
-    if (!s.phone) {
+    const key = s.phone || s.phoneHash;
+    if (!key) {
       result.push(s);
       continue;
     }
-    if (seenPhones.has(s.phone)) {
+    if (seenPhones.has(key)) {
       continue;
     }
-    seenPhones.add(s.phone);
-    if (playerPhones.has(s.phone) && !s.isPlayer) {
+    seenPhones.add(key);
+    if (playerPhones.has(key) && !s.isPlayer) {
       result.push({ ...s, isPlayer: true });
     } else {
       result.push(s);

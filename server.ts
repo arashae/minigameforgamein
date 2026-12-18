@@ -376,6 +376,28 @@ async function startServer(): Promise<void> {
     res.json({ runToken: signRunToken(runId, issuedAt) });
   });
 
+  function toPublicScores(list: readonly StoredScore[]): Array<Record<string, unknown>> {
+    const sorted = [...list].sort(
+      (a, b) =>
+        getEntryScore(b) - getEntryScore(a) ||
+        b.waves - a.waves ||
+        b.money - a.money ||
+        a.dateEpochMs - b.dateEpochMs,
+    );
+    const seen = new Set<string>();
+    const out: Array<Record<string, unknown>> = [];
+    for (const item of sorted) {
+      const phoneKey = item.phone ? hashSecret(item.phone).slice(0, 12) : undefined;
+      if (phoneKey) {
+        if (seen.has(phoneKey)) continue;
+        seen.add(phoneKey);
+      }
+      const { editSecretHash: _eh, phone: _ph, ...rest } = item;
+      out.push({ ...rest, ...(phoneKey ? { phoneHash: phoneKey } : {}) });
+    }
+    return out;
+  }
+
   // Shared leaderboard read
   app.get('/api/leaderboard', (req: Request, res: Response) => {
     if (isRateLimited(readBuckets, getClientIp(req), 120, 60_000)) {
@@ -383,7 +405,7 @@ async function startServer(): Promise<void> {
       return;
     }
     res.setHeader('Cache-Control', 'no-store');
-    res.json({ scores });
+    res.json({ scores: toPublicScores(scores) });
   });
 
   // Submit a completed run score
