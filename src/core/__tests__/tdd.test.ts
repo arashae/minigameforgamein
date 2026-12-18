@@ -20,22 +20,28 @@ import {
 } from '../demandModel';
 import {
   adjustShopSeconds,
+  applyOutputUpgrade,
   calculateOfferPrice,
   confirmShopPurchase,
   createShopState,
   cumulativeExtraSecondsPrice,
   cycleTime,
   extraSecondPrice,
+  getAdaptiveDemandInfo,
   overclockSlots,
+  prepareRunShopOffers,
   rollRarity,
   toggleShopOfferSelection,
 } from '../economy';
 import {
   advanceWithAccumulator,
+  batchOf,
   createRunState,
   createWaveState,
   didWavePass,
+  scheduleBreakdowns,
   stepSimulation,
+  tapRepairBreakdown,
   toggleOverclock,
 } from '../simulation';
 import type { ShopState, StationIndex } from '../types';
@@ -519,5 +525,57 @@ describe('Player registration & Leaderboard mechanics', () => {
     assert.equal(prof.valid, true);
     assert.equal(prof.sanitized.university, 'دانشگاه صنعتی شریف');
     assert.equal(prof.sanitized.major, 'مهندسی صنایع');
+  });
+});
+
+describe('v0.5.1 Hybrid Mechanics (Adaptive Quotas, Breakdowns, Shop Locks & Batch Output)', () => {
+  it('computes adaptive quotas from previous production and batch capacity', () => {
+    const w1 = getAdaptiveDemandInfo(1, [1, 1, 1, 1], 0, [0, 0, 0, 0], null, 0x51f15e);
+    assert.equal(w1.capacity, 9);
+    assert.equal(w1.quota, 6);
+
+    const low = getAdaptiveDemandInfo(5, [5, 5, 5, 5], 10, [0, 0, 0, 0], 8, 0x51f15e);
+    const high = getAdaptiveDemandInfo(5, [5, 5, 5, 5], 10, [0, 0, 0, 0], 80, 0x51f15e);
+    assert.ok(high.quota > low.quota);
+  });
+
+  it('guarantees a breakdown on wave 7 and repairs in 7 taps', () => {
+    const rng = createMulberry32(42);
+    const bds = scheduleBreakdowns(7, 20, rng);
+    assert.equal(bds.length, 1);
+    const run = createRunState();
+    run.wave = 7;
+    const wave = createWaveState(run, 10, DEFAULT_CONFIG, rng, true);
+    assert.equal(wave.breakdowns.length, 1);
+    wave.breakdowns[0].active = true;
+    const target = wave.breakdowns[0].stationIndex;
+
+    for (let t = 1; t <= 6; t++) {
+      const r = tapRepairBreakdown(wave, target);
+      assert.equal(r.repaired, false);
+    }
+    const finalTap = tapRepairBreakdown(wave, target);
+    assert.equal(finalTap.repaired, true);
+    assert.equal(wave.breakdowns.length, 0);
+  });
+
+  it('preserves locked shop slots, applies output pity, and enables batch processing', () => {
+    const rng = createMulberry32(99);
+    let run = createRunState();
+    run.money = 500;
+    const shop1 = prepareRunShopOffers(run, rng, DEFAULT_CONFIG);
+    assert.equal(shop1.offers.length, 3);
+    const lockedOffer = run.offerSlots[0];
+    run.offerLocks[0] = true;
+
+    const shop2 = prepareRunShopOffers(run, rng, DEFAULT_CONFIG);
+    assert.equal(run.offerSlots[0], lockedOffer);
+    assert.ok(shop2.offers.includes(lockedOffer!));
+
+    // Batch processing with 3 output tokens
+    run.outputTokens = 3;
+    run = applyOutputUpgrade(run, 0);
+    assert.equal(run.outputTokens, 0);
+    assert.equal(batchOf(run, 0), 2);
   });
 });

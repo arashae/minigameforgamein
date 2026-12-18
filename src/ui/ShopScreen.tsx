@@ -1,6 +1,6 @@
 import { useEffect, useRef, type MouseEvent } from 'react';
 import type { GameConfig } from '../config/gameConfig';
-import { computeShopTotal, cycleTime, extraSecondPrice } from '../core/economy';
+import { computeShopTotal, cycleTime, extraSecondPrice, getAdaptiveDemandInfo } from '../core/economy';
 import type { RunState, ShopState } from '../core/types';
 import type { LocaleStrings } from '../ports/locale';
 import { Icon, Piece } from './RobiArt';
@@ -16,6 +16,7 @@ interface ShopScreenProps {
   nextWaveQuota: number;
   locked: boolean;
   onToggleOffer: (index: number) => void;
+  onToggleLock: (slotIndex: number) => void;
   onAdjustSeconds: (delta: -1 | 1) => void;
   onConfirm: () => void;
   onSkip: () => void;
@@ -34,6 +35,7 @@ export function ShopScreen({
   nextWaveQuota,
   locked,
   onToggleOffer,
+  onToggleLock,
   onAdjustSeconds,
   onConfirm,
   onSkip,
@@ -50,7 +52,25 @@ export function ShopScreen({
   const bonus = run.bonusTime + shop.seconds;
   const atLimit = bonus >= config.timeMax;
 
-  // Keep a single trust check per action, including keyboard activation.
+  const previewLevels: [number, number, number, number] = [...run.levels];
+  let outSelected = false;
+  for (const idx of shop.selected) {
+    const o = shop.offers[idx];
+    if (!o) continue;
+    if (o.type === 'output') outSelected = true;
+    else previewLevels[o.stationIndex] = Math.min(config.maxLevel, previewLevels[o.stationIndex] + o.levelsGained);
+  }
+  const forecastQuota = getAdaptiveDemandInfo(
+    run.wave + 1,
+    previewLevels,
+    bonus,
+    run.outputBonus,
+    run.lastProduced,
+    run.seed,
+    config,
+  ).quota || nextWaveQuota;
+  const previewTokens = Math.min(3, run.outputTokens + (outSelected ? 1 : 0));
+
   function guard(action: () => void) {
     return (event: MouseEvent<HTMLButtonElement>) => {
       if (locked || (onShopInput && !onShopInput(event.nativeEvent.isTrusted))) return;
@@ -64,14 +84,13 @@ export function ShopScreen({
         <header className="sheet-head">
           <div>
             <h2 id="shop-title" ref={headingRef} tabIndex={-1}>
-              چی بخریم؟
+              فروشگاه بین دورها
             </h2>
             <p id="earned">
-              دور {fa(run.wave)} · {fa(quota)} تا خواستن، {fa(delivered)} تا فرستادی!
+              دور {fa(run.wave)} تکمیل شد · {fa(delivered)} از {fa(quota)} قوطی
             </p>
-            <p>تا اینجا {fa(run.totalEarned)} سکه درآوردی.</p>
+            <p>درآمد کل: {fa(run.totalEarned)} سکه</p>
           </div>
-          <div className="actor joy" aria-hidden="true" />
         </header>
 
         <div className="wallet">
@@ -88,35 +107,83 @@ export function ShopScreen({
 
         <div id="offers" role="group" aria-label="ارتقای دستگاه‌ها">
           {!shop.offers.length && <p>همهٔ دستگاه‌ها به آخرین سطح رسیدن!</p>}
-          {shop.offers.map(({ stationIndex, levelsGained, rarity, price }, index) => {
+          {shop.offers.map((offer, index) => {
+            const selected = shop.selected.has(index);
+            const slotIdx = run.offerSlots.indexOf(offer);
+            const resolvedSlot = slotIdx >= 0 ? slotIdx : index;
+            const isOfferLocked = Boolean(run.offerLocks[resolvedSlot]);
+            const lockBtn = (
+              <button
+                type="button"
+                className="lock-btn"
+                data-lock={resolvedSlot}
+                aria-pressed={isOfferLocked}
+                aria-label={isOfferLocked ? 'باز کردن قفل کارت' : 'قفل کردن کارت برای دور بعد'}
+                disabled={locked}
+                onClick={guard(() => onToggleLock(resolvedSlot))}
+              >
+                {isOfferLocked ? '🔒' : '🔓'}
+              </button>
+            );
+
+            if (offer.type === 'output') {
+              return (
+                <div key={`output-${index}`} className="offer-wrap" data-selected={selected}>
+                  <button
+                    type="button"
+                    className="offer epic"
+                    data-offer={index}
+                    aria-pressed={selected}
+                    disabled={locked || (!selected && offer.price > remaining)}
+                    onClick={guard(() => onToggleOffer(index))}
+                  >
+                    <span className="tok-badge">⚡</span>
+                    <span className="info">
+                      ژتون خروجی <em>ظرفیت دسته‌ای</em>
+                      <small>با ۳ ژتون، تولید یک دستگاه دوبرابر می‌شه · ژتون {fa(previewTokens)}/۳</small>
+                    </span>
+                    <span className="price">
+                      {fa(offer.price)}
+                      <Icon name="coin" />
+                      <span className="sr-only"> سکه</span>
+                      <Icon name="check" />
+                    </span>
+                  </button>
+                  {lockBtn}
+                </div>
+              );
+            }
+
+            const { stationIndex, levelsGained, rarity, price } = offer;
             const from = run.levels[stationIndex];
             const to = from + levelsGained;
-            const selected = shop.selected.has(index);
             const speed = (level: number) => fa(cycleTime(stationIndex, level, config));
             return (
-              <button
-                key={stationIndex}
-                type="button"
-                className={`offer ${rarity.id}`}
-                data-offer={index}
-                aria-pressed={selected}
-                disabled={locked || (!selected && price > remaining)}
-                onClick={guard(() => onToggleOffer(index))}
-              >
-                <Piece index={stationIndex} />
-                <span className="info">
-                  {strings.stations[stationIndex]} <em>{strings.rarities[rarity.id]}</em>
-                  <small>
-                    سطح {fa(from)} به {fa(to)} · از {speed(from)} به {speed(to)} ثانیه
-                  </small>
-                </span>
-                <span className="price">
-                  {fa(price)}
-                  <Icon name="coin" />
-                  <span className="sr-only"> سکه</span>
-                  <Icon name="check" />
-                </span>
-              </button>
+              <div key={`${stationIndex}-${index}`} className="offer-wrap" data-selected={selected}>
+                <button
+                  type="button"
+                  className={`offer ${rarity.id}`}
+                  data-offer={index}
+                  aria-pressed={selected}
+                  disabled={locked || (!selected && price > remaining)}
+                  onClick={guard(() => onToggleOffer(index))}
+                >
+                  <Piece index={stationIndex} />
+                  <span className="info">
+                    {strings.stations[stationIndex]} <em>{strings.rarities[rarity.id]}</em>
+                    <small>
+                      سطح {fa(from)} به {fa(to)} · از {speed(from)} به {speed(to)} ثانیه
+                    </small>
+                  </span>
+                  <span className="price">
+                    {fa(price)}
+                    <Icon name="coin" />
+                    <span className="sr-only"> سکه</span>
+                    <Icon name="check" />
+                  </span>
+                </button>
+                {lockBtn}
+              </div>
             );
           })}
         </div>
@@ -157,7 +224,7 @@ export function ShopScreen({
         </div>
 
         <p id="preview">
-          دور {fa(run.wave + 1)} باید {fa(nextWaveQuota)} قوطی توی {fa(config.baseWaveTime + bonus)}{' '}
+          دور {fa(run.wave + 1)} باید {fa(forecastQuota)} قوطی توی {fa(config.baseWaveTime + bonus)}{' '}
           ثانیه بفرستی.
           <small>
             {bonus > 0 && `${fa(bonus)} ثانیه وقت اضافه داری. `}

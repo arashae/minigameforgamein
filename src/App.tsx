@@ -3,20 +3,27 @@ import { DEFAULT_CONFIG, type ScoreRecord } from './config/gameConfig';
 import { createDemandModel } from './core/demandModel';
 import {
   adjustShopSeconds,
+  applyOutputUpgrade,
   confirmShopPurchase,
-  createShopState,
   computeCompositeScore,
+  cycleTime,
+  getAdaptiveDemandInfo,
+  overclockSlots,
+  prepareRunShopOffers,
   skipShop,
   toggleShopOfferSelection,
 } from './core/economy';
 import {
   advanceWithAccumulator,
+  batchOf,
   createRunState,
   createWaveState,
   didWavePass,
+  tapRepairBreakdown,
   toggleOverclock,
 } from './core/simulation';
 import type {
+  BreakdownState,
   LeaderboardPeriod,
   RunState,
   ScreenId,
@@ -67,7 +74,9 @@ interface GameHudSnapshot {
   quota: number;
   initialTimeSec: number;
   levels: [number, number, number, number];
+  outputBonus: [number, number, number, number];
   overclockedStations: Set<StationIndex>;
+  breakdowns: BreakdownState[];
 }
 
 interface GameOverSummary {
@@ -286,11 +295,25 @@ export default function App() {
     waveNumber: 1,
     money: config.startMoney,
     delivered: 0,
-    quota: demandModel.getQuota(1),
+    quota: 6,
     initialTimeSec: config.baseWaveTime,
     levels: [1, 1, 1, 1],
+    outputBonus: [0, 0, 0, 0],
     overclockedStations: new Set<StationIndex>(),
+    breakdowns: [],
   });
+  const [onboardingStep, setOnboardingStep] = useState<number>(0);
+  const [alertModal, setAlertModal] = useState<{ kind: 'breakdown' | 'overclock'; title: string; body: string } | null>(null);
+  const [waveEndModal, setWaveEndModal] = useState<{
+    passed: boolean;
+    wave: number;
+    delivered: number;
+    quota: number;
+    earned: number;
+    bottleneck?: string;
+    onProceed: () => void;
+  } | null>(null);
+  const [outputChoiceOpen, setOutputChoiceOpen] = useState(false);
   const [shop, setShop] = useState<ShopState | null>(null);
   const [shopLocked, setShopLocked] = useState(false);
   const [shopWaveDelivered, setShopWaveDelivered] = useState({ delivered: 0, quota: 0 });
@@ -363,7 +386,9 @@ export default function App() {
       quota: wave.quota,
       initialTimeSec: Math.max(0, Math.ceil(wave.timeLeft - 1e-9)),
       levels: [run.levels[0], run.levels[1], run.levels[2], run.levels[3]],
+      outputBonus: [...run.outputBonus],
       overclockedStations: new Set(run.overclocks),
+      breakdowns: wave.breakdowns.map((b) => ({ ...b })),
     });
   }, []);
 
@@ -390,10 +415,14 @@ export default function App() {
   const handleWaveEnd = useCallback(
     (run: RunState, wave: WaveState) => {
       clockRef.current?.stop();
+      audioRef.current?.stopAlarm();
       clearAllFx();
+      run.lastProduced = wave.delivered;
+      const waveEarned =
+        config.reward * Math.min(wave.delivered, wave.quota) +
+        config.extraReward * Math.max(0, wave.delivered - wave.quota);
 
       const passed = didWavePass(wave);
-      // A friend's challenge never creates a server run, uses a referral, or submits a rank.
       if (challenge && (!passed || run.wave >= QUICK_WAVES)) {
         setQuickResult(
           saveQuick({
@@ -410,113 +439,150 @@ export default function App() {
         navigateTo('gameover');
         return;
       }
+
       if (!passed) {
-        const scoreId = createScoreId();
-        const editSecret = createEditSecret();
-        const validated = validatePlayerProfile(
-          playerProfileRef.current.name,
-          playerProfileRef.current.phone,
-          playerProfileRef.current.university ?? '',
-          playerProfileRef.current.major ?? '',
-        );
-        const myRefCode = getOrCreateReferralCode(validated.sanitized.phone);
-        const refInfo = getActiveReferralStartBonus(myRefCode);
-        const nowMs = Date.now();
-        const record: ScoreRecord = {
-          id: scoreId,
-          name: validated.sanitized.name || strings.leaderboard.playerDefaultName,
-          ...(validated.phoneValid ? { phone: validated.sanitized.phone } : {}),
-          ...(validated.sanitized.university ? { university: validated.sanitized.university } : {}),
-          ...(validated.sanitized.major ? { major: validated.sanitized.major } : {}),
-          referralCode: myRefCode,
-          ...(refInfo.referredBy ? { referredBy: refInfo.referredBy } : {}),
-          invested: run.totalInvested,
-          score: computeCompositeScore(
-            Math.max(0, run.wave - 1),
-            run.totalOrders,
-            run.money,
-            run.totalInvested,
-            0,
-          ),
-          money: run.money,
-          waves: Math.max(0, run.wave - 1),
-          orders: run.totalOrders,
-          dateEpochMs: nowMs,
-          isPlayer: true,
-        };
+        let bottleneckIdx = 0;
+        let slowestEff = -1;
+        for (let i = 0; i < 4; i++) {
+          const c = cycleTime(i, run.levels[i], config) / (run.overclocks.has(i as StationIndex) ? config.ocMultiplier : 1);
+          if (c > slowestEff) {
+            slowestEff = c;
+            bottleneckIdx = i;
+          }
+        }
+        const bottleneckLine = `${strings.stations[bottleneckIdx]} (سطح ${fa(run.levels[bottleneckIdx])} · ${slowestEff.toFixed(1)}s)`;
 
-        lastRunRef.current = {
-          id: scoreId,
-          editSecret,
-          money: record.money,
-          waves: record.waves,
-          orders: record.orders,
-          dateEpochMs: nowMs,
-        };
+        const finalizeGameOver = () => {
+          setWaveEndModal(null);
+          const scoreId = createScoreId();
+          const editSecret = createEditSecret();
+          const validated = validatePlayerProfile(
+            playerProfileRef.current.name,
+            playerProfileRef.current.phone,
+            playerProfileRef.current.university ?? '',
+            playerProfileRef.current.major ?? '',
+          );
+          const myRefCode = getOrCreateReferralCode(validated.sanitized.phone);
+          const refInfo = getActiveReferralStartBonus(myRefCode);
+          const nowMs = Date.now();
+          const record: ScoreRecord = {
+            id: scoreId,
+            name: validated.sanitized.name || strings.leaderboard.playerDefaultName,
+            ...(validated.phoneValid ? { phone: validated.sanitized.phone } : {}),
+            ...(validated.sanitized.university ? { university: validated.sanitized.university } : {}),
+            ...(validated.sanitized.major ? { major: validated.sanitized.major } : {}),
+            referralCode: myRefCode,
+            ...(refInfo.referredBy ? { referredBy: refInfo.referredBy } : {}),
+            invested: run.totalInvested,
+            score: computeCompositeScore(
+              Math.max(0, run.wave - 1),
+              run.totalOrders,
+              run.money,
+              run.totalInvested,
+              0,
+            ),
+            money: run.money,
+            waves: Math.max(0, run.wave - 1),
+            orders: run.totalOrders,
+            dateEpochMs: nowMs,
+            isPlayer: true,
+          };
 
-        const lossReason = shortfall(wave.quota - wave.delivered);
-        const optimisticRank = computeRankForScore([...scores, record], scoreId, record.money, nowMs);
-        setGameOverSummary({
-          finalScore: record.score ?? 0,
-          finalMoney: record.money,
-          totalInvested: run.totalInvested,
-          wavesPassed: record.waves,
-          totalOrders: record.orders,
-          rank: optimisticRank,
-          lossReason,
-        });
-        setScores((prev) => [...prev, record]);
+          lastRunRef.current = {
+            id: scoreId,
+            editSecret,
+            money: record.money,
+            waves: record.waves,
+            orders: record.orders,
+            dateEpochMs: nowMs,
+          };
 
-        // Submit to shared backend (and persist in localStorage) then refine exact rank
-        if (refInfo.referredBy) markReferralUsed();
-        const tSnap = inputTelemetryRef.current;
-        const telemetry: InputTelemetry = {
-          totalClicks: tSnap.totalClicks,
-          untrustedClicks: tSnap.untrustedClicks,
-          minDeltaMs: tSnap.minDeltaMs,
-          maxClicksIn1s: tSnap.maxClicksIn1s,
-          ocSwaps: tSnap.ocSwaps,
-          sub45msClicks: tSnap.sub45msClicks,
-          ocBurstMax: tSnap.ocBurstMax,
-          webdriver:
-            typeof navigator !== 'undefined' &&
-            Boolean((navigator as Navigator & { webdriver?: boolean }).webdriver),
-        };
-        void scoreStore
-          .submitScore(record, editSecret, undefined, runTokenRef.current, telemetry)
-          .then((res) => {
-            setScores(res.scores);
-            setIsSharedBoard(res.isShared);
-            if (lastRunRef.current?.id === scoreId) {
-              setGameOverSummary((prev) => ({
-                ...prev,
-                rank: computeRankForScore(res.scores, scoreId, record.money, nowMs),
-              }));
-            }
+          const lossReason = shortfall(wave.quota - wave.delivered);
+          const optimisticRank = computeRankForScore([...scores, record], scoreId, record.money, nowMs);
+          setGameOverSummary({
+            finalScore: record.score ?? 0,
+            finalMoney: record.money,
+            totalInvested: run.totalInvested,
+            wavesPassed: record.waves,
+            totalOrders: record.orders,
+            rank: optimisticRank,
+            lossReason,
           });
+          setScores((prev) => [...prev, record]);
+
+          if (refInfo.referredBy) markReferralUsed();
+          const tSnap = inputTelemetryRef.current;
+          const telemetry: InputTelemetry = {
+            totalClicks: tSnap.totalClicks,
+            untrustedClicks: tSnap.untrustedClicks,
+            minDeltaMs: tSnap.minDeltaMs,
+            maxClicksIn1s: tSnap.maxClicksIn1s,
+            ocSwaps: tSnap.ocSwaps,
+            sub45msClicks: tSnap.sub45msClicks,
+            ocBurstMax: tSnap.ocBurstMax,
+            webdriver:
+              typeof navigator !== 'undefined' &&
+              Boolean((navigator as Navigator & { webdriver?: boolean }).webdriver),
+          };
+          void scoreStore
+            .submitScore(record, editSecret, undefined, runTokenRef.current, telemetry)
+            .then((res) => {
+              setScores(res.scores);
+              setIsSharedBoard(res.isShared);
+              if (lastRunRef.current?.id === scoreId) {
+                setGameOverSummary((prev) => ({
+                  ...prev,
+                  rank: computeRankForScore(res.scores, scoreId, record.money, nowMs),
+                }));
+              }
+            });
+
+          audioRef.current?.playRunFailed();
+          navigateTo('gameover');
+        };
 
         audioRef.current?.playRunFailed();
-        navigateTo('gameover');
+        setWaveEndModal({
+          passed: false,
+          wave: run.wave,
+          delivered: wave.delivered,
+          quota: wave.quota,
+          earned: waveEarned,
+          bottleneck: bottleneckLine,
+          onProceed: finalizeGameOver,
+        });
         return;
       }
 
-      // Passed wave -> open Shop with 1.5s anti-mistap lock
-      const nextShop = challenge
-        ? quickShop(run, challenge.seed, config)
-        : createShopState(run.levels, rngRef.current, config);
-      setShop(nextShop);
-      setShopWaveDelivered({ delivered: wave.delivered, quota: wave.quota });
-      setShopLocked(true);
-      navigateTo('shop');
-      audioRef.current?.playShopOpened();
+      const proceedToShop = () => {
+        setWaveEndModal(null);
+        const nextShop = challenge
+          ? quickShop(run, challenge.seed, config)
+          : prepareRunShopOffers(run, rngRef.current, config);
+        setShop(nextShop);
+        setShopWaveDelivered({ delivered: wave.delivered, quota: wave.quota });
+        setShopLocked(true);
+        navigateTo('shop');
+        audioRef.current?.playShopOpened();
 
-      if (shopLockTimerRef.current !== null) {
-        clearTimeout(shopLockTimerRef.current);
-      }
-      shopLockTimerRef.current = setTimeout(() => {
-        shopLockTimerRef.current = null;
-        setShopLocked(false);
-      }, config.shopLockMs);
+        if (shopLockTimerRef.current !== null) {
+          clearTimeout(shopLockTimerRef.current);
+        }
+        shopLockTimerRef.current = setTimeout(() => {
+          shopLockTimerRef.current = null;
+          setShopLocked(false);
+        }, config.shopLockMs);
+      };
+
+      audioRef.current?.playCoinClink();
+      setWaveEndModal({
+        passed: true,
+        wave: run.wave,
+        delivered: wave.delivered,
+        quota: wave.quota,
+        earned: waveEarned,
+        onProceed: proceedToShop,
+      });
     },
     [challenge, clearAllFx, computeRankForScore, config, navigateTo, scoreStore, scores],
   );
@@ -533,7 +599,7 @@ export default function App() {
     const clock = clockRef.current;
     if (!clock) return;
 
-    if (screen !== 'game' || paused || waiting || isAdminRoute) {
+    if (screen !== 'game' || paused || waiting || isAdminRoute || alertModal !== null || waveEndModal !== null) {
       clock.stop();
       return;
     }
@@ -575,6 +641,28 @@ export default function App() {
         setLiveStatus(strings.game.statusQuotaMet(fa(config.extraReward)));
       }
 
+      if (result.activatedBreakdowns.length > 0) {
+        const names = result.activatedBreakdowns.map((idx) => strings.stations[idx]).join(' و ');
+        const seen = typeof localStorage !== 'undefined' && localStorage.getItem('tpf-breakdown-seen-v1') === '1';
+        if (!seen && typeof localStorage !== 'undefined') {
+          try {
+            localStorage.setItem('tpf-breakdown-seen-v1', '1');
+          } catch {
+            // ignore
+          }
+        }
+        audioRef.current?.startAlarm();
+        syncHudSnapshot(activeRun, activeWave);
+        setAlertModal({
+          kind: 'breakdown',
+          title: `خرابی در ${names}!`,
+          body: seen
+            ? `ایستگاه ${names} متوقف شده. چند بار روش بزن تا تعمیر بشه.`
+            : `ایستگاه ${names} از کار افتاده و تولیدش متوقف شده! ۷ بار روش ضربه بزن (هر ضربه ~۱۵٪) تا تعمیر بشه و دوباره به خط برگرده.`,
+        });
+        return;
+      }
+
       gameScreenRef.current?.syncFrame(activeRun, activeWave);
 
       if (result.waveEnded) {
@@ -585,7 +673,7 @@ export default function App() {
     return () => {
       clock.stop();
     };
-  }, [config, handleWaveEnd, screen, spawnFx, syncHudSnapshot, paused, waiting, isAdminRoute]);
+  }, [config, handleWaveEnd, screen, spawnFx, syncHudSnapshot, paused, waiting, isAdminRoute, alertModal, waveEndModal]);
 
   useEffect(() => {
     if (screen === 'game' && runRef.current && waveRef.current) {
@@ -595,19 +683,41 @@ export default function App() {
 
   const startWaveForRun = useCallback(
     (run: RunState) => {
-      const waveQuota = demandModel.getQuota(run.wave);
-      const wave = createWaveState(run, waveQuota, config);
+      audioRef.current?.stopAlarm();
+      const waveQuota = challenge
+        ? demandModel.getQuota(run.wave)
+        : getAdaptiveDemandInfo(
+            run.wave,
+            run.levels,
+            run.bonusTime,
+            run.outputBonus,
+            run.lastProduced,
+            run.seed,
+            config,
+          ).quota;
+      const wave = createWaveState(run, waveQuota, config, rngRef.current, !challenge);
       runRef.current = run;
       waveRef.current = wave;
       accumulatorRef.current = 0;
       clearAllFx();
       setLiveStatus('');
+      setOnboardingStep(run.wave === 1 ? 1 : 0);
       syncHudSnapshot(run, wave);
       navigateTo('game');
       setWaiting(true);
       setPaused(false);
+
+      if (run.wave > 1 && overclockSlots(run.wave) > overclockSlots(run.wave - 1)) {
+        const slots = overclockSlots(run.wave);
+        audioRef.current?.playQuotaMet();
+        setAlertModal({
+          kind: 'overclock',
+          title: `ظرفیت اورکلاک به ${fa(slots)} رسید!`,
+          body: `از دور ${fa(run.wave)} می‌تونی هم‌زمان روی ${fa(slots)} ایستگاه اورکلاک بذاری.`,
+        });
+      }
     },
-    [clearAllFx, config, demandModel, navigateTo, syncHudSnapshot],
+    [challenge, clearAllFx, config, demandModel, navigateTo, syncHudSnapshot],
   );
 
   const handlePlay = useCallback(() => {
@@ -679,15 +789,37 @@ export default function App() {
 
   const handleToggleStation = useCallback(
     (index: StationIndex, isTrusted: boolean) => {
-      if (screen !== 'game' || paused) return;
+      if (screen !== 'game' || paused || alertModal || waveEndModal) return;
       if (!challenge && !recordHumanInput(isTrusted, 'oc')) return;
       const run = runRef.current;
       const wave = waveRef.current;
       if (!run || !wave) return;
 
-      setWaiting(false);
       const s = strings;
       const stationName = s.stations[index];
+
+      // Tap-to-repair if this station has an active breakdown
+      const activeBd = wave.breakdowns.find((b) => b.active && b.stationIndex === index);
+      if (activeBd) {
+        const rep = tapRepairBreakdown(wave, index);
+        browserHaptics.tap();
+        if (rep.repaired) {
+          if (!wave.breakdowns.some((b) => b.active)) {
+            audioRef.current?.stopAlarm();
+          }
+          audioRef.current?.playDelivery();
+          spawnFx(index, 'تعمیر شد!', 'pay');
+          setLiveStatus(`${stationName} تعمیر شد و به خط برگشت!`);
+        } else {
+          audioRef.current?.playRepairTap(rep.repairPct);
+          setLiveStatus(`${stationName} خراب است — ${fa(rep.repairPct)}٪ تعمیر شده.`);
+        }
+        syncHudSnapshot(run, wave);
+        return;
+      }
+
+      setWaiting(false);
+      setOnboardingStep((prev) => (prev === 1 ? 2 : prev));
       const res = toggleOverclock(run, index);
 
       if (res.status === 'added' || res.status === 'swapped') {
@@ -710,13 +842,18 @@ export default function App() {
 
       syncHudSnapshot(run, wave);
     },
-    [challenge, paused, recordHumanInput, screen, spawnFx, syncHudSnapshot],
+    [alertModal, challenge, paused, recordHumanInput, screen, spawnFx, syncHudSnapshot, waveEndModal],
   );
 
   const handleToggleMute = useCallback(() => {
     if (!audioRef.current) return;
     const nextMuted = audioRef.current.toggleMute();
     setMuted(nextMuted);
+    if (nextMuted) {
+      audioRef.current.stopAlarm();
+    } else if (waveRef.current?.breakdowns.some((b) => b.active)) {
+      audioRef.current.startAlarm();
+    }
   }, []);
 
   const handleOpenLeaderboard = useCallback(
@@ -764,13 +901,43 @@ export default function App() {
     [config, shop, shopLocked],
   );
 
+  const handleToggleShopLock = useCallback(
+    (slotIdx: number) => {
+      if (shopLocked || !runRef.current || !shop) return;
+      const run = runRef.current;
+      if (slotIdx < 0 || slotIdx > 2) return;
+      run.offerLocks[slotIdx] = !run.offerLocks[slotIdx];
+      setShop({ ...shop });
+    },
+    [shop, shopLocked],
+  );
+
   const handleConfirmShop = useCallback(() => {
     if (shopLocked || !shop || !runRef.current) return;
     const nextRun = confirmShopPurchase(runRef.current, shop, config);
     if (!nextRun) return;
+    runRef.current = nextRun;
     setShop(null);
+    if (nextRun.outputTokens >= 3) {
+      setOutputChoiceOpen(true);
+      return;
+    }
     startWaveForRun(nextRun);
   }, [config, shop, shopLocked, startWaveForRun]);
+
+  const handleChooseOutputStation = useCallback(
+    (stationIndex: StationIndex) => {
+      if (!runRef.current) return;
+      const updated = applyOutputUpgrade(runRef.current, stationIndex);
+      runRef.current = updated;
+      audioRef.current?.playQuotaMet();
+      if (updated.outputTokens < 3) {
+        setOutputChoiceOpen(false);
+        startWaveForRun(updated);
+      }
+    },
+    [startWaveForRun],
+  );
 
   const handleSkipShop = useCallback(() => {
     if (shopLocked || !runRef.current) return;
@@ -844,6 +1011,7 @@ export default function App() {
             config={config}
             mode={challenge ? 'quick' : 'survival'}
             waiting={waiting}
+            onboardingStep={onboardingStep}
             targetOrders={challenge?.target?.orders}
             totalOrders={activeRun?.totalOrders ?? 0}
             paused={paused}
@@ -854,41 +1022,121 @@ export default function App() {
             quota={hud.quota}
             initialTimeSec={hud.initialTimeSec}
             levels={hud.levels}
+            outputBonus={hud.outputBonus}
             overclockedStations={hud.overclockedStations}
+            breakdowns={hud.breakdowns}
             muted={muted}
             liveStatus={liveStatus}
             floatingFx={floatingFx}
             onToggleStation={handleToggleStation}
             onToggleMute={handleToggleMute}
+            onPlayTickToc={(sec) => audioRef.current?.playTickToc(sec)}
           />
           {paused && (
-            <RobiDialog title="زنگ تفریح" onClose={() => setPaused(false)}>
-              <div className="actor happy" aria-hidden="true" />
+            <RobiDialog title="توقف بازی" onClose={() => setPaused(false)}>
               <p>
                 {hud.delivered >= hud.quota
-                  ? 'سفارش رو رسوندیم. حالا هر قوطی اضافه ۹ سکه می‌ارزه!'
-                  : 'هنوز ' +
-                    fa(hud.quota - hud.delivered) +
-                    ' قوطی مونده. هر جا صف دیدی، بزن روی دستگاه بعدش.'}
+                  ? 'حدنصاب پر شده؛ هر قوطی اضافه ۹ سکه پاداش داره!'
+                  : `هنوز ${fa(hud.quota - hud.delivered)} قوطی تا حدنصاب باقی مانده.`}
               </p>
               <button className="plate hot" data-do="resume" onClick={() => setPaused(false)}>
                 ادامهٔ بازی
+              </button>
+              <button className="plain" type="button" onClick={handleToggleMute}>
+                {muted ? 'وصل صدا' : 'قطع صدا'}
+              </button>
+              <button
+                className="plain"
+                type="button"
+                onClick={() => {
+                  setPaused(false);
+                  audioRef.current?.stopAlarm();
+                  if (challenge) startQuick(challenge.target, challenge.seed);
+                  else handlePlay();
+                }}
+              >
+                شروع مجدد از دور ۱
               </button>
               <button
                 className="plain"
                 data-do="leave"
                 onClick={() => {
+                  audioRef.current?.stopAlarm();
                   runRef.current = null;
                   waveRef.current = null;
                   clearAllFx();
                   navigateTo('start');
                 }}
               >
-                خروج از این بازی
+                بازگشت به صفحهٔ اول
               </button>
             </RobiDialog>
           )}
+          {alertModal && (
+            <div className="hybrid-overlay" role="dialog" aria-modal="true">
+              <div className="hybrid-modal" dir="rtl" lang="fa">
+                <h3>{alertModal.kind === 'overclock' ? '⚡ ' : '⚠️ '}{alertModal.title}</h3>
+                <p>{alertModal.body}</p>
+                <button
+                  type="button"
+                  className="plate hot"
+                  autoFocus
+                  onClick={() => setAlertModal(null)}
+                >
+                  متوجه شدم
+                </button>
+              </div>
+            </div>
+          )}
+          {waveEndModal && (
+            <div className="hybrid-overlay" role="dialog" aria-modal="true">
+              <div className="hybrid-modal" dir="rtl" lang="fa">
+                <h3>
+                  {waveEndModal.passed
+                    ? `دور ${fa(waveEndModal.wave)} با موفقیت تمام شد!`
+                    : `دور ${fa(waveEndModal.wave)} به حدنصاب نرسید`}
+                </h3>
+                <div className="stat-row">
+                  <span>ارسال‌شده: {fa(waveEndModal.delivered)} / {fa(waveEndModal.quota)}</span>
+                  <span>درآمد دور: {fa(waveEndModal.earned)} سکه</span>
+                </div>
+                {!waveEndModal.passed && waveEndModal.bottleneck && (
+                  <p>گلوگاه خط: <b>{waveEndModal.bottleneck}</b></p>
+                )}
+                <button
+                  type="button"
+                  className="plate hot"
+                  autoFocus
+                  onClick={waveEndModal.onProceed}
+                >
+                  {waveEndModal.passed ? 'ادامه به فروشگاه' : 'مشاهده نتیجه'}
+                </button>
+              </div>
+            </div>
+          )}
         </>
+      )}
+
+      {outputChoiceOpen && activeRun && (
+        <div className="hybrid-overlay" role="dialog" aria-modal="true">
+          <div className="hybrid-modal" dir="rtl" lang="fa">
+            <h3>⚡ ارتقای ظرفیت دسته‌ای</h3>
+            <p>۳ ژتون خروجی جمع کردی! انتخاب کن کدام ایستگاه در هر سیکل ۱ قوطی بیشتر تولید کند:</p>
+            <div className="output-choice-grid">
+              {([0, 1, 2, 3] as StationIndex[]).map((idx) => (
+                <button
+                  key={idx}
+                  type="button"
+                  className="output-choice-btn"
+                  onClick={() => handleChooseOutputStation(idx)}
+                >
+                  {strings.stations[idx]}
+                  <small>فعلی: ×{fa(batchOf(activeRun, idx, config))} در سیکل</small>
+                </button>
+              ))}
+            </div>
+          </div>
+        </div>
       )}
 
       {screen === 'shop' && activeRun && shop && (
@@ -902,6 +1150,7 @@ export default function App() {
           nextWaveQuota={demandModel.getQuota(activeRun.wave + 1)}
           locked={shopLocked}
           onToggleOffer={handleToggleShopOffer}
+          onToggleLock={handleToggleShopLock}
           onAdjustSeconds={handleAdjustShopSeconds}
           onConfirm={handleConfirmShop}
           onSkip={handleSkipShop}

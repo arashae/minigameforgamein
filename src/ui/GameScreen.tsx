@@ -1,19 +1,17 @@
 import {
   forwardRef,
-  useEffect,
   useImperativeHandle,
   useLayoutEffect,
   useRef,
   useState,
-  type CSSProperties,
   type KeyboardEvent,
   type PointerEvent,
 } from 'react';
 import type { GameConfig } from '../config/gameConfig';
 import { cycleTime, overclockSlots } from '../core/economy';
-import type { RunState, StationIndex, WaveState } from '../core/types';
+import type { BreakdownState, RunState, StationIndex, WaveState } from '../core/types';
 import { Icon, Piece } from './RobiArt';
-import { fa, firstShift, gameHint, rememberShift, stationNames } from './gameHints';
+import { fa, stationNames } from './gameHints';
 
 export interface FloatingFeedback {
   readonly id: number;
@@ -34,7 +32,9 @@ interface GameScreenProps {
   quota: number;
   initialTimeSec: number;
   levels: readonly [number, number, number, number];
+  outputBonus: readonly [number, number, number, number];
   overclockedStations: ReadonlySet<StationIndex>;
+  breakdowns: readonly BreakdownState[];
   muted: boolean;
   liveStatus: string;
   floatingFx: readonly FloatingFeedback[];
@@ -45,12 +45,14 @@ interface GameScreenProps {
   targetOrders?: number;
   totalOrders: number;
   waiting: boolean;
+  onboardingStep: number;
   onPause: () => void;
+  onPlayTickToc?: (secondsLeft: number) => void;
 }
 
 interface Readout {
   seconds: number;
-  age: number;
+  tenths: number;
   queue: number;
 }
 
@@ -67,6 +69,7 @@ function bindLine(
   plant: HTMLDivElement,
   config: GameConfig,
   update: (readout: Readout) => void,
+  onWholeSecond?: (sec: number) => void,
 ): GameScreenHandle {
   const reduced = window.matchMedia('(prefers-reduced-motion: reduce)');
   const stations = Array.from(plant.querySelectorAll<HTMLButtonElement>('.station'), (button) => ({
@@ -87,6 +90,7 @@ function bindLine(
   ];
   const counts = [-1, -1, -1];
   let lastSecond = -1;
+  let lastTenths = -1;
   let lastQueue = -1;
   let motionOff = reduced.matches;
 
@@ -95,6 +99,10 @@ function bindLine(
       const changedMotion = reduced.matches !== motionOff;
       motionOff = reduced.matches;
       const seconds = Math.max(0, Math.ceil(wave.timeLeft - 1e-9));
+      const tenths = Math.max(0, Math.ceil(wave.timeLeft * 10 - 1e-9) / 10);
+      if (seconds !== lastSecond && seconds <= 5 && seconds >= 1 && lastSecond !== -1) {
+        onWholeSecond?.(seconds);
+      }
       let queue = -1;
       for (const { index } of config.stations) {
         if (index !== 3) {
@@ -126,10 +134,12 @@ function bindLine(
         }
         node.phase = phase;
       }
-      if (seconds !== lastSecond || queue !== lastQueue) {
+      const timeChanged = seconds <= 5 ? tenths !== lastTenths : seconds !== lastSecond;
+      if (timeChanged || queue !== lastQueue) {
         lastSecond = seconds;
+        lastTenths = tenths;
         lastQueue = queue;
-        update({ seconds, age: wave.duration - seconds, queue });
+        update({ seconds, tenths, queue });
       }
     },
   };
@@ -157,26 +167,15 @@ function Conveyor({ fruit, capacity }: { fruit: boolean; capacity: number }) {
   );
 }
 
-const sparks = Array.from({ length: 7 }, (_, i) => {
-  const angle = (i * 2 * Math.PI) / 7;
-  return {
-    '--x': `${Math.round(Math.cos(angle) * 65)}px`,
-    '--y': `${Math.round(Math.sin(angle) * 52 - 40)}px`,
-  } as CSSProperties;
-});
-
 function Feedback({ fx }: { fx: FloatingFeedback }) {
   const paid = fx.variant === 'pay';
   const value = paid
     ? fx.text.replace(/\$/g, '').replace(/[0-9]/g, (digit) => fa(Number(digit)))
     : fx.text;
   return (
-    <>
-      <span className="puff" dir={paid ? 'ltr' : 'rtl'} aria-hidden="true">
-        {value}
-      </span>
-      {paid && <i className="dust" aria-hidden="true" />}
-    </>
+    <span className="puff" dir={paid ? 'ltr' : 'rtl'} aria-hidden="true">
+      {value}
+    </span>
   );
 }
 
@@ -189,7 +188,9 @@ export const GameScreen = forwardRef<GameScreenHandle, GameScreenProps>(function
     quota,
     initialTimeSec,
     levels,
+    outputBonus,
     overclockedStations,
+    breakdowns,
     muted,
     liveStatus,
     floatingFx,
@@ -200,7 +201,9 @@ export const GameScreen = forwardRef<GameScreenHandle, GameScreenProps>(function
     targetOrders,
     totalOrders,
     waiting,
+    onboardingStep,
     onPause,
+    onPlayTickToc,
   },
   ref,
 ) {
@@ -208,32 +211,24 @@ export const GameScreen = forwardRef<GameScreenHandle, GameScreenProps>(function
   const heading = useRef<HTMLSpanElement>(null);
   const goal = useRef<HTMLDivElement>(null);
   const line = useRef<GameScreenHandle | null>(null);
-  const [intro] = useState(() => waveNumber === 1 && firstShift());
-  const [readout, setReadout] = useState<Readout>({ seconds: initialTimeSec, age: 0, queue: -1 });
+  const [readout, setReadout] = useState<Readout>({
+    seconds: initialTimeSec,
+    tenths: initialTimeSec,
+    queue: -1,
+  });
   const slots = overclockSlots(waveNumber);
   const free = slots - overclockedStations.size;
   const quick = mode === 'quick';
   const duel = quick && targetOrders !== undefined;
-  const tip = gameHint({
-    ...readout,
-    intro,
-    waiting,
-    wave: waveNumber,
-    delivered,
-    quota,
-    slots,
-    powered: overclockedStations,
-    bonus: config.extraReward,
-  });
 
   useLayoutEffect(() => {
     if (!plant.current) return;
-    line.current = bindLine(plant.current, config, setReadout);
+    line.current = bindLine(plant.current, config, setReadout, onPlayTickToc);
     heading.current?.focus({ preventScroll: true });
     return () => {
       line.current = null;
     };
-  }, [config, waveNumber]);
+  }, [config, waveNumber, onPlayTickToc]);
 
   useImperativeHandle(
     ref,
@@ -245,15 +240,12 @@ export const GameScreen = forwardRef<GameScreenHandle, GameScreenProps>(function
     [],
   );
 
-  useEffect(() => {
-    if (!waiting && intro) rememberShift();
-  }, [waiting, intro]);
-
   useLayoutEffect(() => {
     plant.current?.querySelectorAll('.station').forEach((station, i) => {
-      station.classList.toggle('hint', tip.station === i);
+      const needsHint = (waiting && onboardingStep === 1 && i === 0) || readout.queue + 1 === i;
+      station.classList.toggle('hint', needsHint);
     });
-  }, [tip.station]);
+  }, [waiting, onboardingStep, readout.queue]);
 
   useEffect(() => {
     if (delivered > 0 && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
@@ -275,51 +267,47 @@ export const GameScreen = forwardRef<GameScreenHandle, GameScreenProps>(function
 
   function station(i: StationIndex) {
     const powered = overclockedStations.has(i);
+    const broken = breakdowns.find((b) => b.active && b.stationIndex === i);
     const level = fa(levels[i]);
+    const batch = Math.min(config.bufferCap, 1 + (outputBonus[i] ?? 0));
     const effects = floatingFx.filter((fx) => fx.stationIndex === i);
     const latest = effects[effects.length - 1];
-    const celebrate = i === 3 && (delivered === quota || (waveNumber === 1 && delivered === 7));
     return (
       <button
         type="button"
-        className={`station s${i}`}
+        className={`station s${i}${broken ? ' broken' : ''}`}
         data-station={i}
         id={`station-${i}`}
-        aria-label={`${stationNames[i]}، سطح ${level}`}
+        aria-label={
+          broken
+            ? `${stationNames[i]} خراب شده، ${fa(broken.repair)}٪ تعمیر شده — برای تعمیر ضربه بزنید`
+            : `${stationNames[i]}، سطح ${level}`
+        }
         aria-pressed={powered}
         onPointerDown={(e) => press(e, i)}
         onKeyDown={(e) => keyboard(e, i)}
         onClick={(e) => {
-          // Assistive technology can activate a button without a pointer or key event.
           if (!paused && e.detail === 0) onToggleStation(i, e.nativeEvent.isTrusted);
         }}
       >
-        <i className="boost" aria-hidden="true">
-          <Icon name="bolt" />
-          <bdi dir="ltr">×۲</bdi>
-        </i>
-        <Piece index={i} />
-        {i === 1 && (
-          <>
-            <i className="steam" />
-            <i className="steam alt" />
-          </>
+        {broken ? (
+          <i className="broken-badge" aria-hidden="true">
+            ! {fa(broken.repair)}٪
+          </i>
+        ) : (
+          <i className="boost" aria-hidden="true">
+            <Icon name="bolt" />
+            <bdi dir="ltr">×۲</bdi>
+          </i>
         )}
+        <Piece index={i} />
         <span className="s-label">
           <i className="active-gauge">
             <i />
           </i>
           {stationNames[i]} <b>{level}</b>
+          {batch > 1 && <em className="batch-tag">×{fa(batch)}</em>}
         </span>
-        {(powered || celebrate) &&
-          sparks.map((style, k) => (
-            <i
-              key={`${celebrate ? delivered : 0}-${k}`}
-              className="burst motion-reduce:hidden"
-              style={style}
-              aria-hidden="true"
-            />
-          ))}
         {latest && <Feedback key={latest.id} fx={latest} />}
       </button>
     );
@@ -380,10 +368,13 @@ export const GameScreen = forwardRef<GameScreenHandle, GameScreenProps>(function
             <div className="watch" role="timer">
               <b
                 id="time"
+                dir="ltr"
                 className={readout.seconds <= 5 ? 'urgent' : ''}
                 aria-label={`${fa(readout.seconds)} ثانیه مونده`}
               >
-                {fa(readout.seconds)}
+                {readout.seconds <= 5 && readout.tenths > 0
+                  ? readout.tenths.toFixed(1)
+                  : fa(readout.seconds)}
               </b>
             </div>
           </div>
@@ -406,15 +397,24 @@ export const GameScreen = forwardRef<GameScreenHandle, GameScreenProps>(function
             <Conveyor fruit={false} capacity={config.bufferCap} />
           </div>
         </div>
-        <div className="coach">
-          <div className={`actor ${tip.mood}`} id="foreman" aria-hidden="true" />
+        <div className="coach clean-coach">
           <div className="bubble" role="status" id="line">
-            {tip.line}
+            {breakdowns.some((b) => b.active)
+              ? 'دستگاه خراب شده! چند بار روش بزن تا تعمیر بشه.'
+              : waiting && onboardingStep === 1
+                ? 'شروع: روی «گوجه» (یا هر دستگاه کندتر) بزن تا سرعتش ۲ برابر بشه!'
+                : onboardingStep === 2 && delivered < quota
+                  ? 'عالی! هر جا صفِ بین دستگاه‌ها پر شد، اورکلاک رو بفرست روی دستگاه بعدی.'
+                  : delivered >= quota
+                    ? `آفرین! حدنصاب پر شد · هر قوطی اضافه ${fa(config.extraReward)} سکه می‌ده.`
+                    : readout.queue >= 0
+                      ? `صف ${stationNames[readout.queue]} پر شده — ${stationNames[readout.queue + 1]} رو اورکلاک کن.`
+                      : 'روی دستگاه‌های گلوگاه بزن تا سرعتشون ۲ برابر بشه.'}
           </div>
           <div className="power">
             <Icon name="bolt" />
             <span id="slots" aria-label={`${fa(free)} شارژ آزاد از ${fa(slots)}`}>
-              {fa(free)} آزاد
+              {fa(free)} / {fa(slots)} آزاد
             </span>
           </div>
         </div>
