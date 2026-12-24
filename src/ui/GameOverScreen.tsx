@@ -124,7 +124,7 @@ export function GameOverScreen({
         {saveStatus === 'blocked_bot' && (
           <div role="alert" dir={strings.isRtl ? 'rtl' : 'ltr'} className="mb-2.5 rounded-xl border border-[#C50032]/50 bg-[#FFF1F3] px-3 py-2.5 text-start text-[11.5px] font-bold leading-relaxed text-[#72001D]">
             {strings.isRtl
-              ? 'استفاده از هوش مصنوعی، بات یا ابزارهای خودکار در این مسابقه مجاز نیست. این امتیاز ثبت نشد — لطفاً یک دست جدید بدون ابزار کمکی بازی کنید.'
+              ? 'استفاده از هوش مصنوعی، بات یا ابزارهای خودکار در این مسابقه مجاز نیست. این امتیاز ثبت نشد — رفتار بازی ذخیره و بررسی می‌شود؛ لطفاً یک دست جدید بدون ابزار کمکی بازی کنید.'
               : 'AI agents, bots, or automated tools are not allowed. This score was not submitted — please play a new run manually.'}
           </div>
         )}

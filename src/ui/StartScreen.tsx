@@ -394,8 +394,8 @@ export function StartScreen({
           className="mt-2 text-center text-[10.5px] font-medium text-[#F4DFE4]/80"
         >
           {strings.isRtl
-            ? 'لطفاً بدون هوش مصنوعی، بات یا ابزارهای خودکار بازی کنید.'
-            : 'Please play fairly — no AI agents, bots, or automation.'}
+            ? 'استفاده از هوش مصنوعی، بات و ابزارهای خودکار مجاز نیست؛ رفتار بازی شما ذخیره و بررسی می‌شود.'
+            : 'Do not use AI, bots, or automation — gameplay behavior is saved and reviewed.'}
         </p>
       </div>
     </section>
