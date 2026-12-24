@@ -297,3 +297,29 @@ html[dir="rtl"] .tpf-unlock-bar {
     transition-duration: 0.001ms !important;
   }
 }
+
+/* Mohammadreza 3D backdrop gear spin + OC pedestal pulse */
+@keyframes tpf-gear-rotate {
+  to {
+    transform: rotate(360deg);
+  }
+}
+.tpf-gear-spin {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: tpf-gear-rotate 60s linear infinite;
+}
+.tpf-gear-rev {
+  animation-direction: reverse;
+}
+@keyframes tpf-oc-glow {
+  from {
+    box-shadow: 0 0 0 3px rgba(255, 215, 94, 0.35), 0 0 18px rgba(255, 200, 0, 0.55);
+  }
+  to {
+    box-shadow: 0 0 0 6px rgba(255, 215, 94, 0.16), 0 0 28px rgba(255, 200, 0, 0.85);
+  }
+}
+.tpf-oc-pulse {
+  animation: tpf-oc-glow 1s ease-in-out infinite alternate;
+}

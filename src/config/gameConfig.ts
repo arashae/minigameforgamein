@@ -30,12 +30,14 @@ export interface ScoreRecord {
   readonly id?: string;
   readonly name: string;
   readonly phone?: string;
+  readonly phoneHash?: string;
   readonly university?: string;
   readonly major?: string;
   readonly referralCode?: string;
   readonly referredBy?: string;
   readonly referralBonus?: number;
   readonly referralCount?: number;
+  readonly utmSource?: string;
   readonly money: number;
   readonly waves: number;
   readonly orders: number;

@@ -1,6 +1,16 @@
 import { useState } from 'react';
 import type { ScoreRecord } from '../config/gameConfig';
-import { fetchAdminScores, getEntryScore, normalizeDigits } from '../ports/scoreStore';
+import {
+  createAdminUtmSource,
+  deleteAdminUtmSource,
+  fetchAdminPreregisters,
+  fetchAdminScores,
+  fetchAdminUtmSources,
+  getEntryScore,
+  normalizeDigits,
+  type PreregisterEntry,
+  type UtmSourceStat,
+} from '../ports/scoreStore';
 
 interface AdminScreenProps {
   onBack: () => void;
@@ -21,9 +31,15 @@ export function AdminScreen({ onBack }: AdminScreenProps) {
   const [error, setError] = useState('');
   const [scores, setScores] = useState<ScoreRecord[] | null>(null);
   const [allScores, setAllScores] = useState<ScoreRecord[] | null>(null);
-  const [viewMode, setViewMode] = useState<'best' | 'all'>('best');
+  const [viewMode, setViewMode] = useState<'best' | 'all' | 'prereg'>('best');
   const [stats, setStats] = useState<Record<string, unknown> | null>(null);
   const [query, setQuery] = useState('');
+  const [utmSources, setUtmSources] = useState<UtmSourceStat[]>([]);
+  const [preregisters, setPreregisters] = useState<PreregisterEntry[]>([]);
+  const [utmFilter, setUtmFilter] = useState<string>('');
+  const [utmSlug, setUtmSlug] = useState('');
+  const [utmLabel, setUtmLabel] = useState('');
+  const [utmMsg, setUtmMsg] = useState('');
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -34,6 +50,12 @@ export function AdminScreen({ onBack }: AdminScreenProps) {
       setScores(data.scores);
       setAllScores(data.allScores ?? data.scores);
       setStats(data.stats);
+      const [utmList, preregList] = await Promise.all([
+        fetchAdminUtmSources(adminKey.trim()).catch(() => []),
+        fetchAdminPreregisters(adminKey.trim()).catch(() => []),
+      ]);
+      setUtmSources(utmList);
+      setPreregisters(preregList);
     } catch {
       setError('Invalid admin key or server unavailable.');
     } finally {
@@ -46,12 +68,38 @@ export function AdminScreen({ onBack }: AdminScreenProps) {
   const filtered = activeList.filter((s) => {
     if (!q) return true;
     const hay = normalizeSearchText(
-      `${s.name} ${s.phone ?? ''} ${s.university ?? ''} ${s.major ?? ''} ${s.referralCode ?? ''}`,
+      `${s.name} ${s.phone ?? ''} ${s.university ?? ''} ${s.major ?? ''} ${s.referralCode ?? ''} ${s.utmSource ?? 'career_fair'}`,
     );
+    if (utmFilter && (s.utmSource || 'career_fair') !== utmFilter) return false;
+    return hay.includes(q);
+  });
+  const filteredPrereg = preregisters.filter((p) => {
+    const src = p.utmSource || 'career_fair';
+    if (utmFilter && src !== utmFilter) return false;
+    if (!q) return true;
+    const hay = normalizeSearchText(`${p.name} ${p.phone} ${p.university} ${p.major} ${src}`);
     return hay.includes(q);
   });
 
-  const csvUrl = `${import.meta.env.BASE_URL}api/admin/export.csv?key=${encodeURIComponent(adminKey.trim())}`;
+  const handleExportCsv = async () => {
+    try {
+      const csvEndpoint = viewMode === 'prereg' ? 'api/admin/preregisters.csv' : 'api/admin/export.csv';
+      const csvName = viewMode === 'prereg' ? 'gamein8-preregisters.csv' : 'gamein8-minigame-scores.csv';
+      const res = await fetch(`${import.meta.env.BASE_URL}${csvEndpoint}`, {
+        headers: { 'X-Admin-Key': adminKey.trim() },
+      });
+      if (!res.ok) throw new Error('Export failed');
+      const blob = await res.blob();
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = csvName;
+      a.click();
+      URL.revokeObjectURL(url);
+    } catch {
+      setError('Failed to export CSV.');
+    }
+  };
 
   return (
     <section className="tpf-screen bg-[#F5F3F7] text-[#292929]" aria-label="Admin Dashboard">
@@ -123,6 +171,129 @@ export function AdminScreen({ onBack }: AdminScreenProps) {
             </div>
           </div>
 
+          <div className="space-y-2 rounded-2xl border border-[#E3C7CE] bg-[#FDFDFD] p-3">
+            <div className="flex items-center justify-between gap-2">
+              <h2 className="text-[12px] font-extrabold text-[#72001D]">UTM Sources</h2>
+              <div className="flex items-center gap-2 text-[10px] font-bold">
+                <span className="rounded bg-[#EFE5E7] px-2 py-0.5 text-[#72001D]">
+                  PreReg: {preregisters.length}
+                </span>
+                <span className="text-[#5C5C5C]">{utmSources.length} tracked</span>
+              </div>
+            </div>
+            <form
+              onSubmit={async (e) => {
+                e.preventDefault();
+                setUtmMsg('');
+                try {
+                  const list = await createAdminUtmSource(adminKey.trim(), utmSlug, utmLabel);
+                  setUtmSources(list);
+                  setUtmSlug('');
+                  setUtmLabel('');
+                  setUtmMsg('UTM source saved.');
+                } catch (err) {
+                  setUtmMsg(err instanceof Error ? err.message : 'Failed to save UTM.');
+                }
+              }}
+              className="flex flex-wrap gap-1.5"
+            >
+              <input
+                type="text"
+                dir="ltr"
+                value={utmSlug}
+                onChange={(e) => setUtmSlug(e.target.value)}
+                placeholder="utm_source (e.g. sms_3)"
+                className="min-h-[34px] min-w-[130px] flex-1 rounded-lg border border-[#E3C7CE] bg-white px-2.5 text-[11px] focus:border-[#72001D] focus:outline-none"
+              />
+              <input
+                type="text"
+                dir="auto"
+                value={utmLabel}
+                onChange={(e) => setUtmLabel(e.target.value)}
+                placeholder="Label (optional)"
+                className="min-h-[34px] min-w-[110px] flex-1 rounded-lg border border-[#E3C7CE] bg-white px-2.5 text-[11px] focus:border-[#72001D] focus:outline-none"
+              />
+              <button
+                type="submit"
+                className="min-h-[34px] rounded-lg bg-[#72001D] px-3 text-[11px] font-extrabold text-white"
+              >
+                + Add
+              </button>
+            </form>
+            {utmMsg && <p className="text-[10px] font-semibold text-[#72001D]">{utmMsg}</p>}
+            {utmSources.length > 0 && (
+              <div className="max-h-[200px] space-y-1.5 overflow-y-auto pt-1">
+                {utmSources.map((u) => {
+                  const baseOrigin = typeof window !== 'undefined' ? window.location.origin : 'https://gamein8.com';
+                  const gameLink = `${baseOrigin}/minigame/?utm_source=${encodeURIComponent(u.slug)}`;
+                  const preLink = `${baseOrigin}/preregister/?utm_source=${encodeURIComponent(u.slug)}`;
+                  const isActive = utmFilter === u.slug;
+                  return (
+                    <div
+                      key={u.slug}
+                      className={`flex flex-wrap items-center justify-between gap-1.5 rounded-lg border px-2.5 py-1.5 text-[11px] ${isActive ? 'border-[#72001D] bg-[#F8EDF0]' : 'border-[#EFE5E7] bg-[#FBF9FA]'}`}
+                    >
+                      <button
+                        type="button"
+                        onClick={() => setUtmFilter(isActive ? '' : u.slug)}
+                        className="min-w-0 text-left"
+                      >
+                        <div className="flex items-center gap-1.5">
+                          <span dir="ltr" className="font-extrabold text-[#72001D]">{u.slug}</span>
+                          {u.label !== u.slug && <span className="text-[10px] text-[#5C5C5C]">({u.label})</span>}
+                          {u.slug === 'career_fair' && (
+                            <span className="rounded bg-[#FFD75E]/40 px-1 text-[9px] font-bold text-[#72001D]">default</span>
+                          )}
+                        </div>
+                        <div className="text-[10px] font-semibold text-[#5C5C5C]">
+                          {u.preregisters} prereg · {u.runs} runs · {u.uniquePlayers} players
+                        </div>
+                      </button>
+                      <div className="flex items-center gap-1">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            void navigator.clipboard?.writeText(preLink);
+                            setUtmMsg(`Copied PreRegister link for ${u.slug}`);
+                          }}
+                          className="rounded border border-[#5C5C5C] px-2 py-0.5 text-[10px] font-bold text-[#292929]"
+                        >
+                          PreReg URL
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            void navigator.clipboard?.writeText(gameLink);
+                            setUtmMsg(`Copied Game link for ${u.slug}`);
+                          }}
+                          className="rounded border border-[#72001D] px-2 py-0.5 text-[10px] font-bold text-[#72001D]"
+                        >
+                          Game URL
+                        </button>
+                        {u.configured && u.slug !== 'career_fair' && (
+                          <button
+                            type="button"
+                            onClick={async () => {
+                              try {
+                                const list = await deleteAdminUtmSource(adminKey.trim(), u.slug);
+                                setUtmSources(list);
+                                if (utmFilter === u.slug) setUtmFilter('');
+                              } catch {
+                                setUtmMsg('Failed to delete UTM.');
+                              }
+                            }}
+                            className="rounded border border-[#C50032] px-1.5 py-0.5 text-[10px] font-bold text-[#C50032]"
+                          >
+                            ×
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </div>
           <div className="flex items-center gap-2">
             <input
               type="text"
@@ -133,13 +304,13 @@ export function AdminScreen({ onBack }: AdminScreenProps) {
               dir="auto"
               className="min-h-[38px] min-w-0 flex-1 rounded-xl border border-[#E3C7CE] bg-white px-3 text-[12px] text-[#292929] focus:border-[#72001D] focus:outline-none"
             />
-            <a
-              href={csvUrl}
-              download="gamein8-minigame-scores.csv"
+            <button
+              type="button"
+              onClick={() => void handleExportCsv()}
               className="grid min-h-[38px] shrink-0 place-items-center rounded-xl bg-[#4CAF50] px-3 text-[12px] font-extrabold text-white"
             >
               Export CSV
-            </a>
+            </button>
           </div>
 
           <div className="flex items-center justify-between gap-2 text-[11px] font-semibold text-[#5C5C5C]">
@@ -163,7 +334,33 @@ export function AdminScreen({ onBack }: AdminScreenProps) {
           </div>
 
           <div className="max-h-[360px] space-y-1.5 overflow-y-auto pr-0.5">
-            {filtered.length === 0 ? (
+            {viewMode === 'prereg' ? (
+              filteredPrereg.length === 0 ? (
+                <p className="p-4 text-center text-[12px] text-[#5C5C5C]">No pre-registers match your filter.</p>
+              ) : (
+                filteredPrereg.map((p, idx) => (
+                  <div
+                    key={p.id || `pr-${idx}`}
+                    className="flex items-start justify-between gap-2 border-b border-[#EFE5E7] px-3 py-2 text-[12px] last:border-b-0"
+                  >
+                    <div className="min-w-0">
+                      <div className="font-bold text-[#292929]">#{idx + 1} · {p.name}</div>
+                      <div className="mt-0.5 flex flex-wrap items-center gap-1.5 text-[11px] text-[#5C5C5C]">
+                        <span dir="ltr" className="tpf-num font-semibold text-[#72001D]">{p.phone}</span>
+                        <span className="rounded bg-[#EFE5E7] px-1.5 py-0.5 text-[10px] font-semibold text-[#292929]">{p.university}</span>
+                        <span className="rounded bg-[#E3C7CE]/50 px-1.5 py-0.5 text-[10px] font-semibold text-[#72001D]">{p.major}</span>
+                        <span dir="ltr" className="rounded bg-[#E3F2FD] px-1.5 py-0.5 text-[10px] font-bold text-[#1565C0]">
+                          utm:{p.utmSource || 'career_fair'}
+                        </span>
+                      </div>
+                    </div>
+                    <div dir="ltr" className="shrink-0 text-right text-[10px] font-semibold text-[#5C5C5C]">
+                      {new Date(p.dateEpochMs).toLocaleDateString()}
+                    </div>
+                  </div>
+                ))
+              )
+            ) : filtered.length === 0 ? (
               <div className="rounded-xl border border-[#E3C7CE] bg-white p-4 text-center text-[12px] text-[#5C5C5C]">
                 No matching runs found.
               </div>
@@ -196,12 +393,31 @@ export function AdminScreen({ onBack }: AdminScreenProps) {
                           {s.attempts}x
                         </span>
                       )}
+                      <span dir="ltr" className="rounded bg-[#E3F2FD] px-1.5 py-0.5 text-[10px] font-bold text-[#1565C0]">
+                        utm:{s.utmSource || 'career_fair'}
+                      </span>
+                      {(s as ScoreRecord & { flagReason?: string }).flagReason && (
+                        <span dir="ltr" className="rounded bg-[#FFF3CD] px-1.5 py-0.5 text-[10px] font-bold text-[#856404]">
+                          ⚠ {(s as ScoreRecord & { flagReason?: string }).flagReason}
+                        </span>
+                      )}
                       {(s.referralCount ?? 0) > 0 && (
                         <span className="rounded bg-[#FFD75E]/40 px-1.5 py-0.5 text-[10px] font-bold text-[#72001D]">
                           Ref: {s.referralCount}
                         </span>
                       )}
                     </div>
+                    {(() => {
+                      const ext = s as ScoreRecord & { runDurationMs?: number; botTelemetry?: Record<string, unknown> };
+                      if (!ext.botTelemetry && !ext.runDurationMs) return null;
+                      const t = ext.botTelemetry || {};
+                      const secs = ext.runDurationMs ? Math.round(ext.runDurationMs / 1000) : null;
+                      return (
+                        <div dir="ltr" className="mt-0.5 text-[9.5px] font-semibold text-[#6E6E6E]">
+                          {secs !== null ? `${secs}s` : ''}{t.totalClicks !== undefined ? ` · clicks:${t.totalClicks}` : ''}{t.sub45msClicks ? ` · <45ms:${t.sub45msClicks}` : ''}{t.maxClicksIn1s ? ` · max/s:${t.maxClicksIn1s}` : ''}{t.ocSwaps !== undefined ? ` · oc:${t.ocSwaps}` : ''}
+                        </div>
+                      );
+                    })()}
                   </div>
                   <div className="tpf-num shrink-0 text-right font-extrabold text-[#72001D]">
                     <div>{getEntryScore(s).toLocaleString()} pts</div>

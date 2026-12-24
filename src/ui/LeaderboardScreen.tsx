@@ -147,18 +147,7 @@ export function LeaderboardScreen({
             )}
           </div>
           <div className="mt-0.5 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[11px] text-[#5C5C5C]">
-            {entry.phone && (
-              <>
-                <span
-                  dir="ltr"
-                  translate="no"
-                  className="tpf-num font-semibold text-[#72001D]"
-                >
-                  {entry.phone}
-                </span>
-                <span aria-hidden="true">·</span>
-              </>
-            )}
+            
             {(entry.university || entry.major) && (
               <>
                 <span className="truncate max-w-[150px] font-medium text-[#5C5C5C]">
@@ -200,6 +189,7 @@ export function LeaderboardScreen({
 
   return (
     <section
+      dir={strings.isRtl ? 'rtl' : 'ltr'}
       className="tpf-screen bg-[#F5F3F7] text-[#292929]"
       aria-labelledby="board-title"
     >
@@ -365,15 +355,7 @@ export function LeaderboardScreen({
               >
                 {entry ? entry.name : '—'}
               </b>
-              {entry?.phone && (
-                <small
-                  dir="ltr"
-                  translate="no"
-                  className="tpf-num block truncate text-[10px] font-semibold text-[#72001D]"
-                >
-                  {entry.phone}
-                </small>
-              )}
+              
               <small
                 dir="ltr"
                 translate="no"

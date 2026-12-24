@@ -23,6 +23,8 @@ import {
   SoundIcon,
   TrophyIcon,
 } from './icons';
+import { Factory3DLayer, type Factory3DHandle } from './Factory3DLayer';
+import { FactoryBackdrop } from './FactoryBackdrop';
 import { LanguageToggle } from './LanguageToggle';
 
 export interface FloatingFeedback {
@@ -46,7 +48,9 @@ interface GameScreenProps {
   quota: number;
   initialTimeSec: number;
   levels: readonly [number, number, number, number];
+  outputBonus: readonly [number, number, number, number];
   overclockedStations: ReadonlySet<StationIndex>;
+  brokenStations: ReadonlyMap<StationIndex, number>;
   muted: boolean;
   liveStatus: string;
   floatingFx: readonly FloatingFeedback[];
@@ -54,6 +58,7 @@ interface GameScreenProps {
   onLocaleChange: (locale: Locale) => void;
   onToggleStation: (index: StationIndex, isTrusted: boolean) => void;
   onToggleMute: () => void;
+  onTogglePause: () => void;
   onOpenLeaderboard: () => void;
   onOpenTutorial: () => void;
 }
@@ -161,7 +166,9 @@ export const GameScreen = forwardRef<GameScreenHandle, GameScreenProps>(function
     quota,
     initialTimeSec,
     levels,
+    outputBonus,
     overclockedStations,
+    brokenStations,
     muted,
     liveStatus,
     floatingFx,
@@ -169,6 +176,7 @@ export const GameScreen = forwardRef<GameScreenHandle, GameScreenProps>(function
     onLocaleChange,
     onToggleStation,
     onToggleMute,
+    onTogglePause,
     onOpenLeaderboard,
     onOpenTutorial,
   },
@@ -181,6 +189,8 @@ export const GameScreen = forwardRef<GameScreenHandle, GameScreenProps>(function
   const stationRefs = useRef<(HTMLButtonElement | null)[]>([null, null, null, null]);
   const ringRefs = useRef<(HTMLSpanElement | null)[]>([null, null, null, null]);
   const dotRefs = useRef<(HTMLSpanElement | null)[][]>([[], [], []]);
+  const factory3dRef = useRef<Factory3DHandle | null>(null);
+  const [threeReady, setThreeReady] = useState(false);
   const timeUnitRef = useRef<string>(strings.game.timeUnit);
   timeUnitRef.current = strings.game.timeUnit;
 
@@ -236,32 +246,41 @@ export const GameScreen = forwardRef<GameScreenHandle, GameScreenProps>(function
       syncFrame(run: RunState, wave: WaveState) {
         const cache = cacheRef.current;
 
-        // 1. Time readout + urgency state when timeLeft <= 5s (dirty-checked)
-        const secInt = Math.max(0, Math.ceil(wave.timeLeft - 1e-9));
-        const secDisplay = `${secInt}${timeUnitRef.current}`;
+        // 1. Time readout (tenths in final 5 seconds) + urgency state (dirty-checked)
+        const isUrgent = wave.timeLeft > 0 && wave.timeLeft <= 5;
+        const secDisplay = isUrgent
+          ? `${(Math.max(0.1, Math.ceil(wave.timeLeft * 10 - 1e-9) / 10)).toFixed(1)}${timeUnitRef.current}`
+          : `${Math.max(0, Math.ceil(wave.timeLeft - 1e-9))}${timeUnitRef.current}`;
         if (secDisplay !== cache.timeText && timeElRef.current) {
           timeElRef.current.textContent = secDisplay;
           cache.timeText = secDisplay;
         }
-        const isUrgent = wave.timeLeft > 0 && wave.timeLeft <= 5;
         if (isUrgent !== cache.urgent && timeCardRef.current) {
           timeCardRef.current.classList.toggle('tpf-time-urgent', isUrgent);
           cache.urgent = isUrgent;
         }
 
-        // 2. O(stations) ring sweep + working animation phase vars
+        // 2. O(stations) ring sweep (or repair % when broken) + working animation phase vars
+        const phases3d: [number, number, number, number] = [0, 0, 0, 0];
+        const oc3d: [boolean, boolean, boolean, boolean] = [false, false, false, false];
+        const broken3d: [boolean, boolean, boolean, boolean] = [false, false, false, false];
         for (let i = 0; i < 4; i++) {
           const st = wave.stations[i];
+          const bd = wave.breakdowns.find((b) => b.active && b.stationIndex === i);
           const cyc = cycleTime(i, run.levels[i], config);
-          const phase = st.busy ? Math.min(1, st.progress / cyc) : 0;
+          const phase = bd ? Math.min(1, bd.repair / 100) : st.busy ? Math.min(1, st.progress / cyc) : 0;
           const phaseFixed = phase.toFixed(3);
+          phases3d[i] = bd ? 0 : phase;
+          oc3d[i] = run.overclocks.has(i as StationIndex);
+          broken3d[i] = Boolean(bd);
 
           const stnEl = stationRefs.current[i];
           const ringEl = ringRefs.current[i];
 
-          if (st.busy !== cache.busy[i] && stnEl) {
-            stnEl.classList.toggle('is-working', st.busy);
-            cache.busy[i] = st.busy;
+          const isWorking = !bd && st.busy;
+          if (isWorking !== cache.busy[i] && stnEl) {
+            stnEl.classList.toggle('is-working', isWorking);
+            cache.busy[i] = isWorking;
           }
 
           if (phaseFixed !== cache.phase[i]) {
@@ -271,8 +290,8 @@ export const GameScreen = forwardRef<GameScreenHandle, GameScreenProps>(function
             }
             if (stnEl) {
               stnEl.style.setProperty('--job-phase', phaseFixed);
-              const sway = phase > 0 ? Math.sin(phase * Math.PI * 4).toFixed(3) : '0';
-              const stroke = phase > 0 ? Math.sin(phase * Math.PI).toFixed(3) : '0';
+              const sway = isWorking && phase > 0 ? Math.sin(phase * Math.PI * 4).toFixed(3) : '0';
+              const stroke = isWorking && phase > 0 ? Math.sin(phase * Math.PI).toFixed(3) : '0';
               stnEl.style.setProperty('--job-sway', sway);
               stnEl.style.setProperty('--job-stroke', stroke);
             }
@@ -294,6 +313,12 @@ export const GameScreen = forwardRef<GameScreenHandle, GameScreenProps>(function
             }
           }
         }
+        factory3dRef.current?.updatePhases(
+          phases3d,
+          oc3d,
+          broken3d,
+          Math.max(0, overclockSlots(run.wave) - run.overclocks.size),
+        );
       },
     }),
     [config],
@@ -327,12 +352,13 @@ export const GameScreen = forwardRef<GameScreenHandle, GameScreenProps>(function
 
   return (
     <section
-      className="tpf-screen-compact tpf-play-surface bg-[#F5F3F7] text-[#292929]"
+      className="tpf-screen-compact tpf-play-surface relative bg-[#F5F3F7] text-[#292929]"
       aria-label={strings.game.regionLabel}
       onContextMenu={(e) => e.preventDefault()}
     >
+      <FactoryBackdrop />
       {/* Header */}
-      <header className="flex min-h-[42px] items-center gap-1.5">
+      <header className="relative z-[1] flex min-h-[42px] items-center gap-1.5">
         <div
           ref={brandHeadingRef}
           tabIndex={-1}
@@ -355,6 +381,15 @@ export const GameScreen = forwardRef<GameScreenHandle, GameScreenProps>(function
           variant="light"
           onChange={onLocaleChange}
         />
+
+        <button
+          type="button"
+          onClick={onTogglePause}
+          aria-label={strings.isRtl ? 'توقف بازی' : 'Pause'}
+          className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-[#EFE5E7] text-[#72001D] text-[13px] font-black transition-transform active:scale-95 max-[360px]:h-9 max-[360px]:w-9"
+        >
+          ⏸
+        </button>
 
         <button
           type="button"
@@ -385,7 +420,7 @@ export const GameScreen = forwardRef<GameScreenHandle, GameScreenProps>(function
       </header>
 
       {/* 4-Card HUD */}
-      <div className="mt-2.5 grid grid-cols-4 gap-2 max-[360px]:gap-1.5">
+      <div className="relative z-[1] mt-2.5 grid grid-cols-4 gap-2 max-[360px]:gap-1.5">
         <div className="min-w-0 rounded-[13px] border border-[#E3C7CE] bg-[#FDFDFD] px-2.5 py-1.5 shadow-[0_1px_4px_rgba(114,0,29,0.06)] max-[360px]:px-1.5">
           <span className="block truncate text-[9px] font-bold tracking-[0.06em] uppercase text-[#5C5C5C]">
             {strings.game.wave}
@@ -481,6 +516,18 @@ export const GameScreen = forwardRef<GameScreenHandle, GameScreenProps>(function
           />
         </svg>
 
+        {/* Procedural Three.js 3D Station Animations (falls back to 2D SVG icons if unavailable) */}
+        <Factory3DLayer
+          ref={factory3dRef}
+          width={geo.boardWidth}
+          height={geo.boardHeight}
+          scale={geo.scale}
+          points={geo.points}
+          overclockedStations={overclockedStations}
+          brokenStations={brokenStations}
+          onReadyChange={setThreeReady}
+        />
+
         {/* Flow chevrons at exact chord midpoints */}
         {geo.chevrons.map((ch, idx) => (
           <span
@@ -529,6 +576,9 @@ export const GameScreen = forwardRef<GameScreenHandle, GameScreenProps>(function
           const stationName = strings.stations[stIdx];
           const pt = geo.points[idx];
           const isOverclocked = overclockedStations.has(stIdx);
+          const repairPct = brokenStations.get(stIdx);
+          const isBroken = repairPct !== undefined;
+          const batch = Math.min(config.bufferCap, 1 + (outputBonus[stIdx] ?? 0));
           const effectiveCycle =
             cycleTime(stIdx, levels[stIdx], config) / (isOverclocked ? config.ocMultiplier : 1);
           const stationFx = floatingFx.filter((f) => f.stationIndex === stIdx);
@@ -541,7 +591,13 @@ export const GameScreen = forwardRef<GameScreenHandle, GameScreenProps>(function
                 stationRefs.current[idx] = el;
               }}
               type="button"
-              aria-label={strings.game.overclockAria(stationName)}
+              aria-label={
+                isBroken
+                  ? strings.isRtl
+                    ? `${stationName} خراب شده، ${repairPct}% تعمیر شده، برای تعمیر بزنید`
+                    : `${stationName} broken, ${repairPct}% repaired, tap to repair`
+                  : strings.game.overclockAria(stationName)
+              }
               aria-pressed={isOverclocked}
               onPointerDown={(e) => handleStationPointerDown(e, stIdx)}
               onKeyDown={(e) => handleStationKeyDown(e, stIdx)}
@@ -561,27 +617,57 @@ export const GameScreen = forwardRef<GameScreenHandle, GameScreenProps>(function
                 className="tpf-ring block rounded-full p-1"
               >
                 <span
-                  className="tpf-disk tpf-disk-depth relative grid place-items-center rounded-full text-white transition-colors"
+                  className={`tpf-disk tpf-disk-depth relative grid place-items-center rounded-full text-white transition-all ${
+                    isBroken ? 'grayscale opacity-55' : ''
+                  } ${threeReady && isOverclocked ? 'tpf-oc-pulse' : ''}`}
                   style={{
                     width: `${geo.stationSize}px`,
                     height: `${geo.stationSize}px`,
-                    backgroundColor: isOverclocked ? '#FFD75E' : station.color,
+                    background: threeReady
+                      ? isOverclocked
+                        ? 'radial-gradient(circle at 35% 28%, #fff6b0, #ffd75e 55%, #f5a300)'
+                        : 'radial-gradient(circle at 35% 28%, #ffffff, #f2e8eb 68%, #e3c7ce)'
+                      : undefined,
+                    backgroundColor: !threeReady ? (isOverclocked ? '#FFD75E' : station.color) : undefined,
                   }}
                 >
                   <span
-                    className="grid place-items-center"
+                    className={`grid place-items-center transition-opacity ${threeReady ? 'opacity-0' : 'opacity-100'}`}
                     style={{ width: `${geo.iconSize}px`, height: `${geo.iconSize}px` }}
                   >
                     <MachineGlyph art={station.art} className="h-full w-full" />
                   </span>
 
-                  {/* Top-right overclock bolt badge */}
-                  <span
-                    aria-hidden="true"
-                    className="tpf-oc-badge absolute -top-[5px] -right-[7px] hidden h-[22px] w-[22px] place-items-center rounded-full border-2 border-[#FDFDFD] bg-[#C50032] text-[#FFFFFF] shadow-sm"
-                  >
-                    <BoltIcon className="h-3 w-3" />
-                  </span>
+                  {/* Top-left breakdown alert badge */}
+                  {isBroken && (
+                    <span
+                      aria-hidden="true"
+                      className="absolute -top-[5px] -left-[7px] grid h-[22px] w-[22px] place-items-center rounded-full border-2 border-[#FDFDFD] bg-[#B91C1C] text-[12px] font-black text-white shadow-sm"
+                    >
+                      !
+                    </span>
+                  )}
+
+                  {/* Top-right overclock bolt badge (hidden when 3D bolt badge renders) */}
+                  {!threeReady && (
+                    <span
+                      aria-hidden="true"
+                      className="tpf-oc-badge absolute -top-[5px] -right-[7px] hidden h-[22px] w-[22px] place-items-center rounded-full border-2 border-[#FDFDFD] bg-[#C50032] text-[#FFFFFF] shadow-sm"
+                    >
+                      <BoltIcon className="h-3 w-3" />
+                    </span>
+                  )}
+
+                  {/* Batch output badge when > 1 */}
+                  {batch > 1 && (
+                    <span
+                      aria-hidden="true"
+                      dir="ltr"
+                      className="absolute -bottom-[6px] left-1/2 -translate-x-1/2 rounded-full border border-[#FDFDFD] bg-[#72001D] px-1.5 py-0.5 text-[9px] font-extrabold text-[#FFD75E] shadow-sm"
+                    >
+                      ×{batch}
+                    </span>
+                  )}
                 </span>
               </span>
 
@@ -596,7 +682,11 @@ export const GameScreen = forwardRef<GameScreenHandle, GameScreenProps>(function
                   translate="no"
                   className="block whitespace-nowrap text-[10.5px] font-semibold text-[#5C5C5C] tabular-nums"
                 >
-                  {strings.game.formatRate(formatDecimal(effectiveCycle))}
+                  {isBroken
+                    ? strings.isRtl
+                      ? `تعمیر ${repairPct}%`
+                      : `Repair ${repairPct}%`
+                    : strings.game.formatRate(formatDecimal(effectiveCycle))}
                 </small>
               </span>
 
@@ -622,7 +712,7 @@ export const GameScreen = forwardRef<GameScreenHandle, GameScreenProps>(function
       </div>
 
       {/* Display-Only Charge Hub */}
-      <div className="mt-1 grid justify-items-center">
+      <div className="relative z-[1] mt-1 grid justify-items-center">
         <div
           aria-hidden="true"
           className="grid h-[124px] w-[124px] place-items-center rounded-full border-2 border-dashed border-[#E3C7CE] bg-white/40"

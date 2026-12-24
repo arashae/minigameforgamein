@@ -467,7 +467,7 @@ describe('Player registration & Leaderboard mechanics', () => {
     assert.equal(todayEntries.some((s) => s.dateEpochMs === 0), true);
   });
 
-  it('pins player best score below rank 8 when outside top 8 and preserves phone field', () => {
+  it('pins player best score below rank 10 when outside top 10 and preserves phone field', () => {
     const lowPlayer: ScoreRecord = {
       id: 'low-1',
       name: 'New Factory',
@@ -478,25 +478,23 @@ describe('Player registration & Leaderboard mechanics', () => {
       dateEpochMs: 1_700_000_000_000,
       isPlayer: true,
     };
-    const extraRival: ScoreRecord = {
-      name: 'Extra Rival',
-      money: 500,
-      waves: 2,
-      orders: 0,
-      dateEpochMs: 0,
-    };
+    const extraRivals: ScoreRecord[] = [
+      { name: 'Extra Rival 1', money: 500, waves: 2, orders: 0, dateEpochMs: 0 },
+      { name: 'Extra Rival 2', money: 480, waves: 2, orders: 0, dateEpochMs: 0 },
+      { name: 'Extra Rival 3', money: 460, waves: 2, orders: 0, dateEpochMs: 0 },
+    ];
 
-    // 7 default rivals + 1 extra rival = 8 entries above lowPlayer -> lowPlayer is rank #9
-    const ranked = mergeAndRankScores([lowPlayer], [...SAMPLE_RIVALS, extraRival]);
+    // 7 default rivals + 3 extra rivals = 10 entries above lowPlayer -> lowPlayer is rank #11
+    const ranked = mergeAndRankScores([lowPlayer], [...SAMPLE_RIVALS, ...extraRivals]);
     const view = buildLeaderboardView(ranked);
     assert.equal(view.topThree.length, 3);
-    assert.equal(view.rows.length, 5);
+    assert.equal(view.rows.length, 7);
     assert.ok(view.pinnedPlayerBest);
-    assert.equal(view.pinnedPlayerBest.rank, 9);
+    assert.equal(view.pinnedPlayerBest.rank, 11);
     assert.equal(view.pinnedPlayerBest.entry.phone, '09129998877');
     assert.equal(view.topThree[0]?.phone, undefined);
 
-    // When player ranks inside top 8, no duplicate pinned entry is shown
+    // When player ranks inside top 10, no duplicate pinned entry is shown
     const topPlayer: ScoreRecord = {
       ...lowPlayer,
       id: 'top-1',

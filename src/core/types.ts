@@ -19,6 +19,22 @@ export interface RunState {
   totalEarned: number;
   totalInvested: number;
   overclocks: Set<StationIndex>;
+  seed: number;
+  lastProduced: number | null;
+  outputTokens: number;
+  tokensBought: number;
+  outputBonus: [number, number, number, number];
+  outputMiss: number;
+  commonMiss: number;
+  offerSlots: [ShopOffer | null, ShopOffer | null, ShopOffer | null];
+  offerLocks: [boolean, boolean, boolean];
+}
+
+export interface BreakdownState {
+  stationIndex: StationIndex;
+  triggerIn: number;
+  active: boolean;
+  repair: number;
 }
 
 export interface StationWorkState {
@@ -33,14 +49,23 @@ export interface WaveState {
   duration: number;
   buffers: [number, number, number];
   stations: [StationWorkState, StationWorkState, StationWorkState, StationWorkState];
+  breakdowns: BreakdownState[];
 }
 
-export interface ShopOffer {
+export interface LevelShopOffer {
+  readonly type?: 'level';
   readonly stationIndex: StationIndex;
   readonly rarity: RarityConfig;
   readonly levelsGained: number;
   readonly price: number;
 }
+
+export interface OutputShopOffer {
+  readonly type: 'output';
+  readonly price: number;
+}
+
+export type ShopOffer = LevelShopOffer | OutputShopOffer;
 
 export interface ShopState {
   readonly offers: readonly ShopOffer[];
@@ -58,6 +83,7 @@ export interface SimulationStepResult {
   readonly deliveries: DeliveryEvent[];
   readonly quotaJustMet: boolean;
   readonly waveEnded: boolean;
+  readonly activatedBreakdowns: StationIndex[];
 }
 
 export interface OverclockToggleResult {

@@ -3,18 +3,23 @@ import { DEFAULT_CONFIG, type ScoreRecord } from './config/gameConfig';
 import { createDemandModel } from './core/demandModel';
 import {
   adjustShopSeconds,
-  confirmShopPurchase,
-  createShopState,
+  applyOutputUpgrade,
   computeCompositeScore,
+  confirmShopPurchase,
   cycleTime,
+  getAdaptiveDemandInfo,
+  overclockSlots,
+  prepareRunShopOffers,
   skipShop,
   toggleShopOfferSelection,
 } from './core/economy';
 import {
   advanceWithAccumulator,
+  batchOf,
   createRunState,
   createWaveState,
   didWavePass,
+  tapRepairBreakdown,
   toggleOverclock,
 } from './core/simulation';
 import type {
@@ -72,8 +77,26 @@ interface GameHudSnapshot {
   quota: number;
   initialTimeSec: number;
   levels: [number, number, number, number];
+  outputBonus: [number, number, number, number];
   overclockedStations: Set<StationIndex>;
+  brokenStations: Map<StationIndex, number>;
 }
+
+type AlertPopupState =
+  | { kind: 'breakdown'; stations: StationIndex[]; firstTime: boolean }
+  | { kind: 'unlock'; wave: number; slots: number }
+  | null;
+
+interface WaveEndPopupState {
+  passed: boolean;
+  wave: number;
+  delivered: number;
+  quota: number;
+  earned: number;
+  bottleneckText?: string;
+}
+
+const BREAKDOWN_SEEN_KEY = 'tpf-breakdown-seen-v1';
 
 interface GameOverSummary {
   finalScore: number;
@@ -186,6 +209,9 @@ export default function App() {
   const shopLockTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const lastRunRef = useRef<LastRunSubmission | null>(null);
   const runTokenRef = useRef<string | null>(null);
+  const runTokenPromiseRef = useRef<Promise<string | null> | null>(null);
+  const lastSubmitRef = useRef<{ record: ScoreRecord; editSecret: string; telemetry: InputTelemetry; runToken: string | null; nowMs: number } | null>(null);
+  const [saveStatus, setSaveStatus] = useState<'saving' | 'saved' | 'failed' | 'blocked_bot'>('saved');
   const inputTelemetryRef = useRef<{
     totalClicks: number;
     untrustedClicks: number;
@@ -280,16 +306,7 @@ export default function App() {
       typeof navigator !== 'undefined' &&
       Boolean((navigator as Navigator & { webdriver?: boolean }).webdriver);
 
-    // High-confidence bot/AI detection: abort & reset only when certain
-    if (
-      t.untrustedClicks >= 3 ||
-      (isWebdriver && t.totalClicks >= 5) ||
-      t.sub45msClicks >= 6 ||
-      t.ocBurstMax >= 20
-    ) {
-      triggerBotReset();
-      return false;
-    }
+    // Never interrupt a human run mid-game; 120ms debounce + server checks handle limits.
 
     if (!isTrusted) {
       return false;
@@ -315,8 +332,16 @@ export default function App() {
     quota: demandModel.getQuota(1),
     initialTimeSec: config.baseWaveTime,
     levels: [1, 1, 1, 1],
+    outputBonus: [0, 0, 0, 0],
     overclockedStations: new Set<StationIndex>(),
+    brokenStations: new Map<StationIndex, number>(),
   });
+  const [paused, setPaused] = useState(false);
+  const [alertPopup, setAlertPopup] = useState<AlertPopupState>(null);
+  const [waveEndPopup, setWaveEndPopup] = useState<WaveEndPopupState | null>(null);
+  const [outputChoiceOpen, setOutputChoiceOpen] = useState(false);
+  const lastClockTickSecRef = useRef<number>(6);
+  const pendingWaveEndRef = useRef<{ run: RunState; wave: WaveState } | null>(null);
   const [shop, setShop] = useState<ShopState | null>(null);
   const [shopLocked, setShopLocked] = useState(false);
   const [shopWaveDelivered, setShopWaveDelivered] = useState({ delivered: 0, quota: 0 });
@@ -387,6 +412,10 @@ export default function App() {
   );
 
   const syncHudSnapshot = useCallback((run: RunState, wave: WaveState) => {
+    const broken = new Map<StationIndex, number>();
+    for (const bd of wave.breakdowns) {
+      if (bd.active) broken.set(bd.stationIndex, Math.min(100, bd.repair));
+    }
     setHud({
       waveNumber: run.wave,
       money: run.money,
@@ -394,7 +423,9 @@ export default function App() {
       quota: wave.quota,
       initialTimeSec: Math.max(0, Math.ceil(wave.timeLeft - 1e-9)),
       levels: [run.levels[0], run.levels[1], run.levels[2], run.levels[3]],
+      outputBonus: [run.outputBonus[0], run.outputBonus[1], run.outputBonus[2], run.outputBonus[3]],
       overclockedStations: new Set(run.overclocks),
+      brokenStations: broken,
     });
   }, []);
 
@@ -418,9 +449,10 @@ export default function App() {
     [config.rivals],
   );
 
-  const handleWaveEnd = useCallback(
+  const finalizeWaveEnd = useCallback(
     (run: RunState, wave: WaveState) => {
       clockRef.current?.stop();
+      audioRef.current?.stopAlarm();
       clearAllFx();
 
       if (!didWavePass(wave)) {
@@ -502,24 +534,32 @@ export default function App() {
           ocBurstMax: tSnap.ocBurstMax,
           webdriver: typeof navigator !== 'undefined' && Boolean((navigator as Navigator & { webdriver?: boolean }).webdriver),
         };
-        void scoreStore.submitScore(record, editSecret, undefined, runTokenRef.current, telemetry).then((res) => {
+        setSaveStatus('saving');
+        const submitNow = async () => {
+          const tok = runTokenRef.current ?? (runTokenPromiseRef.current ? await runTokenPromiseRef.current : null);
+          runTokenRef.current = tok;
+          lastSubmitRef.current = { record, editSecret, telemetry, runToken: tok, nowMs };
+          const res = await scoreStore.submitScore(record, editSecret, undefined, tok, telemetry);
           setScores(res.scores);
           setIsSharedBoard(res.isShared);
+          setSaveStatus(res.rejectedReason === 'bot' ? 'blocked_bot' : res.isShared ? 'saved' : 'failed');
           if (lastRunRef.current?.id === scoreId) {
             setGameOverSummary((prev) => ({
               ...prev,
               rank: computeRankForScore(res.scores, scoreId, record.money, nowMs),
             }));
           }
-        });
+        };
+        void submitNow();
 
         audioRef.current?.playRunFailed();
         navigateTo('gameover');
         return;
       }
 
-      // Passed wave -> open Shop with 1.5s anti-mistap lock
-      const nextShop = createShopState(run.levels, rngRef.current, config);
+      // Passed wave -> update adaptive lastProduced, prepare persistent offers (with locks & pity)
+      run.lastProduced = wave.delivered;
+      const nextShop = prepareRunShopOffers(run, rngRef.current, config);
       setShop(nextShop);
       setShopWaveDelivered({ delivered: wave.delivered, quota: wave.quota });
       setShopLocked(true);
@@ -537,12 +577,60 @@ export default function App() {
     [clearAllFx, computeRankForScore, config, navigateTo, scoreStore, scores],
   );
 
-  // Manage simulation clock strictly based on screen & tutorial overlay state
+  const handleWaveEnd = useCallback(
+    (run: RunState, wave: WaveState) => {
+      clockRef.current?.stop();
+      audioRef.current?.stopAlarm();
+      const passed = didWavePass(wave);
+      pendingWaveEndRef.current = { run, wave };
+      let bottleneckText: string | undefined;
+      if (!passed) {
+        let bottleneckIdx = 0;
+        let slowestEff = -1;
+        for (let i = 0; i < 4; i++) {
+          const eff =
+            cycleTime(i, run.levels[i], config) /
+            (run.overclocks.has(i as StationIndex) ? config.ocMultiplier : 1);
+          if (eff > slowestEff) {
+            slowestEff = eff;
+            bottleneckIdx = i;
+          }
+        }
+        const stName = stringsRef.current.stations[bottleneckIdx];
+        bottleneckText = stringsRef.current.isRtl
+          ? `گلوگاه: ${stName} — ${slowestEff.toFixed(1)}s برای هر واحد`
+          : `Bottleneck: ${stName} — ${slowestEff.toFixed(1)}s per unit`;
+      } else {
+        audioRef.current?.playCoinClink();
+      }
+      const paidQuota = Math.min(wave.delivered, wave.quota);
+      const extra = Math.max(0, wave.delivered - wave.quota);
+      const earned = config.reward * paidQuota + config.extraReward * extra;
+      setWaveEndPopup({
+        passed,
+        wave: run.wave,
+        delivered: wave.delivered,
+        quota: wave.quota,
+        earned,
+        bottleneckText,
+      });
+    },
+    [config],
+  );
+
+  const handleWaveEndContinue = useCallback(() => {
+    const pending = pendingWaveEndRef.current;
+    pendingWaveEndRef.current = null;
+    setWaveEndPopup(null);
+    if (pending) finalizeWaveEnd(pending.run, pending.wave);
+  }, [finalizeWaveEnd]);
+
+  // Manage simulation clock strictly based on screen, tutorial, pause, alert, and wave-end overlays
   useEffect(() => {
     const clock = clockRef.current;
     if (!clock) return;
 
-    if (screen !== 'game' || tutorialActive) {
+    if (screen !== 'game' || tutorialActive || paused || alertPopup !== null || waveEndPopup !== null) {
       clock.stop();
       return;
     }
@@ -571,12 +659,39 @@ export default function App() {
       );
       accumulatorRef.current = result.accumulator;
 
+      // Final 5s mechanical clock tick-toc (5, 4, 3, 2, 1)
+      if (activeWave.timeLeft > 0 && activeWave.timeLeft <= 5) {
+        const sec = Math.ceil(activeWave.timeLeft - 1e-9);
+        if (sec >= 1 && sec <= 5 && sec < lastClockTickSecRef.current) {
+          lastClockTickSecRef.current = sec;
+          const vol = 0.35 + ((5 - sec) / 4) * 0.45;
+          audioRef.current?.playClockTick(sec % 2 === 1, vol);
+        }
+      }
+
       if (result.deliveries.length > 0) {
         for (const d of result.deliveries) {
           spawnFx(3, `+${formatMoney(d.pay)}`, 'pay');
           audioRef.current?.playDelivery();
         }
         syncHudSnapshot(activeRun, activeWave);
+      }
+
+      if (result.activatedBreakdowns.length > 0) {
+        let firstTime = false;
+        try {
+          if (typeof localStorage !== 'undefined' && !localStorage.getItem(BREAKDOWN_SEEN_KEY)) {
+            firstTime = true;
+            localStorage.setItem(BREAKDOWN_SEEN_KEY, '1');
+          }
+        } catch {
+          firstTime = false;
+        }
+        audioRef.current?.startAlarm();
+        syncHudSnapshot(activeRun, activeWave);
+        setAlertPopup({ kind: 'breakdown', stations: result.activatedBreakdowns, firstTime });
+        clock.stop();
+        return;
       }
 
       if (result.quotaJustMet) {
@@ -594,7 +709,7 @@ export default function App() {
     return () => {
       clock.stop();
     };
-  }, [config, handleWaveEnd, screen, spawnFx, syncHudSnapshot, tutorialActive]);
+  }, [alertPopup, config, handleWaveEnd, paused, screen, spawnFx, syncHudSnapshot, tutorialActive, waveEndPopup]);
 
   // Repaint game screen frame immediately when locale changes during active wave
   useEffect(() => {
@@ -605,11 +720,25 @@ export default function App() {
 
   const startWaveForRun = useCallback(
     (run: RunState, openTutorial: boolean) => {
-      const waveQuota = demandModel.getQuota(run.wave);
-      const wave = createWaveState(run, waveQuota, config);
+      const adaptive = getAdaptiveDemandInfo(
+        run.wave,
+        run.levels,
+        run.bonusTime,
+        run.outputBonus,
+        run.lastProduced,
+        run.seed,
+        config,
+      );
+      const waveQuota = adaptive.quota || demandModel.getQuota(run.wave);
+      const wave = createWaveState(run, waveQuota, config, rngRef.current, true);
       runRef.current = run;
       waveRef.current = wave;
       accumulatorRef.current = 0;
+      lastClockTickSecRef.current = 6;
+      audioRef.current?.stopAlarm();
+      setPaused(false);
+      setWaveEndPopup(null);
+      pendingWaveEndRef.current = null;
       clearAllFx();
       setLiveStatus('');
       syncHudSnapshot(run, wave);
@@ -617,8 +746,17 @@ export default function App() {
       if (openTutorial) {
         setTutorialStep(0);
         setTutorialActive(true);
+        setAlertPopup(null);
       } else {
         setTutorialActive(false);
+        const curSlots = overclockSlots(run.wave);
+        const prevSlots = run.wave > 1 ? overclockSlots(run.wave - 1) : curSlots;
+        if (curSlots > prevSlots) {
+          audioRef.current?.playFanfare();
+          setAlertPopup({ kind: 'unlock', wave: run.wave, slots: curSlots });
+        } else {
+          setAlertPopup(null);
+        }
       }
       requestAnimationFrame(() => {
         if (runRef.current && waveRef.current) {
@@ -649,7 +787,9 @@ export default function App() {
     const { startBonus } = getActiveReferralStartBonus(myRefCode);
     const run = createRunState(config, startBonus);
     runTokenRef.current = null;
-    void startServerRun().then((tok) => { runTokenRef.current = tok; });
+    const tokP = startServerRun();
+    runTokenPromiseRef.current = tokP;
+    void tokP.then((tok) => { if (runTokenPromiseRef.current === tokP) runTokenRef.current = tok; });
     startWaveForRun(run, true);
   }, [config, navigateTo, startWaveForRun]);
 
@@ -671,9 +811,28 @@ export default function App() {
     const { startBonus } = getActiveReferralStartBonus(myRefCode);
     const run = createRunState(config, startBonus);
     runTokenRef.current = null;
-    void startServerRun().then((tok) => { runTokenRef.current = tok; });
+    const tokP = startServerRun();
+    runTokenPromiseRef.current = tokP;
+    void tokP.then((tok) => { if (runTokenPromiseRef.current === tokP) runTokenRef.current = tok; });
     startWaveForRun(run, true);
   }, [config, navigateTo, startWaveForRun]);
+
+  const handleRetrySubmit = useCallback(() => {
+    const last = lastSubmitRef.current;
+    if (!last) return;
+    setSaveStatus('saving');
+    void scoreStore.submitScore(last.record, last.editSecret, undefined, last.runToken, last.telemetry).then((res) => {
+      setScores(res.scores);
+      setIsSharedBoard(res.isShared);
+      setSaveStatus(res.rejectedReason === 'bot' ? 'blocked_bot' : res.isShared ? 'saved' : 'failed');
+      if (lastRunRef.current?.id === last.record.id) {
+        setGameOverSummary((prev) => ({
+          ...prev,
+          rank: computeRankForScore(res.scores, last.record.id ?? '', last.record.money, last.nowMs),
+        }));
+      }
+    });
+  }, [scoreStore]);
 
   const handleUpdateLastScoreProfile = useCallback(
     (profile: PlayerProfile) => {
@@ -718,11 +877,36 @@ export default function App() {
 
   const handleToggleStation = useCallback(
     (index: StationIndex, isTrusted: boolean) => {
-      if (screen !== 'game' || tutorialActive) return;
-      if (!recordHumanInput(isTrusted, 'oc')) return;
+      if (screen !== 'game' || tutorialActive || paused || alertPopup !== null || waveEndPopup !== null) return;
       const run = runRef.current;
       const wave = waveRef.current;
       if (!run || !wave) return;
+
+      // Tap-to-repair active breakdown (no OC debounce so rapid repair taps feel crisp)
+      const activeBreakdown = wave.breakdowns.find((b) => b.active && b.stationIndex === index);
+      if (activeBreakdown) {
+        const rep = tapRepairBreakdown(wave, index);
+        if (rep.repaired) {
+          audioRef.current?.playRepairDone();
+          browserHaptics.tap();
+          const anyLeft = wave.breakdowns.some((b) => b.active);
+          if (!anyLeft) audioRef.current?.stopAlarm();
+          spawnFx(index, stringsRef.current.isRtl ? 'تعمیر شد!' : 'Repaired!', 'pay');
+          setLiveStatus(
+            stringsRef.current.isRtl
+              ? `${stringsRef.current.stations[index]} تعمیر شد و دوباره فعال است.`
+              : `${stringsRef.current.stations[index]} repaired and back online.`,
+          );
+        } else {
+          audioRef.current?.playRepairTap(rep.repairPct);
+          browserHaptics.tap();
+        }
+        syncHudSnapshot(run, wave);
+        gameScreenRef.current?.syncFrame(run, wave);
+        return;
+      }
+
+      if (!recordHumanInput(isTrusted, 'oc')) return;
 
       const s = stringsRef.current;
       const stationName = s.stations[index];
@@ -748,14 +932,32 @@ export default function App() {
 
       syncHudSnapshot(run, wave);
     },
-    [screen, spawnFx, syncHudSnapshot, tutorialActive],
+    [alertPopup, paused, recordHumanInput, screen, spawnFx, syncHudSnapshot, tutorialActive, waveEndPopup],
   );
 
   const handleToggleMute = useCallback(() => {
     if (!audioRef.current) return;
     const nextMuted = audioRef.current.toggleMute();
     setMuted(nextMuted);
+    if (!nextMuted && waveRef.current?.breakdowns.some((b) => b.active)) {
+      audioRef.current.startAlarm();
+    }
   }, []);
+
+  const handleTogglePause = useCallback(() => {
+    if (screen !== 'game' || tutorialActive || alertPopup !== null || waveEndPopup !== null) return;
+    setPaused((p) => !p);
+  }, [alertPopup, screen, tutorialActive, waveEndPopup]);
+
+  const handleLeaveToHome = useCallback(() => {
+    clockRef.current?.stop();
+    audioRef.current?.stopAlarm();
+    setPaused(false);
+    setAlertPopup(null);
+    setWaveEndPopup(null);
+    setOutputChoiceOpen(false);
+    navigateTo('start');
+  }, [navigateTo]);
 
   const handleOpenLeaderboard = useCallback(
     (from: ScreenId) => {
@@ -802,13 +1004,49 @@ export default function App() {
     [config, shop, shopLocked],
   );
 
+  const handleToggleShopLock = useCallback(
+    (slotIndex: number) => {
+      if (shopLocked || !runRef.current) return;
+      const run = runRef.current;
+      const nextLocks: [boolean, boolean, boolean] = [...run.offerLocks];
+      nextLocks[slotIndex] = !nextLocks[slotIndex];
+      run.offerLocks = nextLocks;
+      // Trigger light re-render with updated lock state
+      setShop((prev) => (prev ? { ...prev } : prev));
+    },
+    [shopLocked],
+  );
+
   const handleConfirmShop = useCallback(() => {
     if (shopLocked || !shop || !runRef.current) return;
     const nextRun = confirmShopPurchase(runRef.current, shop, config);
     if (!nextRun) return;
+    runRef.current = nextRun;
+    if (nextRun.outputTokens >= 3) {
+      setOutputChoiceOpen(true);
+      return;
+    }
     setShop(null);
     startWaveForRun(nextRun, false);
   }, [config, shop, shopLocked, startWaveForRun]);
+
+  const handleChooseOutputStation = useCallback(
+    (stationIndex: StationIndex) => {
+      const run = runRef.current;
+      if (!run) return;
+      const updated = applyOutputUpgrade(run, stationIndex);
+      runRef.current = updated;
+      audioRef.current?.playFanfare();
+      if (updated.outputTokens >= 3) {
+        setShop((prev) => (prev ? { ...prev } : prev));
+        return;
+      }
+      setOutputChoiceOpen(false);
+      setShop(null);
+      startWaveForRun(updated, false);
+    },
+    [startWaveForRun],
+  );
 
   const handleSkipShop = useCallback(() => {
     if (shopLocked || !runRef.current) return;
@@ -867,14 +1105,17 @@ export default function App() {
             quota={hud.quota}
             initialTimeSec={hud.initialTimeSec}
             levels={hud.levels}
+            outputBonus={hud.outputBonus}
             overclockedStations={hud.overclockedStations}
+            brokenStations={hud.brokenStations}
             muted={muted}
             liveStatus={liveStatus}
             floatingFx={floatingFx}
-            tutorialActive={tutorialActive}
+            tutorialActive={tutorialActive || paused || alertPopup !== null || waveEndPopup !== null}
             onLocaleChange={handleLocaleChange}
             onToggleStation={handleToggleStation}
             onToggleMute={handleToggleMute}
+            onTogglePause={handleTogglePause}
             onOpenLeaderboard={() => handleOpenLeaderboard('game')}
             onOpenTutorial={handleOpenTutorialInGame}
           />
@@ -884,25 +1125,199 @@ export default function App() {
             stepIndex={tutorialStep}
             onNext={handleTutorialNext}
           />
+
+          {/* Pause Menu (Classic Maroon Theme) */}
+          {paused && (
+            <div className="fixed inset-0 z-50 grid place-items-center bg-black/60 p-4" dir={strings.isRtl ? 'rtl' : 'ltr'}>
+              <div className="w-full max-w-[320px] rounded-[20px] bg-[#FDFDFD] p-5 text-[#292929] shadow-2xl">
+                <h2 className="tpf-display text-center text-[22px] text-[#72001D]">
+                  {strings.isRtl ? 'توقف بازی' : 'Paused'}
+                </h2>
+                <div className="mt-4 grid gap-2.5">
+                  <button
+                    type="button"
+                    onClick={() => setPaused(false)}
+                    className="w-full min-h-[44px] rounded-full bg-[#C50032] font-extrabold text-white"
+                  >
+                    {strings.isRtl ? 'ادامه بازی' : 'Continue'}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleToggleMute}
+                    className="w-full min-h-[42px] rounded-full border border-[#E3C7CE] bg-[#FBF4F6] font-bold text-[#72001D]"
+                  >
+                    {muted
+                      ? strings.isRtl ? 'وصل صدا' : 'Unmute sound'
+                      : strings.isRtl ? 'قطع صدا' : 'Mute sound'}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      audioRef.current?.stopAlarm();
+                      setPaused(false);
+                      handlePlay();
+                    }}
+                    className="w-full min-h-[42px] rounded-full border border-[#E3C7CE] bg-white font-bold text-[#72001D]"
+                  >
+                    {strings.isRtl ? 'شروع مجدد' : 'Reset run'}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleLeaveToHome}
+                    className="w-full min-h-[42px] rounded-full border border-[#E3C7CE] bg-white font-bold text-[#5C5C5C]"
+                  >
+                    {strings.isRtl ? 'بازگشت به خانه' : 'Leave to home'}
+                  </button>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* Breakdown / Overclock Unlock Alert Popup */}
+          {alertPopup && (
+            <div className="fixed inset-0 z-50 grid place-items-center bg-black/65 p-4" dir={strings.isRtl ? 'rtl' : 'ltr'}>
+              <div className="w-full max-w-[340px] rounded-[20px] bg-[#FDFDFD] p-5 text-center text-[#292929] shadow-2xl">
+                <div className="mx-auto mb-2.5 grid h-12 w-12 place-items-center rounded-full bg-[#FFD75E] text-[24px] font-black text-[#72001D]">
+                  {alertPopup.kind === 'unlock' ? '⚡' : '!'}
+                </div>
+                {alertPopup.kind === 'unlock' ? (
+                  <>
+                    <h2 className="tpf-display text-[20px] text-[#72001D]">
+                      {strings.isRtl
+                        ? `شارژ اورکلاک جدید باز شد! (${alertPopup.slots})`
+                        : `New overclock charge unlocked! (${alertPopup.slots})`}
+                    </h2>
+                    <p className="mt-2 text-[13px] leading-relaxed text-[#5C5C5C]">
+                      {strings.isRtl
+                        ? `در موج ${alertPopup.wave} اکنون می‌توانید همزمان ${alertPopup.slots} دستگاه را اورکلاک کنید.`
+                        : `At wave ${alertPopup.wave}, you can now overclock ${alertPopup.slots} stations at once.`}
+                    </p>
+                  </>
+                ) : (
+                  <>
+                    <h2 className="tpf-display text-[20px] text-[#B91C1C]">
+                      {strings.isRtl ? 'خرابی دستگاه!' : 'Station breakdown!'}
+                    </h2>
+                    <p className="mt-2 text-[13px] font-bold text-[#292929]">
+                      {alertPopup.stations.map((i) => strings.stations[i]).join('، ')}
+                    </p>
+                    <p className="mt-1.5 text-[12.5px] leading-relaxed text-[#5C5C5C]">
+                      {alertPopup.firstTime
+                        ? strings.isRtl
+                          ? 'دستگاه متوقف شده! ۷ بار روی آن بزنید تا تعمیر شود (هر ضربه ~۱۵٪). تا تعمیر نشود کار نمی‌کند.'
+                          : 'Station frozen! Tap it 7 times to repair (~15% per tap). It stays offline until fully repaired.'
+                        : strings.isRtl
+                          ? 'برای تعمیر و راه‌اندازی مجدد، ۷ بار روی دستگاه ضربه بزنید.'
+                          : 'Tap the broken station 7 times to repair and resume.'}
+                    </p>
+                  </>
+                )}
+                <button
+                  type="button"
+                  autoFocus
+                  onClick={() => setAlertPopup(null)}
+                  className="mt-4 w-full min-h-[44px] rounded-full bg-[#C50032] font-extrabold text-white"
+                >
+                  {strings.isRtl ? 'متوجه شدم' : 'Got it'}
+                </button>
+              </div>
+            </div>
+          )}
+
+          {/* Wave End Popup */}
+          {waveEndPopup && (
+            <div className="fixed inset-0 z-50 grid place-items-center bg-black/65 p-4" dir={strings.isRtl ? 'rtl' : 'ltr'}>
+              <div className="w-full max-w-[340px] rounded-[20px] bg-[#FDFDFD] p-5 text-center text-[#292929] shadow-2xl">
+                <h2 className={`tpf-display text-[22px] ${waveEndPopup.passed ? 'text-[#166534]' : 'text-[#C50032]'}`}>
+                  {waveEndPopup.passed
+                    ? strings.isRtl ? `دور ${waveEndPopup.wave} کامل شد!` : `Wave ${waveEndPopup.wave} complete!`
+                    : strings.isRtl ? `دور ${waveEndPopup.wave} متوقف شد!` : `Wave ${waveEndPopup.wave} failed!`}
+                </h2>
+                <p className="mt-2 text-[14px] font-bold text-[#292929] tabular-nums">
+                  {strings.isRtl
+                    ? `${waveEndPopup.delivered} از ${waveEndPopup.quota} سفارش تحویل شد`
+                    : `${waveEndPopup.delivered} / ${waveEndPopup.quota} orders delivered`}
+                </p>
+                {waveEndPopup.passed ? (
+                  <p dir="ltr" className="tpf-num mt-1.5 text-[20px] font-extrabold text-[#72001D]">
+                    +{formatMoney(waveEndPopup.earned)}
+                  </p>
+                ) : (
+                  waveEndPopup.bottleneckText && (
+                    <p className="mt-2 rounded-xl bg-[#FBEBEF] px-3 py-2 text-[12.5px] font-semibold text-[#72001D]">
+                      {waveEndPopup.bottleneckText}
+                    </p>
+                  )
+                )}
+                <button
+                  type="button"
+                  autoFocus
+                  onClick={handleWaveEndContinue}
+                  className="mt-4 w-full min-h-[44px] rounded-full bg-[#C50032] font-extrabold text-white"
+                >
+                  {waveEndPopup.passed
+                    ? strings.isRtl ? 'بعدی (فروشگاه)' : 'Next'
+                    : strings.isRtl ? 'مشاهده نتیجه' : 'See results'}
+                </button>
+              </div>
+            </div>
+          )}
         </>
       )}
 
       {screen === 'shop' && activeRun && shop && (
-        <ShopScreen
-          config={config}
-          strings={strings}
-          run={activeRun}
-          shop={shop}
-          delivered={shopWaveDelivered.delivered}
-          quota={shopWaveDelivered.quota}
-          nextWaveQuota={demandModel.getQuota(activeRun.wave + 1)}
-          locked={shopLocked}
-          onToggleOffer={handleToggleShopOffer}
-          onAdjustSeconds={handleAdjustShopSeconds}
-          onConfirm={handleConfirmShop}
-          onSkip={handleSkipShop}
-          onShopInput={(isTrusted) => recordHumanInput(isTrusted, 'shop')}
-        />
+        <>
+          <ShopScreen
+            config={config}
+            strings={strings}
+            run={activeRun}
+            shop={shop}
+            delivered={shopWaveDelivered.delivered}
+            quota={shopWaveDelivered.quota}
+            nextWaveQuota={demandModel.getQuota(activeRun.wave + 1)}
+            locked={shopLocked}
+            onToggleOffer={handleToggleShopOffer}
+            onToggleLock={handleToggleShopLock}
+            onAdjustSeconds={handleAdjustShopSeconds}
+            onConfirm={handleConfirmShop}
+            onSkip={handleSkipShop}
+            onShopInput={(isTrusted) => recordHumanInput(isTrusted, 'shop')}
+          />
+
+          {/* Output Token Upgrade Choice Popup */}
+          {outputChoiceOpen && (
+            <div className="fixed inset-0 z-50 grid place-items-center bg-black/70 p-4" dir={strings.isRtl ? 'rtl' : 'ltr'}>
+              <div className="w-full max-w-[360px] rounded-[20px] bg-[#FDFDFD] p-5 text-[#292929] shadow-2xl">
+                <h2 className="tpf-display text-center text-[20px] text-[#72001D]">
+                  {strings.isRtl ? 'ارتقای خروجی (+۱ تولید/چرخه)' : 'Choose Output Upgrade'}
+                </h2>
+                <p className="mt-1 text-center text-[12.5px] text-[#5C5C5C]">
+                  {strings.isRtl
+                    ? '۳ توکن مصرف می‌شود. یکی از دستگاه‌ها را انتخاب کنید:'
+                    : 'Spend 3 tokens to boost one station by +1 item per cycle:'}
+                </p>
+                <div className="mt-3.5 grid gap-2">
+                  {([0, 1, 2, 3] as StationIndex[]).map((stIdx) => {
+                    const b = batchOf(activeRun, stIdx, config);
+                    return (
+                      <button
+                        key={stIdx}
+                        type="button"
+                        onClick={() => handleChooseOutputStation(stIdx)}
+                        className="flex items-center justify-between rounded-[14px] border border-[#E3C7CE] bg-[#FBF4F6] px-3.5 py-2.5 font-bold text-[#72001D] transition-transform active:scale-[0.98]"
+                      >
+                        <span>{strings.stations[stIdx]}</span>
+                        <span dir="ltr" className="tpf-num text-[12px] text-[#5C5C5C]">
+                          ×{b} → ×{Math.min(config.bufferCap, b + 1)}/cycle
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            </div>
+          )}
+        </>
       )}
 
       {screen === 'leaderboard' && (
@@ -933,6 +1348,8 @@ export default function App() {
           lossReason={gameOverSummary.lossReason}
           playerName={playerProfile.name}
           playerPhone={playerProfile.phone}
+          saveStatus={saveStatus}
+          onRetrySubmit={handleRetrySubmit}
           onUpdateProfile={handleUpdateLastScoreProfile}
           onPlayAgain={handlePlay}
           onLeaderboard={() => handleOpenLeaderboard('gameover')}

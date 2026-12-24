@@ -318,17 +318,130 @@ function createDemandModel(config = DEFAULT_CONFIG) {
 
 // server.ts
 var PORT = Number(process.env.PORT) || 3e3;
-var ADMIN_KEY = process.env.ADMIN_KEY || "gamein8-admin-2027";
+var ADMIN_KEY = process.env.ADMIN_KEY || (process.env.NODE_ENV === "production" ? "" : "dev-local-admin-key");
+if (!ADMIN_KEY || ADMIN_KEY.length < 16) {
+  console.error("[security] ADMIN_KEY env var missing or too short (min 16 chars)");
+  process.exit(1);
+}
 var RUN_HMAC_SECRET = process.env.RUN_HMAC_SECRET || crypto.randomBytes(32).toString("hex");
 var demandModel = createDemandModel(DEFAULT_CONFIG);
-var usedRunIds = /* @__PURE__ */ new Set();
+var USED_RUNS_TTL_MS = 24 * 60 * 60 * 1e3;
+var usedRunIds = /* @__PURE__ */ new Map();
+var adminAuthBuckets = /* @__PURE__ */ new Map();
 var REFERRAL_BONUS_POINTS = 100;
 var IS_PROD = process.env.NODE_ENV === "production";
 var DATA_DIR = path.resolve(process.cwd(), "data");
 var SCORES_FILE = path.resolve(DATA_DIR, "scores.json");
-var MAX_TOP_SCORES = 150;
-var MAX_RECENT_SCORES = 50;
-var MAX_TOTAL_SCORES = 200;
+var PREREG_FILE = path.resolve(DATA_DIR, "preregisters.json");
+var USED_RUNS_FILE = path.resolve(DATA_DIR, "used-runs.json");
+var UTM_FILE = path.resolve(DATA_DIR, "utm-sources.json");
+var DEFAULT_UTM_SOURCE = "career_fair";
+var SEEDED_UTM_SOURCES = [
+  { slug: "sms_1", label: "\u067E\u06CC\u0627\u0645\u06A9 \u06F1", createdAt: Date.now() },
+  { slug: "sms_2", label: "\u067E\u06CC\u0627\u0645\u06A9 \u06F2", createdAt: Date.now() },
+  { slug: "telegram", label: "\u062A\u0644\u06AF\u0631\u0627\u0645", createdAt: Date.now() },
+  { slug: "career_fair", label: "\u0646\u0645\u0627\u06CC\u0634\u06AF\u0627\u0647 \u06A9\u0627\u0631", createdAt: Date.now() }
+];
+var utmSources = [];
+var utmFlushQueue = Promise.resolve();
+function sanitizeUtmSource(raw) {
+  if (typeof raw !== "string") return void 0;
+  const cleaned = raw.trim().toLowerCase().replace(/[^a-z0-9_-]/g, "").slice(0, 40);
+  return cleaned.length >= 1 ? cleaned : void 0;
+}
+function scheduleUtmFlush() {
+  utmFlushQueue = utmFlushQueue.then(async () => {
+    await fs.mkdir(DATA_DIR, { recursive: true, mode: 448 });
+    const tmpPath = `${UTM_FILE}.${process.pid}.${Date.now()}.tmp`;
+    await fs.writeFile(tmpPath, JSON.stringify(utmSources), { encoding: "utf8", mode: 384 });
+    await fs.rename(tmpPath, UTM_FILE);
+  }).catch((err) => {
+    console.error("[utm] failed to flush:", err instanceof Error ? err.message : err);
+  });
+  return utmFlushQueue;
+}
+async function loadUtmSourcesFromDisk() {
+  try {
+    const raw = await fs.readFile(UTM_FILE, "utf8");
+    const parsed = JSON.parse(raw);
+    if (Array.isArray(parsed)) {
+      utmSources = parsed.filter(
+        (u) => !!u && typeof u === "object" && typeof u.slug === "string" && typeof u.label === "string" && typeof u.createdAt === "number"
+      );
+    }
+  } catch {
+    utmSources = [];
+  }
+  if (utmSources.length === 0) {
+    utmSources = [...SEEDED_UTM_SOURCES];
+    void scheduleUtmFlush();
+  }
+}
+var preregisters = [];
+var preregFlushQueue = Promise.resolve();
+function schedulePreregFlush() {
+  preregFlushQueue = preregFlushQueue.then(async () => {
+    if (!PREREG_FILE.startsWith(DATA_DIR + path.sep)) throw new Error("Invalid preregister file path");
+    await fs.mkdir(DATA_DIR, { recursive: true });
+    const tmpPath = `${PREREG_FILE}.${process.pid}.${Date.now()}.tmp`;
+    await fs.writeFile(tmpPath, JSON.stringify(preregisters), { encoding: "utf8", mode: 384 });
+    await fs.rename(tmpPath, PREREG_FILE);
+  }).catch((err) => {
+    console.error("[preregister] failed to flush:", err instanceof Error ? err.message : err);
+  });
+  return preregFlushQueue;
+}
+async function loadPreregistersFromDisk() {
+  try {
+    const raw = await fs.readFile(PREREG_FILE, "utf8");
+    const parsed = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return;
+    preregisters = parsed.filter(
+      (r) => !!r && typeof r === "object" && typeof r.name === "string" && typeof r.phone === "string" && typeof r.university === "string" && typeof r.major === "string" && typeof r.dateEpochMs === "number"
+    );
+  } catch {
+    preregisters = [];
+  }
+}
+var usedRunsFlushQueue = Promise.resolve();
+function pruneUsedRuns(now = Date.now()) {
+  for (const [id, exp] of usedRunIds) {
+    if (exp <= now) usedRunIds.delete(id);
+  }
+  if (usedRunIds.size > 5e3) {
+    const keys = [...usedRunIds.keys()].slice(0, usedRunIds.size - 5e3);
+    for (const k of keys) usedRunIds.delete(k);
+  }
+}
+function scheduleUsedRunsFlush() {
+  usedRunsFlushQueue = usedRunsFlushQueue.then(async () => {
+    pruneUsedRuns();
+    await fs.mkdir(DATA_DIR, { recursive: true, mode: 448 });
+    const tmpPath = `${USED_RUNS_FILE}.${process.pid}.${Date.now()}.tmp`;
+    await fs.writeFile(tmpPath, JSON.stringify([...usedRunIds.entries()]), { encoding: "utf8", mode: 384 });
+    await fs.rename(tmpPath, USED_RUNS_FILE);
+  }).catch((err) => {
+    console.error("[security] failed to flush used-runs.json:", err instanceof Error ? err.message : err);
+  });
+  return usedRunsFlushQueue;
+}
+async function loadUsedRunsFromDisk() {
+  try {
+    const raw = await fs.readFile(USED_RUNS_FILE, "utf8");
+    const parsed = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return;
+    const now = Date.now();
+    for (const entry of parsed) {
+      if (Array.isArray(entry) && typeof entry[0] === "string" && typeof entry[1] === "number" && entry[1] > now) {
+        usedRunIds.set(entry[0], entry[1]);
+      }
+    }
+  } catch {
+  }
+}
+var MAX_TOP_SCORES = 1e3;
+var MAX_RECENT_SCORES = 500;
+var MAX_TOTAL_SCORES = 1500;
 var scores = [];
 var editHashes = /* @__PURE__ */ new Map();
 var writeBuckets = /* @__PURE__ */ new Map();
@@ -404,8 +517,7 @@ function verifyRunToken(token) {
   if (a.length !== b.length || !crypto.timingSafeEqual(a, b)) return { ok: false };
   return { ok: true, runId, issuedAt };
 }
-function isScorePlausible(waves, orders, money) {
-  if (waves < 0 || waves > 50) return false;
+function getRunCeilings(waves) {
   let maxOrders = 0;
   let maxMoney = DEFAULT_CONFIG.startMoney + 20;
   const playedWaves = waves + 1;
@@ -415,8 +527,17 @@ function isScorePlausible(waves, orders, money) {
     maxOrders += mc;
     maxMoney += DEFAULT_CONFIG.reward * Math.min(mc, q) + DEFAULT_CONFIG.extraReward * Math.max(0, mc - q);
   }
-  if (orders > Math.ceil(maxOrders * 1.15) + 5) return false;
-  if (money > Math.ceil(maxMoney * 1.15) + 50) return false;
+  return {
+    maxOrders: Math.ceil(maxOrders * 1.15) + 5,
+    maxMoney: Math.ceil(maxMoney * 1.15) + 50
+  };
+}
+function isScorePlausible(waves, orders, money, invested = 0) {
+  if (waves < 0 || waves > 50) return false;
+  const { maxOrders, maxMoney } = getRunCeilings(waves);
+  if (orders > maxOrders) return false;
+  if (money > maxMoney) return false;
+  if (invested < 0 || invested > maxMoney || money + invested > maxMoney) return false;
   return true;
 }
 function sortScores(list) {
@@ -464,7 +585,7 @@ function scheduleFlush() {
     await fs.mkdir(DATA_DIR, { recursive: true });
     const tmpPath = `${SCORES_FILE}.${process.pid}.${Date.now()}.tmp`;
     const payload = JSON.stringify(scores);
-    await fs.writeFile(tmpPath, payload, "utf8");
+    await fs.writeFile(tmpPath, payload, { encoding: "utf8", mode: 384 });
     await fs.rename(tmpPath, SCORES_FILE);
   }).catch((err) => {
     console.error("[leaderboard] failed to flush scores.json:", err instanceof Error ? err.message : err);
@@ -490,6 +611,7 @@ async function loadScoresFromDisk() {
       const major = sanitizeUniversity(r.major);
       const referralCode = sanitizeRefCode(r.referralCode);
       const referredBy = sanitizeRefCode(r.referredBy);
+      const utmSource = sanitizeUtmSource(r.utmSource);
       const referralBonus = typeof r.referralBonus === "number" && Number.isFinite(r.referralBonus) && r.referralBonus > 0 ? Math.trunc(r.referralBonus) : void 0;
       const referralCount = typeof r.referralCount === "number" && Number.isFinite(r.referralCount) && r.referralCount > 0 ? Math.trunc(r.referralCount) : void 0;
       const invested = typeof r.invested === "number" && Number.isFinite(r.invested) && r.invested >= 0 ? Math.trunc(r.invested) : void 0;
@@ -502,6 +624,7 @@ async function loadScoresFromDisk() {
         ...major ? { major } : {},
         ...referralCode ? { referralCode } : {},
         ...referredBy ? { referredBy } : {},
+        ...utmSource ? { utmSource } : {},
         ...referralBonus !== void 0 ? { referralBonus } : {},
         ...referralCount !== void 0 ? { referralCount } : {},
         ...invested !== void 0 ? { invested } : {},
@@ -519,14 +642,72 @@ async function loadScoresFromDisk() {
 }
 async function startServer() {
   await loadScoresFromDisk();
+  await loadPreregistersFromDisk();
+  await loadUsedRunsFromDisk();
+  await loadUtmSourcesFromDisk();
   const app = express();
   app.disable("x-powered-by");
   app.set("trust proxy", 1);
   app.use(express.json({ limit: "4kb" }));
+  app.use((err, _req, res, next) => {
+    if (err && typeof err === "object" && "type" in err && err.type === "entity.parse.failed") {
+      res.status(400).json({ error: "Invalid JSON" });
+      return;
+    }
+    next(err);
+  });
   app.get("/api/health", (_req, res) => {
     res.json({ ok: true, count: scores.length });
   });
+  const abuseStrikes = /* @__PURE__ */ new Map();
+  const abuseBans = /* @__PURE__ */ new Map();
+  const ALLOWED_ORIGIN_RE = /^https:\/\/(?:www\.)?gamein8\.(?:com|ir)(?:\/|$)/i;
+  const CLI_UA_RE = /(curl|wget|python-requests|python-urllib|httpx|aiohttp|node-fetch|undici|postmanruntime|go-http-client|httpie|libwww-perl|sqlmap|nikto)/i;
+  function isIpBanned(ip) {
+    const until = abuseBans.get(ip);
+    if (!until) return false;
+    if (Date.now() > until) {
+      abuseBans.delete(ip);
+      return false;
+    }
+    return true;
+  }
+  function recordAbuseStrike(ip, reason) {
+    const now = Date.now();
+    const cur = abuseStrikes.get(ip);
+    if (!cur || now > cur.resetAt) {
+      abuseStrikes.set(ip, { count: 1, resetAt: now + 10 * 6e4 });
+      return;
+    }
+    cur.count += 1;
+    if (cur.count >= 6) {
+      abuseBans.set(ip, now + 30 * 6e4);
+      abuseStrikes.delete(ip);
+      console.warn(`[SECURITY] Temp-banned IP ${ip} for 30m (reason: ${reason})`);
+    }
+  }
+  function requireBrowserRequest(req, res) {
+    const ip = getClientIp(req);
+    if (isIpBanned(ip)) {
+      res.status(429).json({ error: "Temporarily banned due to abusive requests" });
+      return false;
+    }
+    if (!IS_PROD) return true;
+    const ua = String(req.headers["user-agent"] || "");
+    const origin = String(req.headers["origin"] || "");
+    const referer = String(req.headers["referer"] || "");
+    const secFetchSite = String(req.headers["sec-fetch-site"] || "");
+    const originOk = ALLOWED_ORIGIN_RE.test(origin) || ALLOWED_ORIGIN_RE.test(referer);
+    const fetchSiteOk = !secFetchSite || secFetchSite === "same-origin";
+    if (!ua || CLI_UA_RE.test(ua) || !originOk || !fetchSiteOk) {
+      recordAbuseStrike(ip, "non-browser-request");
+      res.status(403).json({ error: "Browser origin required" });
+      return false;
+    }
+    return true;
+  }
   app.post("/api/run/start", (req, res) => {
+    if (!requireBrowserRequest(req, res)) return;
     if (isRateLimited(writeBuckets, getClientIp(req), 30, 6e4)) {
       res.status(429).json({ error: "Too many requests" });
       return;
@@ -535,15 +716,37 @@ async function startServer() {
     const issuedAt = Date.now();
     res.json({ runToken: signRunToken(runId, issuedAt) });
   });
+  function toPublicScore(item) {
+    const phoneKey = item.phone ? hashSecret(item.phone).slice(0, 12) : void 0;
+    const { phone: _ph, botTelemetry: _bt, flagReason: _fr, runDurationMs: _rd, ...rest } = item;
+    return { ...rest, ...phoneKey ? { phoneHash: phoneKey } : {} };
+  }
+  function toPublicScores(list) {
+    const sorted = [...list].sort(
+      (a, b) => getEntryScore(b) - getEntryScore(a) || b.waves - a.waves || b.money - a.money || a.dateEpochMs - b.dateEpochMs
+    );
+    const seen = /* @__PURE__ */ new Set();
+    const out = [];
+    for (const item of sorted) {
+      const phoneKey = item.phone ? hashSecret(item.phone).slice(0, 12) : void 0;
+      if (phoneKey) {
+        if (seen.has(phoneKey)) continue;
+        seen.add(phoneKey);
+      }
+      out.push(toPublicScore(item));
+    }
+    return out;
+  }
   app.get("/api/leaderboard", (req, res) => {
     if (isRateLimited(readBuckets, getClientIp(req), 120, 6e4)) {
       res.status(429).json({ error: "Too many requests" });
       return;
     }
     res.setHeader("Cache-Control", "no-store");
-    res.json({ scores });
+    res.json({ scores: toPublicScores(scores) });
   });
   app.post("/api/scores", (req, res) => {
+    if (!requireBrowserRequest(req, res)) return;
     if (isRateLimited(writeBuckets, getClientIp(req), 20, 6e4)) {
       res.status(429).json({ error: "Too many submissions" });
       return;
@@ -562,7 +765,7 @@ async function startServer() {
       res.status(400).json({ error: "Score validation failed" });
       return;
     }
-    if (IS_PROD && waves >= 4 && body.runToken === void 0) {
+    if (IS_PROD && body.runToken === void 0) {
       res.status(403).json({ error: "Missing run token" });
       return;
     }
@@ -581,10 +784,32 @@ async function startServer() {
         const sub45msClicks = Number(tel.sub45msClicks ?? 0);
         const ocBurstMax = Number(tel.ocBurstMax ?? 0);
         const webdriver = Boolean(tel.webdriver);
-        if (webdriver || !Number.isFinite(untrustedClicks) || untrustedClicks > 0 || sub45msClicks >= 6 || ocBurstMax >= 20 || !Number.isFinite(maxClicksIn1s) || maxClicksIn1s > 12 || !Number.isFinite(ocSwaps) || waves >= 3 && ocSwaps > waves * 28) {
-          res.status(403).json({ error: "Automated input detected" });
+        const totalClicks = Number(tel.totalClicks ?? 0);
+        const hardBot = webdriver || !Number.isFinite(untrustedClicks) || untrustedClicks >= 8 || !Number.isFinite(ocSwaps) || Number.isFinite(sub45msClicks) && sub45msClicks >= 15 || Number.isFinite(maxClicksIn1s) && maxClicksIn1s >= 22 || Number.isFinite(ocBurstMax) && ocBurstMax >= 20 || waves >= 8 && Number.isFinite(totalClicks) && totalClicks < waves || waves >= 6 && ocSwaps > waves * 65;
+        if (hardBot) {
+          res.status(403).json({
+            error: "Automated input or AI tool detected. Please play manually without automation.",
+            code: "BOT_DETECTED"
+          });
           return;
         }
+        const flags = [];
+        if (waves >= 30) flags.push("high_wave");
+        if (Number.isFinite(sub45msClicks) && sub45msClicks >= 8) flags.push("fast_clicks");
+        if (Number.isFinite(maxClicksIn1s) && maxClicksIn1s >= 15) flags.push("burst_clicks");
+        if (waves >= 6 && ocSwaps > waves * 45) flags.push("high_oc_swaps");
+        req._botMeta = {
+          tel: {
+            totalClicks: Number.isFinite(totalClicks) ? Math.trunc(totalClicks) : 0,
+            untrustedClicks: Math.trunc(untrustedClicks),
+            sub45msClicks: Number.isFinite(sub45msClicks) ? Math.trunc(sub45msClicks) : 0,
+            maxClicksIn1s: Number.isFinite(maxClicksIn1s) ? Math.trunc(maxClicksIn1s) : 0,
+            ocBurstMax: Number.isFinite(ocBurstMax) ? Math.trunc(ocBurstMax) : 0,
+            ocSwaps: Math.trunc(ocSwaps),
+            minDeltaMs: minDeltaMs !== null && Number.isFinite(minDeltaMs) ? Math.trunc(minDeltaMs) : null
+          },
+          ...flags.length > 0 ? { flagReason: flags.join(",") } : {}
+        };
       }
     }
     if (body.runToken !== void 0) {
@@ -593,20 +818,20 @@ async function startServer() {
         res.status(403).json({ error: "Invalid run token" });
         return;
       }
+      pruneUsedRuns();
       if (usedRunIds.has(vt.runId)) {
         res.status(409).json({ error: "Run token already used" });
         return;
       }
-      const elapsedMs = Date.now() - vt.issuedAt;
-      if (waves > 0 && elapsedMs < waves * 15e3) {
+      const nowMs = Date.now();
+      const elapsedMs = nowMs - vt.issuedAt;
+      if (elapsedMs > USED_RUNS_TTL_MS || elapsedMs < Math.max(1e4, waves * 12e3)) {
         res.status(400).json({ error: "Run duration implausible" });
         return;
       }
-      usedRunIds.add(vt.runId);
-      if (usedRunIds.size > 5e3) {
-        const first = usedRunIds.values().next().value;
-        if (first) usedRunIds.delete(first);
-      }
+      req._runDurationMs = elapsedMs;
+      usedRunIds.set(vt.runId, vt.issuedAt + USED_RUNS_TTL_MS);
+      void scheduleUsedRunsFlush();
     }
     const id = isValidId(body.id) ? body.id : crypto.randomUUID();
     if (scores.some((s) => s.id === id)) {
@@ -616,13 +841,19 @@ async function startServer() {
     const editSecret = typeof body.editSecret === "string" && body.editSecret.length >= 8 && body.editSecret.length <= 128 ? body.editSecret : null;
     const university = sanitizeUniversity(body.university);
     const major = sanitizeUniversity(body.major);
-    const invested = typeof body.invested === "number" && Number.isFinite(body.invested) && body.invested >= 0 && body.invested <= 1e6 ? Math.trunc(body.invested) : 0;
+    const rawInvested = body.invested === void 0 ? 0 : body.invested;
+    const invested = typeof rawInvested === "number" && Number.isFinite(rawInvested) && rawInvested >= 0 ? Math.trunc(rawInvested) : NaN;
+    if (!Number.isFinite(invested) || !isScorePlausible(waves, orders, money, invested)) {
+      res.status(400).json({ error: "Score validation failed" });
+      return;
+    }
     if (waves >= 4 && invested < 30) {
       res.status(403).json({ error: "Implausible upgrade investment" });
       return;
     }
     const referralCode = sanitizeRefCode(body.referralCode);
     const referredBy = sanitizeRefCode(body.referredBy);
+    const utmSource = sanitizeUtmSource(body.utmSource) || DEFAULT_UTM_SOURCE;
     if (referredBy && referredBy !== referralCode) {
       const alreadyCredited = scores.some(
         (s) => s.phone === phone && s.referredBy === referredBy
@@ -655,6 +886,12 @@ async function startServer() {
       ...major ? { major } : {},
       ...referralCode ? { referralCode } : {},
       ...referredBy && referredBy !== referralCode ? { referredBy } : {},
+      utmSource,
+      ...req._runDurationMs !== void 0 ? { runDurationMs: req._runDurationMs } : {},
+      ...req._botMeta ? {
+        botTelemetry: req._botMeta.tel,
+        ...req._botMeta.flagReason ? { flagReason: req._botMeta.flagReason } : {}
+      } : waves >= 30 ? { flagReason: "high_wave" } : {},
       invested,
       score: computeCompositeScore(waves, orders, money, invested, 0),
       money,
@@ -671,16 +908,160 @@ async function startServer() {
     }
     scores = pruneScores([...scores, record]);
     void scheduleFlush();
-    res.status(201).json({ score: record, scores });
+    res.status(201).json({ score: toPublicScore(record), scores: toPublicScores(scores) });
   });
   function checkAdminAuth(req, res) {
-    const key = String(req.headers["x-admin-key"] || req.query.key || "");
-    if (key !== ADMIN_KEY) {
+    const ip = getClientIp(req);
+    const authHeader = String(req.headers.authorization || "");
+    const bearer = authHeader.toLowerCase().startsWith("bearer ") ? authHeader.slice(7).trim() : "";
+    const key = String(req.headers["x-admin-key"] || bearer || "");
+    const a = Buffer.from(key);
+    const b = Buffer.from(ADMIN_KEY);
+    if (a.length !== b.length || !crypto.timingSafeEqual(a, b)) {
+      if (isRateLimited(adminAuthBuckets, ip, 12, 6e4)) {
+        res.status(429).json({ error: "Too many auth attempts" });
+        return false;
+      }
       res.status(401).json({ error: "Unauthorized" });
       return false;
     }
     return true;
   }
+  app.post("/api/preregister", (req, res) => {
+    if (!requireBrowserRequest(req, res)) return;
+    if (isRateLimited(writeBuckets, getClientIp(req), 20, 6e4)) {
+      res.status(429).json({ error: "\u062A\u0639\u062F\u0627\u062F \u062F\u0631\u062E\u0648\u0627\u0633\u062A\u200C\u0647\u0627 \u0632\u06CC\u0627\u062F \u0627\u0633\u062A\u060C \u06A9\u0645\u06CC \u0635\u0628\u0631 \u06A9\u0646\u06CC\u062F." });
+      return;
+    }
+    const body = req.body;
+    if (!body || typeof body !== "object") {
+      res.status(400).json({ error: "\u0627\u0637\u0644\u0627\u0639\u0627\u062A \u0646\u0627\u0645\u0639\u062A\u0628\u0631 \u0627\u0633\u062A." });
+      return;
+    }
+    const name = sanitizeName(body.name);
+    const phone = sanitizePhone(body.phone);
+    const university = sanitizeUniversity(body.university);
+    const major = sanitizeUniversity(body.major);
+    const utmSource = sanitizeUtmSource(body.utmSource) || DEFAULT_UTM_SOURCE;
+    if (!name) {
+      res.status(400).json({ error: "\u0644\u0637\u0641\u0627\u064B \u0646\u0627\u0645 \u0648 \u0646\u0627\u0645 \u062E\u0627\u0646\u0648\u0627\u062F\u06AF\u06CC \u0645\u0639\u062A\u0628\u0631 \u0648\u0627\u0631\u062F \u06A9\u0646\u06CC\u062F." });
+      return;
+    }
+    if (!phone) {
+      res.status(400).json({ error: "\u0644\u0637\u0641\u0627\u064B \u0634\u0645\u0627\u0631\u0647 \u0645\u0648\u0628\u0627\u06CC\u0644 \u0645\u0639\u062A\u0628\u0631 \u0648\u0627\u0631\u062F \u06A9\u0646\u06CC\u062F (\u0645\u062B\u0644\u0627\u064B 09123456789)." });
+      return;
+    }
+    if (!university || !major) {
+      res.status(400).json({ error: "\u0644\u0637\u0641\u0627\u064B \u062F\u0627\u0646\u0634\u06AF\u0627\u0647 \u0648 \u0631\u0634\u062A\u0647 \u062E\u0648\u062F \u0631\u0627 \u0648\u0627\u0631\u062F \u06A9\u0646\u06CC\u062F." });
+      return;
+    }
+    const existing = preregisters.find((r) => r.phone === phone);
+    if (existing) {
+      existing.name = name;
+      existing.university = university;
+      existing.major = major;
+      if (!existing.utmSource) existing.utmSource = utmSource;
+      existing.dateEpochMs = Date.now();
+      void schedulePreregFlush();
+      res.json({ ok: true, updated: true });
+      return;
+    }
+    preregisters.push({
+      id: crypto.randomUUID(),
+      name,
+      phone,
+      university,
+      major,
+      utmSource,
+      dateEpochMs: Date.now()
+    });
+    void schedulePreregFlush();
+    res.status(201).json({ ok: true, updated: false });
+  });
+  function buildUtmStats() {
+    const map = /* @__PURE__ */ new Map();
+    for (const cfg of utmSources) {
+      map.set(cfg.slug, { slug: cfg.slug, label: cfg.label, createdAt: cfg.createdAt, configured: true, runs: 0, phones: /* @__PURE__ */ new Set(), preregisters: 0 });
+    }
+    for (const s of scores) {
+      const key = s.utmSource || DEFAULT_UTM_SOURCE;
+      let entry = map.get(key);
+      if (!entry) {
+        entry = { slug: key, label: key === DEFAULT_UTM_SOURCE ? "\u0646\u0645\u0627\u06CC\u0634\u06AF\u0627\u0647 \u06A9\u0627\u0631" : key, configured: false, runs: 0, phones: /* @__PURE__ */ new Set(), preregisters: 0 };
+        map.set(key, entry);
+      }
+      entry.runs += 1;
+      if (s.phone) entry.phones.add(s.phone);
+    }
+    for (const p of preregisters) {
+      const key = p.utmSource || DEFAULT_UTM_SOURCE;
+      let entry = map.get(key);
+      if (!entry) {
+        entry = { slug: key, label: key === DEFAULT_UTM_SOURCE ? "\u0646\u0645\u0627\u06CC\u0634\u06AF\u0627\u0647 \u06A9\u0627\u0631" : key, configured: false, runs: 0, phones: /* @__PURE__ */ new Set(), preregisters: 0 };
+        map.set(key, entry);
+      }
+      entry.preregisters += 1;
+    }
+    return [...map.values()].map((e) => ({
+      slug: e.slug,
+      label: e.label,
+      ...e.createdAt ? { createdAt: e.createdAt } : {},
+      configured: e.configured,
+      runs: e.runs,
+      uniquePlayers: e.phones.size,
+      preregisters: e.preregisters
+    })).sort((a, b) => Number(b.configured) - Number(a.configured) || b.preregisters + b.runs - (a.preregisters + a.runs) || a.slug.localeCompare(b.slug));
+  }
+  app.get("/api/admin/utm", (req, res) => {
+    if (!checkAdminAuth(req, res)) return;
+    res.json({ sources: buildUtmStats() });
+  });
+  app.post("/api/admin/utm", (req, res) => {
+    if (!checkAdminAuth(req, res)) return;
+    const body = req.body;
+    const slug = sanitizeUtmSource(body?.slug);
+    if (!slug || slug.length < 2) {
+      res.status(400).json({ error: "Invalid UTM slug (use 2-40 chars: a-z, 0-9, -, _)" });
+      return;
+    }
+    const label = sanitizeName(body?.label) || slug;
+    const existing = utmSources.find((u) => u.slug === slug);
+    if (existing) {
+      existing.label = label;
+    } else {
+      if (utmSources.length >= 200) {
+        res.status(400).json({ error: "Max 200 UTM sources reached" });
+        return;
+      }
+      utmSources.push({ slug, label, createdAt: Date.now() });
+    }
+    void scheduleUtmFlush();
+    res.status(existing ? 200 : 201).json({ sources: buildUtmStats() });
+  });
+  app.delete("/api/admin/utm/:slug", (req, res) => {
+    if (!checkAdminAuth(req, res)) return;
+    const slug = sanitizeUtmSource(req.params.slug);
+    if (!slug) {
+      res.status(400).json({ error: "Invalid UTM slug" });
+      return;
+    }
+    utmSources = utmSources.filter((u) => u.slug !== slug);
+    void scheduleUtmFlush();
+    res.json({ sources: buildUtmStats() });
+  });
+  app.get("/api/admin/preregisters", (req, res) => {
+    if (!checkAdminAuth(req, res)) return;
+    res.json({ count: preregisters.length, items: [...preregisters].sort((a, b) => b.dateEpochMs - a.dateEpochMs) });
+  });
+  app.get("/api/admin/preregisters.csv", (req, res) => {
+    if (!checkAdminAuth(req, res)) return;
+    const esc = (v) => `"${String(v ?? "").replace(/"/g, '""')}"`;
+    const header = ["Name", "Phone", "University", "Major", "UTMSource", "DateISO"].join(",");
+    const rows = [...preregisters].sort((a, b) => b.dateEpochMs - a.dateEpochMs).map((r) => [esc(r.name), esc(r.phone), esc(r.university), esc(r.major), esc(r.utmSource || DEFAULT_UTM_SOURCE), new Date(r.dateEpochMs).toISOString()].join(","));
+    res.setHeader("Content-Type", "text/csv; charset=utf-8");
+    res.setHeader("Content-Disposition", 'attachment; filename="gamein8-preregisters.csv"');
+    res.send("\uFEFF" + [header, ...rows].join("\n"));
+  });
   app.get("/api/admin/scores", (req, res) => {
     if (!checkAdminAuth(req, res)) return;
     const allSorted = sortScores(scores);
@@ -703,7 +1084,7 @@ async function startServer() {
     const includeAll = req.query.all === "1";
     const list = includeAll ? sortScores(scores) : deduplicateBestPlayers(scores);
     const esc = (v) => `"${String(v ?? "").replace(/"/g, '""')}"`;
-    const header = ["Rank", "Name", "Phone", "University", "Major", "Score", "Money", "Invested", "Waves", "Orders", "Attempts", "ReferralCode", "ReferredBy", "ReferralBonus", "ReferralCount", "DateISO"].join(",");
+    const header = ["Rank", "Name", "Phone", "University", "Major", "Score", "Money", "Invested", "Waves", "Orders", "Attempts", "ReferralCode", "ReferredBy", "ReferralBonus", "ReferralCount", "UTMSource", "DateISO"].join(",");
     const rows = list.map(
       (s, idx) => [
         idx + 1,
@@ -721,6 +1102,7 @@ async function startServer() {
         esc(s.referredBy || ""),
         s.referralBonus ?? 0,
         s.referralCount ?? 0,
+        esc(s.utmSource || DEFAULT_UTM_SOURCE),
         new Date(s.dateEpochMs).toISOString()
       ].join(",")
     );
@@ -729,6 +1111,7 @@ async function startServer() {
     res.send("\uFEFF" + [header, ...rows].join("\n"));
   });
   app.patch("/api/scores/:id", (req, res) => {
+    if (!requireBrowserRequest(req, res)) return;
     if (isRateLimited(writeBuckets, getClientIp(req), 20, 6e4)) {
       res.status(429).json({ error: "Too many requests" });
       return;
@@ -772,7 +1155,7 @@ async function startServer() {
       target.phone = phone;
     }
     void scheduleFlush();
-    res.json({ score: target, scores });
+    res.json({ score: toPublicScore(target), scores: toPublicScores(scores) });
   });
   if (!IS_PROD) {
     const { createServer: createViteServer } = await import("vite");

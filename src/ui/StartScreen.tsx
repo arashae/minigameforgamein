@@ -389,6 +389,14 @@ export function StartScreen({
             {copiedRef ? strings.start.referralCopied : strings.start.copyReferral}
           </button>
         </div>
+        <p
+          dir={strings.isRtl ? 'rtl' : 'ltr'}
+          className="mt-2 text-center text-[10.5px] font-medium text-[#F4DFE4]/80"
+        >
+          {strings.isRtl
+            ? 'لطفاً بدون هوش مصنوعی، بات یا ابزارهای خودکار بازی کنید.'
+            : 'Please play fairly — no AI agents, bots, or automation.'}
+        </p>
       </div>
     </section>
   );

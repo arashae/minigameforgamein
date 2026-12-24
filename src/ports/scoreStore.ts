@@ -23,6 +23,7 @@ export interface InputTelemetry {
 export interface ScoreSyncResult {
   readonly scores: ScoreRecord[];
   readonly isShared: boolean;
+  readonly rejectedReason?: 'bot';
 }
 
 export interface ScoreStorePort {
@@ -46,7 +47,7 @@ export interface ScoreStorePort {
 const PLAYER_PROFILE_STORAGE_KEY = 'tomato-paste-factory-player-profile-v1';
 const LEGACY_TEAM_NAME_STORAGE_KEY = 'tomato-paste-factory-team-name-v1';
 const MY_SCORE_IDS_KEY = 'tomato-paste-factory-my-ids-v1';
-const DEFAULT_API_TIMEOUT_MS = 1500;
+const DEFAULT_API_TIMEOUT_MS = 6000;
 
 export function sanitizeTeamName(raw: string): string {
   return raw
@@ -209,6 +210,26 @@ function isValidScoreRecord(raw: unknown): raw is ScoreRecord {
   );
 }
 
+// Preserve ranking and group fields when reading scores from server or storage.
+function leaderboardFields(record: ScoreRecord) {
+  const university = sanitizeUniversity(record.university);
+  const major = sanitizeUniversity(record.major);
+  const fields: Partial<Record<'score' | 'invested' | 'attempts' | 'referralBonus' | 'referralCount', number>> = {};
+  for (const key of ['score', 'invested', 'attempts', 'referralBonus', 'referralCount'] as const) {
+    const value = record[key];
+    if (typeof value === 'number' && Number.isFinite(value) && value >= 0) fields[key] = value;
+  }
+  const phoneHash = typeof record.phoneHash === 'string' && /^[a-f0-9]{8,64}$/i.test(record.phoneHash) ? record.phoneHash : undefined;
+  const utmSource = typeof record.utmSource === 'string' && /^[a-z0-9_-]{1,40}$/i.test(record.utmSource) ? record.utmSource.toLowerCase() : undefined;
+  return {
+    ...fields,
+    ...(university ? { university } : {}),
+    ...(major ? { major } : {}),
+    ...(phoneHash ? { phoneHash } : {}),
+    ...(utmSource ? { utmSource } : {}),
+  };
+}
+
 async function fetchWithTimeout(
   url: string,
   init: RequestInit,
@@ -270,6 +291,7 @@ export function createLocalStorageScoreStore(
           const phone = sanitizePhoneNumber(r.phone);
           return {
             id: typeof r.id === 'string' ? r.id : undefined,
+            ...leaderboardFields(r),
             name: r.name,
             ...(phone ? { phone } : {}),
             money: r.money,
@@ -309,6 +331,7 @@ export function createLocalStorageScoreStore(
       const phone = sanitizePhoneNumber(item.phone);
       const normalized: ScoreRecord = {
         id,
+        ...leaderboardFields(item),
         name: item.name,
         ...(phone ? { phone } : {}),
         money: item.money,
@@ -324,12 +347,33 @@ export function createLocalStorageScoreStore(
       }
     }
 
-    // Keep any local player scores that haven't been synced to the server yet
+    // Keep only local player scores that haven't been superseded by a server entry for the same phoneHash
+    const serverByPhoneHash = new Map<string, ScoreRecord>();
+    for (const entry of byId.values()) {
+      if (entry.phoneHash) serverByPhoneHash.set(entry.phoneHash, entry);
+    }
+    const localPhoneToHash = new Map<string, string>();
     for (const loc of localList) {
+      if (loc.phone && loc.phoneHash) {
+        localPhoneToHash.set(loc.phone, loc.phoneHash);
+      } else if (loc.phone && loc.id) {
+        const srv = byId.get(loc.id);
+        if (srv?.phoneHash) localPhoneToHash.set(loc.phone, srv.phoneHash);
+      }
+    }
+    for (const loc of localList) {
+      const knownHash = loc.phoneHash ?? (loc.phone ? localPhoneToHash.get(loc.phone) : undefined);
+      const locWithHash: ScoreRecord = knownHash
+        ? { ...loc, phoneHash: knownHash, isPlayer: true }
+        : { ...loc, isPlayer: true };
       if (loc.id && !byId.has(loc.id)) {
-        byId.set(loc.id, { ...loc, isPlayer: true });
+        if (knownHash) {
+          const existing = serverByPhoneHash.get(knownHash);
+          if (existing && getEntryScore(locWithHash) <= getEntryScore(existing)) continue;
+        }
+        byId.set(loc.id, locWithHash);
       } else if (!loc.id) {
-        withoutId.push({ ...loc, isPlayer: true });
+        withoutId.push(locWithHash);
       }
     }
 
@@ -385,43 +429,69 @@ export function createLocalStorageScoreStore(
       return { scores: updatedLocal, isShared: false };
     }
 
-    try {
-      const res = await fetchWithTimeout(
-        `${import.meta.env.BASE_URL}api/scores`,
-        {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-          body: JSON.stringify({
-            id: enriched.id,
-            name: enriched.name,
-            phone: enriched.phone,
-            ...(enriched.university ? { university: enriched.university } : {}),
-            ...(enriched.major ? { major: enriched.major } : {}),
-            ...(enriched.referralCode ? { referralCode: enriched.referralCode } : {}),
-            ...(enriched.referredBy ? { referredBy: enriched.referredBy } : {}),
-            ...(typeof enriched.invested === 'number' ? { invested: enriched.invested } : {}),
-            ...(runToken ? { runToken } : {}),
-            ...(telemetry ? { telemetry } : {}),
-            money: enriched.money,
-            waves: enriched.waves,
-            orders: enriched.orders,
-            editSecret,
-          }),
-        },
-        timeoutMs,
-      );
-      if (!res.ok) return { scores: updatedLocal, isShared: false };
-      const data = (await res.json()) as { scores?: unknown };
-      if (!data || !Array.isArray(data.scores)) {
-        return { scores: updatedLocal, isShared: false };
+    const payload = JSON.stringify({
+      id: enriched.id,
+      name: enriched.name,
+      phone: enriched.phone,
+      ...(enriched.university ? { university: enriched.university } : {}),
+      ...(enriched.major ? { major: enriched.major } : {}),
+      ...(enriched.referralCode ? { referralCode: enriched.referralCode } : {}),
+      ...(enriched.referredBy ? { referredBy: enriched.referredBy } : {}),
+      ...(getCapturedUtmSource() ? { utmSource: getCapturedUtmSource() } : {}),
+      ...(typeof enriched.invested === 'number' ? { invested: enriched.invested } : {}),
+      ...(runToken ? { runToken } : {}),
+      ...(telemetry ? { telemetry } : {}),
+      money: enriched.money,
+      waves: enriched.waves,
+      orders: enriched.orders,
+      editSecret,
+    });
+    for (let attempt = 0; attempt < 2; attempt += 1) {
+      try {
+        const res = await fetchWithTimeout(
+          `${import.meta.env.BASE_URL}api/scores`,
+          {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+            body: payload,
+          },
+          timeoutMs,
+        );
+        if (res.status === 409) {
+          return fetchLeaderboard(timeoutMs);
+        }
+        if (res.status === 403) {
+          return { scores: updatedLocal, isShared: false, rejectedReason: 'bot' };
+        }
+        if (!res.ok) {
+          if (res.status >= 500 && attempt === 0) {
+            await new Promise((r) => setTimeout(r, 800));
+            continue;
+          }
+          return { scores: updatedLocal, isShared: false };
+        }
+        const data = (await res.json()) as { score?: { phoneHash?: unknown }; scores?: unknown };
+        if (typeof data?.score?.phoneHash === 'string' && enriched.phone) {
+          const stampedHash = data.score.phoneHash;
+          saveLocal(
+            loadLocal().map((r) => (r.phone === enriched.phone ? { ...r, phoneHash: stampedHash } : r)),
+          );
+        }
+        if (!data || !Array.isArray(data.scores)) {
+          return { scores: updatedLocal, isShared: false };
+        }
+        return {
+          scores: mergeSharedWithLocal(data.scores),
+          isShared: true,
+        };
+      } catch {
+        if (attempt === 0) {
+          await new Promise((r) => setTimeout(r, 800));
+          continue;
+        }
       }
-      return {
-        scores: mergeSharedWithLocal(data.scores),
-        isShared: true,
-      };
-    } catch {
-      return { scores: updatedLocal, isShared: false };
     }
+    return { scores: updatedLocal, isShared: false };
   }
 
   async function updateScoreProfile(
@@ -495,24 +565,22 @@ export function mergeAndRankScores(
 export { computeCompositeScore, getEntryScore };
 
 export function deduplicateByPhone(sortedScores: readonly ScoreRecord[]): ScoreRecord[] {
-  const seenPhones = new Set<string>();
-  const playerPhones = new Set<string>();
+  const seenKeys = new Set<string>();
+  const playerKeys = new Set<string>();
   for (const s of sortedScores) {
-    if (s.isPlayer && s.phone) {
-      playerPhones.add(s.phone);
-    }
+    const k = s.phoneHash ?? s.phone;
+    if (s.isPlayer && k) playerKeys.add(k);
   }
   const result: ScoreRecord[] = [];
   for (const s of sortedScores) {
-    if (!s.phone) {
+    const k = s.phoneHash ?? s.phone;
+    if (!k) {
       result.push(s);
       continue;
     }
-    if (seenPhones.has(s.phone)) {
-      continue;
-    }
-    seenPhones.add(s.phone);
-    if (playerPhones.has(s.phone) && !s.isPlayer) {
+    if (seenKeys.has(k)) continue;
+    seenKeys.add(k);
+    if (playerKeys.has(k) && !s.isPlayer) {
       result.push({ ...s, isPlayer: true });
     } else {
       result.push(s);
@@ -559,14 +627,14 @@ export function buildLeaderboardView(entries: readonly ScoreRecord[]): Leaderboa
     entries[2],
   ];
 
-  const rows: RankedEntry[] = entries.slice(3, 8).map((entry, idx) => ({
+  const rows: RankedEntry[] = entries.slice(3, 10).map((entry, idx) => ({
     rank: idx + 4,
     entry,
   }));
 
   const bestPlayerIndex = entries.findIndex((e) => Boolean(e.isPlayer));
   const pinnedPlayerBest: RankedEntry | null =
-    bestPlayerIndex >= 8
+    bestPlayerIndex >= 10
       ? { rank: bestPlayerIndex + 1, entry: entries[bestPlayerIndex] }
       : null;
 
@@ -652,17 +720,111 @@ export async function fetchAdminScores(adminKey: string): Promise<{ scores: Scor
 }
 
 
-export async function startServerRun(timeoutMs = 1500): Promise<string | null> {
-  try {
-    const res = await fetchWithTimeout(
-      `${import.meta.env.BASE_URL}api/run/start`,
-      { method: 'POST' },
-      timeoutMs,
-    );
-    if (!res.ok) return null;
-    const data = (await res.json()) as { runToken?: string };
-    return typeof data.runToken === 'string' ? data.runToken : null;
-  } catch {
-    return null;
+export async function startServerRun(timeoutMs = 6000): Promise<string | null> {
+  for (let attempt = 0; attempt < 2; attempt += 1) {
+    try {
+      const res = await fetchWithTimeout(
+        `${import.meta.env.BASE_URL}api/run/start`,
+        { method: 'POST' },
+        timeoutMs,
+      );
+      if (res.ok) {
+        const data = (await res.json()) as { runToken?: string };
+        if (typeof data.runToken === 'string') return data.runToken;
+      }
+    } catch {
+      // retry once on transient network drop
+    }
+    if (attempt === 0) await new Promise((r) => setTimeout(r, 600));
   }
+  return null;
+}
+
+
+const UTM_STORAGE_KEY = 'gamein8_utm_source';
+export const DEFAULT_UTM_SOURCE = 'career_fair';
+
+export function sanitizeUtmSlug(raw: unknown): string | undefined {
+  if (typeof raw !== 'string') return undefined;
+  const cleaned = raw.trim().toLowerCase().replace(/[^a-z0-9_-]/g, '').slice(0, 40);
+  return cleaned.length >= 1 ? cleaned : undefined;
+}
+
+export function getCapturedUtmSource(): string {
+  try {
+    if (typeof window !== 'undefined') {
+      const fromUrl = sanitizeUtmSlug(new URLSearchParams(window.location.search).get('utm_source'));
+      if (fromUrl) {
+        localStorage.setItem(UTM_STORAGE_KEY, fromUrl);
+        return fromUrl;
+      }
+      const stored = sanitizeUtmSlug(localStorage.getItem(UTM_STORAGE_KEY));
+      if (stored) return stored;
+    }
+  } catch {
+    // ignore storage/URL errors
+  }
+  return DEFAULT_UTM_SOURCE;
+}
+
+export interface UtmSourceStat {
+  slug: string;
+  label: string;
+  createdAt?: number;
+  configured: boolean;
+  runs: number;
+  uniquePlayers: number;
+  preregisters: number;
+}
+
+export interface PreregisterEntry {
+  id: string;
+  name: string;
+  phone: string;
+  university: string;
+  major: string;
+  utmSource?: string;
+  dateEpochMs: number;
+}
+
+export async function fetchAdminUtmSources(adminKey: string): Promise<UtmSourceStat[]> {
+  const res = await fetch(`${import.meta.env.BASE_URL}api/admin/utm`, {
+    headers: { 'X-Admin-Key': adminKey },
+  });
+  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  const data = (await res.json()) as { sources?: UtmSourceStat[] };
+  return Array.isArray(data.sources) ? data.sources : [];
+}
+
+export async function createAdminUtmSource(adminKey: string, slug: string, label: string): Promise<UtmSourceStat[]> {
+  const res = await fetch(`${import.meta.env.BASE_URL}api/admin/utm`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'X-Admin-Key': adminKey },
+    body: JSON.stringify({ slug, label }),
+  });
+  if (!res.ok) {
+    const err = (await res.json().catch(() => ({}))) as { error?: string };
+    throw new Error(err.error || `HTTP ${res.status}`);
+  }
+  const data = (await res.json()) as { sources?: UtmSourceStat[] };
+  return Array.isArray(data.sources) ? data.sources : [];
+}
+
+export async function deleteAdminUtmSource(adminKey: string, slug: string): Promise<UtmSourceStat[]> {
+  const res = await fetch(`${import.meta.env.BASE_URL}api/admin/utm/${encodeURIComponent(slug)}`, {
+    method: 'DELETE',
+    headers: { 'X-Admin-Key': adminKey },
+  });
+  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  const data = (await res.json()) as { sources?: UtmSourceStat[] };
+  return Array.isArray(data.sources) ? data.sources : [];
+}
+
+export async function fetchAdminPreregisters(adminKey: string): Promise<PreregisterEntry[]> {
+  const res = await fetch(`${import.meta.env.BASE_URL}api/admin/preregisters`, {
+    headers: { 'X-Admin-Key': adminKey },
+  });
+  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  const data = (await res.json()) as { items?: PreregisterEntry[] };
+  return Array.isArray(data.items) ? data.items : [];
 }
