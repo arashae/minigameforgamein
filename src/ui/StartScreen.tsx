@@ -351,6 +351,16 @@ export function StartScreen({
             </div>
           </div>
 
+          <div
+            role="note"
+            dir={strings.isRtl ? 'rtl' : 'ltr'}
+            className="rounded-xl border border-[#FFD75E]/60 bg-[#FFD75E]/15 px-3 py-2 text-center text-[11.5px] font-bold leading-snug text-[#FFF4CC]"
+          >
+            {strings.isRtl
+              ? '⚠ استفاده از هوش مصنوعی، بات و ابزارهای خودکار مجاز نیست؛ رفتار بازی شما ذخیره و بررسی می‌شود.'
+              : '⚠ Do not use AI, bots, or automation — gameplay behavior is saved and reviewed.'}
+          </div>
+
           <button
             type="submit"
             className="mt-1 w-full min-h-[48px] rounded-full bg-[#FDFDFD] text-[#72001D] text-[14.5px] font-extrabold tracking-[0.06em] uppercase shadow-[0_6px_20px_rgba(0,0,0,0.22)] transition-transform hover:bg-white active:scale-[0.98]"
@@ -389,14 +399,7 @@ export function StartScreen({
             {copiedRef ? strings.start.referralCopied : strings.start.copyReferral}
           </button>
         </div>
-        <p
-          dir={strings.isRtl ? 'rtl' : 'ltr'}
-          className="mt-2 text-center text-[10.5px] font-medium text-[#F4DFE4]/80"
-        >
-          {strings.isRtl
-            ? 'استفاده از هوش مصنوعی، بات و ابزارهای خودکار مجاز نیست؛ رفتار بازی شما ذخیره و بررسی می‌شود.'
-            : 'Do not use AI, bots, or automation — gameplay behavior is saved and reviewed.'}
-        </p>
+
       </div>
     </section>
   );
