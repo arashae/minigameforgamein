@@ -316,3 +316,76 @@ html[dir="rtl"] .tpf-unlock-bar {
 .tpf-oc-pulse {
   animation: tpf-oc-glow 1s ease-in-out infinite alternate;
 }
+
+/* Day-end win/lose popup polish */
+@keyframes tpf-win-overlay-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+.tpf-win-overlay {
+  animation: tpf-win-overlay-in 0.25s ease-out both;
+  backdrop-filter: blur(3px);
+}
+@keyframes tpf-win-card-in {
+  0% { opacity: 0; transform: translateY(26px) scale(0.92); }
+  60% { opacity: 1; transform: translateY(-4px) scale(1.015); }
+  100% { opacity: 1; transform: translateY(0) scale(1); }
+}
+.tpf-win-card {
+  animation: tpf-win-card-in 0.55s cubic-bezier(0.22, 1.4, 0.36, 1) both;
+  box-shadow: 0 24px 60px rgba(60, 0, 18, 0.45), 0 4px 16px rgba(60, 0, 18, 0.25);
+}
+@keyframes tpf-win-badge-pop {
+  0% { transform: scale(0) rotate(-30deg); opacity: 0; }
+  70% { transform: scale(1.18) rotate(6deg); opacity: 1; }
+  100% { transform: scale(1) rotate(0deg); opacity: 1; }
+}
+.tpf-win-badge {
+  animation: tpf-win-badge-pop 0.5s cubic-bezier(0.22, 1.4, 0.36, 1) 0.15s both;
+}
+@keyframes tpf-win-ring {
+  0% { box-shadow: 0 0 0 0 rgba(255, 215, 94, 0.55); }
+  100% { box-shadow: 0 0 0 18px rgba(255, 215, 94, 0); }
+}
+.tpf-win-badge-ring {
+  animation: tpf-win-ring 0.9s ease-out 0.3s both;
+}
+@keyframes tpf-win-title-in {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+.tpf-win-title {
+  animation: tpf-win-title-in 0.45s ease-out 0.2s both;
+}
+.tpf-win-subtitle {
+  animation: tpf-win-title-in 0.45s ease-out 0.3s both;
+}
+.tpf-win-flow {
+  animation: tpf-win-title-in 0.45s ease-out 0.4s both;
+}
+@keyframes tpf-win-box-glow {
+  0% { box-shadow: 0 0 0 0 rgba(255, 215, 94, 0); }
+  50% { box-shadow: 0 0 0 4px rgba(255, 215, 94, 0.45), 0 6px 18px rgba(255, 190, 40, 0.35); }
+  100% { box-shadow: 0 0 0 0 rgba(255, 215, 94, 0); }
+}
+.tpf-win-box-glow {
+  animation: tpf-win-box-glow 0.7s ease-out both;
+}
+@keyframes tpf-win-btn-ready {
+  0% { transform: scale(0.96); }
+  55% { transform: scale(1.03); }
+  100% { transform: scale(1); }
+}
+.tpf-win-btn-ready {
+  animation: tpf-win-btn-ready 0.4s cubic-bezier(0.22, 1.4, 0.36, 1) both;
+}
+@keyframes tpf-lose-shake {
+  0%, 100% { transform: translateX(0); }
+  20% { transform: translateX(-6px); }
+  40% { transform: translateX(5px); }
+  60% { transform: translateX(-3px); }
+  80% { transform: translateX(2px); }
+}
+.tpf-lose-card {
+  animation: tpf-win-card-in 0.45s ease-out both, tpf-lose-shake 0.45s ease-in-out 0.35s both;
+}

@@ -169,26 +169,84 @@ function WaveEndPopup({
       const dy = toBox.top + toBox.height / 2 - (fromBox.top + fromBox.height / 2);
       for (let i = 0; i < chipN; i++) {
         const chip = document.createElement('span');
+        const size = 14 + Math.random() * 8;
         chip.style.cssText =
-          'position:absolute;width:18px;height:18px;border-radius:50%;background:#C50032;border:2px solid #fff;box-shadow:0 2px 6px rgba(0,0,0,.25);pointer-events:none';
-        chip.style.left = `${sx}px`;
-        chip.style.top = `${sy}px`;
+          'position:absolute;border-radius:50%;border:2px solid #fff;box-shadow:0 3px 8px rgba(120,0,30,.35);pointer-events:none;opacity:0;' +
+          'background:radial-gradient(circle at 35% 30%, #FFE9A8, #FFD75E 55%, #E8A90C)';
+        chip.style.width = `${size}px`;
+        chip.style.height = `${size}px`;
+        chip.style.left = `${sx + (Math.random() * 16 - 8)}px`;
+        chip.style.top = `${sy + (Math.random() * 10 - 5)}px`;
         chipsRef.current.appendChild(chip);
+        const arc = 34 + Math.random() * 30;
+        const spin = 140 + Math.random() * 160;
         chip.animate(
           [
-            { transform: 'translate(-50%,-50%) scale(1)', opacity: 1, backgroundColor: '#C50032' },
+            { transform: 'translate(-50%,-50%) scale(.6) rotate(0deg)', opacity: 0 },
             {
-              transform: `translate(calc(-50% + ${dx}px), calc(-50% + ${dy}px)) scale(.45) rotate(180deg)`,
+              transform: `translate(calc(-50% + ${dx * 0.18}px), calc(-50% + ${dy * 0.18 - arc * 0.7}px)) scale(1.12) rotate(${spin * 0.35}deg)`,
+              opacity: 1,
+              offset: 0.32,
+            },
+            {
+              transform: `translate(calc(-50% + ${dx * 0.62}px), calc(-50% + ${dy * 0.62 - arc}px)) scale(1) rotate(${spin * 0.7}deg)`,
+              opacity: 1,
+              offset: 0.68,
+            },
+            {
+              transform: `translate(calc(-50% + ${dx}px), calc(-50% + ${dy}px)) scale(.4) rotate(${spin}deg)`,
               opacity: 0,
-              backgroundColor: '#FFD75E',
             },
           ],
-          { duration: 850, delay: i * 180, easing: 'ease-in', fill: 'forwards' },
+          {
+            duration: 780,
+            delay: 450 + i * 140,
+            easing: 'cubic-bezier(.3,.7,.4,1)',
+            fill: 'forwards',
+          },
         );
-        timers.push(setTimeout(() => onCoinRef.current(), i * 180 + 850));
+        timers.push(setTimeout(() => onCoinRef.current(), 450 + i * 140 + 780));
+      }
+      // Confetti burst from the top of the card.
+      const colors = ['#C50032', '#FFD75E', '#72001D', '#F2A7B8', '#166534'];
+      for (let i = 0; i < 30; i++) {
+        const piece = document.createElement('span');
+        const w = 5 + Math.random() * 5;
+        piece.style.cssText =
+          'position:absolute;pointer-events:none;opacity:0;border-radius:2px';
+        piece.style.width = `${w}px`;
+        piece.style.height = `${w * (0.5 + Math.random())}px`;
+        piece.style.background = colors[i % colors.length];
+        piece.style.left = `${cardBox.width / 2}px`;
+        piece.style.top = '54px';
+        chipsRef.current.appendChild(piece);
+        const angle = Math.random() * Math.PI * 2;
+        const dist = 70 + Math.random() * 130;
+        const tx = Math.cos(angle) * dist;
+        const ty = Math.sin(angle) * dist * 0.55 + 90 + Math.random() * 70;
+        piece.animate(
+          [
+            { transform: 'translate(-50%,-50%) rotate(0deg)', opacity: 1 },
+            {
+              transform: `translate(calc(-50% + ${tx * 0.7}px), calc(-50% + ${ty * 0.45 - 46}px)) rotate(${180 + Math.random() * 220}deg)`,
+              opacity: 1,
+              offset: 0.45,
+            },
+            {
+              transform: `translate(calc(-50% + ${tx}px), calc(-50% + ${ty}px)) rotate(${360 + Math.random() * 360}deg)`,
+              opacity: 0,
+            },
+          ],
+          {
+            duration: 1250 + Math.random() * 450,
+            delay: 180 + Math.random() * 160,
+            easing: 'cubic-bezier(.2,.8,.4,1)',
+            fill: 'forwards',
+          },
+        );
       }
     }
-    const dur = reduced ? 0 : 1200 + chipN * 180;
+    const dur = reduced ? 0 : 1500 + chipN * 140;
     const start = performance.now();
     let raf = 0;
     const step = (now: number) => {
@@ -213,23 +271,32 @@ function WaveEndPopup({
   }, [popup.passed, popup.delivered, popup.earned]);
 
   return (
-    <div className="fixed inset-0 z-50 grid place-items-center bg-black/65 p-4" dir="rtl">
+    <div
+      className="tpf-win-overlay fixed inset-0 z-50 grid place-items-center bg-black/65 p-4"
+      dir="rtl"
+    >
       <div
         ref={cardRef}
-        className="relative w-full max-w-[340px] overflow-hidden rounded-[20px] bg-[#FDFDFD] p-5 text-center text-[#292929] shadow-2xl"
+        className={`${popup.passed ? 'tpf-win-card' : 'tpf-lose-card'} relative w-full max-w-[340px] overflow-hidden rounded-[24px] bg-[#FDFDFD] p-5 text-center text-[#292929]`}
       >
+        <div
+          aria-hidden="true"
+          className={`tpf-win-badge ${popup.passed ? 'tpf-win-badge-ring bg-[#166534]' : 'bg-[#C50032]'} mx-auto mb-2.5 grid h-14 w-14 place-items-center rounded-full text-[26px] font-black text-white shadow-lg`}
+        >
+          {popup.passed ? '✓' : '!'}
+        </div>
         <h2
-          className={`tpf-display text-[22px] ${popup.passed ? 'text-[#72001D]' : 'text-[#C50032]'}`}
+          className={`tpf-win-title tpf-display text-[22px] ${popup.passed ? 'text-[#72001D]' : 'text-[#C50032]'}`}
         >
           {popup.passed
             ? `روز ${popup.wave.toLocaleString('fa-IR')} تکمیل شد`
             : `روز ${popup.wave.toLocaleString('fa-IR')} تکمیل نشد`}
         </h2>
-        <p className="mt-2 text-[14px] font-bold text-[#292929] tabular-nums">
+        <p className="tpf-win-subtitle mt-2 text-[14px] font-bold text-[#292929] tabular-nums">
           {`${popup.delivered.toLocaleString('fa-IR')} از ${popup.quota.toLocaleString('fa-IR')} سفارش تحویل شد`}
         </p>
         {popup.passed ? (
-          <div className="mt-4 flex items-center justify-center gap-3.5" dir="ltr">
+          <div className="tpf-win-flow mt-4 flex items-center justify-center gap-3.5" dir="ltr">
             <div
               ref={fromRef}
               className="min-w-[96px] rounded-[14px] border-[1.5px] border-[#E3C7CE] bg-[#FBF4F6] px-3.5 py-2.5"
@@ -242,7 +309,7 @@ function WaveEndPopup({
             </span>
             <div
               ref={toRef}
-              className="min-w-[96px] rounded-[14px] border-[1.5px] border-[#E3C7CE] bg-[#FBF4F6] px-3.5 py-2.5"
+              className={`${counted ? 'tpf-win-box-glow' : ''} min-w-[96px] rounded-[14px] border-[1.5px] border-[#E3C7CE] bg-[#FBF4F6] px-3.5 py-2.5`}
             >
               <b className="tpf-num block text-[22px] text-[#166534]">
                 {formatMoney(moneyCount)}
@@ -263,7 +330,7 @@ function WaveEndPopup({
           autoFocus
           disabled={!counted}
           onClick={onContinue}
-          className="mt-4 w-full min-h-[44px] rounded-full bg-[#C50032] font-extrabold text-white disabled:opacity-60"
+          className={`${counted && popup.passed ? 'tpf-win-btn-ready' : ''} mt-4 w-full min-h-[44px] rounded-full bg-[#C50032] font-extrabold text-white shadow-[0_8px_20px_rgba(197,0,50,.35)] transition-transform active:scale-[.98] disabled:opacity-60 disabled:shadow-none`}
         >
           {!counted ? 'در حال شمارش…' : popup.passed ? 'بعدی (فروشگاه)' : 'مشاهده نتیجه'}
         </button>
