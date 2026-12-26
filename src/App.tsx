@@ -327,6 +327,10 @@ export default function App() {
       tutorialStepKind === 'finish' ||
       tutorialStep === TUT_STEP.placeOc ||
       tutorialStep === TUT_STEP.removeOc);
+  // Station input is only blocked behind paused popups; action steps
+  // (place/remove overclock, repair) must stay clickable.
+  const tutorialInputBlocked =
+    tutorialMode && (tutorialStepKind === 'next' || tutorialStepKind === 'finish');
   const [muted, setMuted] = useState<boolean>(() => audioRef.current?.isMuted() ?? false);
   const [liveStatus, setLiveStatus] = useState('');
   const [floatingFx, setFloatingFx] = useState<FloatingFeedback[]>([]);
@@ -1190,7 +1194,7 @@ export default function App() {
             muted={muted}
             liveStatus={liveStatus}
             floatingFx={floatingFx}
-            tutorialActive={tutorialPaused || paused || alertPopup !== null || waveEndPopup !== null}
+            tutorialActive={tutorialInputBlocked || paused || alertPopup !== null || waveEndPopup !== null}
             onToggleStation={handleToggleStation}
             onToggleMute={handleToggleMute}
             onTogglePause={handleTogglePause}
