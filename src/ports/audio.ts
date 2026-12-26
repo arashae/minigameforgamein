@@ -6,6 +6,8 @@ export interface AudioSinkPort {
   toggleMute(): boolean;
   playDelivery(): void;
   setFactoryAmbience(on: boolean): void;
+  playStationProduce(stationIndex: number): void;
+  setFactoryActivity(busyCount: number): void;
   playRejected(): void;
   playQuotaMet(): void;
   playRunFailed(): void;
@@ -34,6 +36,9 @@ interface Rig {
   steam: ToneTypes.NoiseSynth;
   steamFilter: ToneTypes.Filter;
   ambienceGain: ToneTypes.Gain;
+  ambienceFilter: ToneTypes.Filter;
+  actionGain: ToneTypes.Gain;
+  actionMembrane: ToneTypes.MembraneSynth;
   alarmSynth: ToneTypes.Synth;
   master: ToneTypes.Gain;
 }
@@ -182,6 +187,19 @@ export class WebAudioSink implements AudioSinkPort {
       const ambienceLfo = new Tone.LFO(0.07, 0.75, 1).connect(ambienceLfoGain.gain);
       ambienceGain.disconnect();
       ambienceGain.connect(ambienceLfoGain);
+      // Station actions live in the background: muffled through a
+      // lowpass and quiet, as if heard across the factory floor.
+      const actionFilter = new Tone.Filter(950, 'lowpass').connect(ambienceLfoGain);
+      const actionGain = new Tone.Gain(0.5).connect(actionFilter);
+      const actionMembrane = new Tone.MembraneSynth({
+        pitchDecay: 0.02,
+        octaves: 2.6,
+        oscillator: { type: 'sine' },
+        envelope: { attack: 0.002, decay: 0.3, sustain: 0, release: 0.5 },
+      });
+      actionMembrane.volume.value = -14;
+      actionMembrane.connect(actionGain);
+
       ambienceNoise.start();
       ambienceHum.start();
       ambienceHum2.start();
@@ -195,7 +213,7 @@ export class WebAudioSink implements AudioSinkPort {
       alarmSynth.volume.value = -24;
       alarmSynth.connect(alarmFilter);
 
-      this.rig = { pluck, pad, membrane, metal, noise, noiseFilter, steam, steamFilter, ambienceGain, alarmSynth, master };
+      this.rig = { pluck, pad, membrane, metal, noise, noiseFilter, steam, steamFilter, ambienceGain, ambienceFilter, actionGain, actionMembrane, alarmSynth, master };
       return this.rig;
     } catch {
       return null;
@@ -300,6 +318,41 @@ export class WebAudioSink implements AudioSinkPort {
         }, 4000 + Math.random() * 6000);
       };
       schedule();
+    }
+  }
+
+  playStationProduce(stationIndex: number): void {
+    // Background factory actions synced to each station finishing a job,
+    // muffled and distant — part of the ambience, not foreground SFX.
+    if (!this.rig || !this.tone || this.muted) return;
+    const rig = this.rig;
+    const now = this.tone.now();
+    try {
+      if (stationIndex === 0) {
+        // گلخانه: soft distant thud as tomatoes land in the crate.
+        rig.actionMembrane.triggerAttackRelease('E3', '16n', now, 0.55);
+      } else if (stationIndex === 1) {
+        // هم‌زن: muffled bubbling gurgle.
+        rig.noiseFilter.frequency.setValueAtTime(420, now);
+        rig.noiseFilter.frequency.exponentialRampToValueAtTime(760, now + 0.16);
+        rig.noise.triggerAttackRelease('16n', now, 0.22);
+      } else if (stationIndex === 2) {
+        // بسته‌بندی: distant can-sealer clank.
+        rig.metal.triggerAttackRelease('G5', '16n', now, 0.16);
+      }
+    } catch {
+      // audio must never crash the game
+    }
+  }
+
+  setFactoryActivity(busyCount: number): void {
+    if (!this.rig || !this.tone || this.muted) return;
+    try {
+      const now = this.tone.now();
+      this.rig.ambienceFilter.frequency.rampTo(300 + busyCount * 70, 0.8, now);
+      this.rig.ambienceGain.gain.rampTo(0.1 + busyCount * 0.022, 0.8, now);
+    } catch {
+      // ignore
     }
   }
 

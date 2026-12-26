@@ -530,6 +530,8 @@ export default function App() {
   const [countdown, setCountdown] = useState<number | null>(null);
   const pendingCountdownRef = useRef(false);
   const tutorialProduceCountRef = useRef(0);
+  const prevStationProgressRef = useRef<number[]>([0, 0, 0, 0]);
+  const prevBusyCountRef = useRef(-1);
   const prevSourceProgressRef = useRef(0);
   const [tutorialStep, setTutorialStep] = useState(0);
   const tutorialStepKind = strings.tutorial.steps[tutorialStep]?.kind;
@@ -941,6 +943,22 @@ export default function App() {
           const vol = 0.35 + ((5 - sec) / 4) * 0.45;
           audioRef.current?.playClockTick(sec % 2 === 1, vol);
         }
+      }
+
+      // Factory ambience synced to the line: background actions as each
+      // station finishes, rumble swelling with busy stations.
+      for (let i = 0; i < 3; i++) {
+        const progress = activeWave.stations[i].progress;
+        const prev = prevStationProgressRef.current[i];
+        if (prev > 0.5 && progress < prev) {
+          audioRef.current?.playStationProduce(i);
+        }
+        prevStationProgressRef.current[i] = progress;
+      }
+      const busyCount = activeWave.stations.filter((st) => st.busy).length;
+      if (busyCount !== prevBusyCountRef.current) {
+        prevBusyCountRef.current = busyCount;
+        audioRef.current?.setFactoryActivity(busyCount);
       }
 
       if (result.deliveries.length > 0) {
