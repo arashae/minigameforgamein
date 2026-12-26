@@ -3,7 +3,8 @@ import type { GameConfig, RarityId } from '../config/gameConfig';
 import { computeShopTotal, cycleTime, extraSecondPrice, getAdaptiveDemandInfo } from '../core/economy';
 import type { RunState, ShopState } from '../core/types';
 import { formatDecimal, formatMoney, type GameStrings } from '../ports/locale';
-import { BoltIcon, CheckIcon, LockIcon, MachineGlyph, MinusIcon, PlusIcon, UnlockIcon } from './icons';
+import { BoltIcon, CanIcon, CheckIcon, CoinIcon, LockIcon, MachineGlyph, MinusIcon, PlusIcon, UnlockIcon } from './icons';
+import { FactoryBackdrop } from './FactoryBackdrop';
 
 interface ShopScreenProps {
   config: GameConfig;
@@ -80,11 +81,12 @@ export function ShopScreen({
   return (
     <section
       dir="rtl"
-      className="flex h-[100dvh] max-h-[100dvh] flex-col overflow-hidden bg-[#72001D] pt-[calc(env(safe-area-inset-top,0px)+14px)] text-[#FDFDFD]"
+      className="relative flex h-[100dvh] max-h-[100dvh] flex-col overflow-hidden bg-[#72001D] pt-[calc(env(safe-area-inset-top,0px)+14px)] text-[#FDFDFD]"
       aria-labelledby="shop-title"
     >
+      <FactoryBackdrop variant="dark" />
       {/* Fixed Header + Balance Summary */}
-      <div className="shrink-0 px-4 max-[360px]:px-3">
+      <div className="relative z-[1] shrink-0 px-4 max-[360px]:px-3">
         <header>
           <h1
             id="shop-title"
@@ -94,42 +96,55 @@ export function ShopScreen({
           >
             {strings.shop.waveComplete(run.wave)}
           </h1>
-          <p className="mt-1 text-[12px] text-[#E4CBD2] tabular-nums">
-            {strings.shop.summary(delivered, quota, formatMoney(run.totalEarned))}
-          </p>
-          <span className="mt-0.5 block w-fit text-[12px] text-[#E4CBD2]">
-            {strings.shop.subtitle}
-          </span>
         </header>
 
-        <div className="mt-2.5 flex items-center justify-between gap-3 rounded-[16px] bg-[#FDFDFD] px-3.5 py-2 text-[#292929] shadow-[0_2px_10px_rgba(0,0,0,0.14)]">
-          <div className="text-start">
-            <span className="block text-[10px] font-bold uppercase text-[#5C5C5C]">
-              {strings.shop.yourMoney}
+        {/* Next day summary: time + orders */}
+        <div className="mt-3 grid grid-cols-2 gap-2.5">
+          <div className="flex items-center gap-2.5 rounded-[16px] border border-white/15 bg-white/[0.07] px-3.5 py-2.5 backdrop-blur-sm">
+            <svg aria-hidden="true" viewBox="0 0 24 36" className="h-[30px] w-[20px] shrink-0">
+              <path d="M2 3h20l-8 15 8 15H2l8-15Z" fill="rgba(255,215,94,0.25)" stroke="#FFD75E" strokeWidth="1.7" strokeLinejoin="round" />
+            </svg>
+            <span className="min-w-0">
+              <span className="block text-[9.5px] font-bold text-[#E4CBD2]">زمان روز {nextWave}</span>
+              <b dir="ltr" translate="no" className="tpf-num block text-left text-[19px] font-extrabold leading-[1.2] text-white">
+                {nextWaveDuration}s
+              </b>
             </span>
-            <strong
-              dir="ltr"
-              translate="no"
-              className="tpf-num block text-[22px] font-extrabold leading-tight text-[#72001D]"
-            >
+          </div>
+          <div className="flex items-center gap-2.5 rounded-[16px] border border-white/15 bg-white/[0.07] px-3.5 py-2.5 backdrop-blur-sm">
+            <span className="grid h-9 w-9 shrink-0 place-items-center rounded-[11px] bg-white/10">
+              <CanIcon className="h-5 w-5" />
+            </span>
+            <span className="min-w-0">
+              <span className="block text-[9.5px] font-bold text-[#E4CBD2]">سفارش روز {nextWave}</span>
+              <b dir="ltr" translate="no" className="tpf-num block text-left text-[19px] font-extrabold leading-[1.2] text-white">
+                {forecastQuota}
+              </b>
+            </span>
+          </div>
+        </div>
+
+        {/* Player money */}
+        <div className="mt-2.5 flex items-center justify-between gap-3 rounded-[16px] bg-[#FDFDFD] px-4 py-2.5 text-[#292929] shadow-[0_10px_28px_rgba(0,0,0,0.22)]">
+          <span className="flex items-center gap-2.5">
+            <CoinIcon className="h-6 w-6" />
+            <span className="text-[11px] font-bold text-[#5C5C5C]">{strings.shop.yourMoney}</span>
+          </span>
+          <span className="flex items-baseline gap-2">
+            <b dir="ltr" translate="no" className="tpf-num text-[22px] font-extrabold leading-tight text-[#72001D]">
               {formatMoney(run.money)}
-            </strong>
-          </div>
-          <div className="text-end text-[11.5px] text-[#5C5C5C]">
-            <span>{strings.shop.leftAfterBuying}</span>
-            <b
-              dir="ltr"
-              translate="no"
-              className="tpf-num block text-[15px] font-extrabold text-[#72001D]"
-            >
-              {formatMoney(remaining)}
             </b>
-          </div>
+            {total > 0 && (
+              <span dir="ltr" translate="no" className="tpf-num text-[12px] font-bold text-[#5C5C5C]">
+                → {formatMoney(remaining)}
+              </span>
+            )}
+          </span>
         </div>
       </div>
 
       {/* Scrollable Middle Region: Offers + Permanent Time + Next-Wave Preview */}
-      <div className="min-h-0 flex-1 overflow-y-auto px-4 pt-3 pb-6 max-[360px]:px-3">
+      <div className="relative z-[1] min-h-0 flex-1 overflow-y-auto px-4 pt-3 pb-6 max-[360px]:px-3">
         <p className="mb-2 text-[10.5px] font-bold uppercase text-[#E4CBD2]">
           {strings.shop.pickUpgrades}
         </p>
@@ -177,8 +192,8 @@ export function ShopScreen({
                   <div
                     key={`output-${resolvedSlot}`}
                     style={{ animationDelay: `${idx * 0.09}s` }}
-                    className={`tpf-shop-card-in flex items-stretch gap-1.5 rounded-[16px] ${
-                      selected ? 'ring-[2.5px] ring-[#FFD75E]' : ''
+                    className={`tpf-shop-card-in flex items-stretch gap-1.5 rounded-[16px] transition-opacity ${
+                      selected ? 'opacity-55' : ''
                     }`}
                   >
                     <button
@@ -190,7 +205,7 @@ export function ShopScreen({
                         onToggleOffer(idx);
                       }}
                       className={`flex min-w-0 flex-1 items-center gap-2.5 rounded-[16px] bg-[#FDFDFD] px-3 py-2.5 text-start text-[#292929] shadow-[0_2px_8px_rgba(0,0,0,0.12)] transition-transform active:scale-[0.99] disabled:opacity-55 ${
-                        selected ? 'border-2 border-[#C50032]' : 'border border-transparent'
+                        'border border-transparent'
                       }`}
                     >
                       <span className="grid h-11 w-11 shrink-0 place-items-center rounded-[12px] bg-[#FFD75E] text-[#573B00]">
@@ -212,18 +227,18 @@ export function ShopScreen({
                           با ۳ توکن یک دستگاه را انتخاب کن تا هر چرخه +۱ تولید کند.
                         </span>
                       </span>
-                      <span className="shrink-0 text-end">
-                        <b
-                          dir="ltr"
-                          translate="no"
-                          className="tpf-num block text-[15px] font-extrabold text-[#72001D]"
-                        >
-                          {formatMoney(offer.price)}
-                        </b>
-                        {selected && (
-                          <span className="mt-0.5 inline-flex items-center gap-0.5 rounded-full bg-[#FBEBEF] px-1.5 py-0.5 text-[9.5px] font-bold text-[#C50032]">
-                            <CheckIcon className="h-3 w-3" />
+                      <span className="shrink-0">
+                        {selected ? (
+                          <span className="inline-flex items-center gap-1 rounded-full bg-[#4CAF50] px-2.5 py-1 text-[11px] font-extrabold text-white">
+                            <CheckIcon className="h-3.5 w-3.5" />
                             <span>{strings.shop.selected}</span>
+                          </span>
+                        ) : (
+                          <span dir="ltr" className="inline-flex items-center gap-1.5 rounded-full bg-[#FFF6D6] px-2.5 py-1">
+                            <CoinIcon className="h-4 w-4" />
+                            <b translate="no" className="tpf-num text-[14px] font-extrabold text-[#72001D]">
+                              {formatMoney(offer.price)}
+                            </b>
                           </span>
                         )}
                       </span>
@@ -244,8 +259,8 @@ export function ShopScreen({
                 <div
                   key={`lvl-${resolvedSlot}-${offer.stationIndex}`}
                   style={{ animationDelay: `${idx * 0.09}s` }}
-                  className={`tpf-shop-card-in flex items-stretch gap-1.5 rounded-[16px] ${
-                    selected ? 'ring-[2.5px] ring-[#FFD75E]' : ''
+                  className={`tpf-shop-card-in flex items-stretch gap-1.5 rounded-[16px] transition-opacity ${
+                    selected ? 'opacity-55' : ''
                   }`}
                 >
                   <button
@@ -257,7 +272,7 @@ export function ShopScreen({
                       onToggleOffer(idx);
                     }}
                     className={`flex min-w-0 flex-1 items-center gap-2.5 rounded-[16px] bg-[#FDFDFD] px-3 py-2.5 text-start text-[#292929] shadow-[0_2px_8px_rgba(0,0,0,0.12)] transition-transform active:scale-[0.99] disabled:opacity-55 ${
-                      selected ? 'border-2 border-[#C50032]' : 'border border-transparent'
+                      'border border-transparent'
                     }`}
                   >
                     <span
@@ -283,25 +298,25 @@ export function ShopScreen({
                         dir="ltr"
                         className="mt-0.5 block text-[11px] font-semibold text-[#5C5C5C] tabular-nums"
                       >
-                        Lv.{currentLv} → Lv.{targetLv} ({formatDecimal(cycleTime(offer.stationIndex, currentLv, config))}s → {formatDecimal(cycleTime(offer.stationIndex, targetLv, config))}s)
+                        {formatDecimal(cycleTime(offer.stationIndex, currentLv, config))}s → {formatDecimal(cycleTime(offer.stationIndex, targetLv, config))}s
                       </span>
                     </span>
 
-                    <span className="shrink-0 text-end">
-                      <b
-                        dir="ltr"
-                        translate="no"
-                        className="tpf-num block text-[15px] font-extrabold text-[#72001D]"
-                      >
-                        {formatMoney(offer.price)}
-                      </b>
-                      {selected && (
-                        <span className="mt-0.5 inline-flex items-center gap-0.5 rounded-full bg-[#FBEBEF] px-1.5 py-0.5 text-[9.5px] font-bold text-[#C50032]">
-                          <CheckIcon className="h-3 w-3" />
+                    <span className="shrink-0">
+                        {selected ? (
+                        <span className="inline-flex items-center gap-1 rounded-full bg-[#4CAF50] px-2.5 py-1 text-[11px] font-extrabold text-white">
+                            <CheckIcon className="h-3.5 w-3.5" />
                           <span>{strings.shop.selected}</span>
-                        </span>
-                      )}
-                    </span>
+                          </span>
+                        ) : (
+                        <span dir="ltr" className="inline-flex items-center gap-1.5 rounded-full bg-[#FFF6D6] px-2.5 py-1">
+                            <CoinIcon className="h-4 w-4" />
+                            <b translate="no" className="tpf-num text-[14px] font-extrabold text-[#72001D]">
+                              {formatMoney(offer.price)}
+                            </b>
+                          </span>
+                        )}
+                      </span>
                   </button>
                   <div className="flex items-center">{lockBtn}</div>
                 </div>
@@ -310,91 +325,68 @@ export function ShopScreen({
           )}
         </div>
 
-        {/* Permanent Time Stepper */}
-        <section className="mt-2.5 rounded-[16px] bg-[#FDFDFD] px-3 py-2.5 text-[#292929] shadow-[0_2px_8px_rgba(0,0,0,0.1)]">
-          <div className="flex items-center justify-between gap-2">
-            <div className="min-w-0 text-start">
-              <h2 className="text-[13.5px] font-bold text-[#72001D]">
-                {strings.shop.permanentTime}
-              </h2>
-              <p className="mt-0.5 text-[11.5px] text-[#5C5C5C]">
-                {strings.shop.nextSecondLabel}{' '}
-                <strong
-                  dir="ltr"
-                  translate="no"
-                  className="tpf-num font-extrabold text-[#72001D]"
-                >
-                  {formatMoney(nextSecPrice)}
-                </strong>
-              </p>
-            </div>
-
-            <div dir="ltr" className="flex shrink-0 items-center gap-1.5">
-              <button
-                type="button"
-                disabled={locked || shop.seconds <= 0}
-                onClick={(e) => {
-                  if (onShopInput && !onShopInput(e.nativeEvent.isTrusted)) return;
-                  onAdjustSeconds(-1);
-                }}
-                aria-label={strings.shop.removeSecondAria}
-                className="grid h-10 w-10 place-items-center rounded-full bg-[#EFE5E7] text-[#72001D] transition-transform active:scale-95 disabled:opacity-35"
-              >
-                <MinusIcon />
-              </button>
-
-              <b
-                dir="ltr"
-                translate="no"
-                className="tpf-num min-w-[78px] text-center text-[11.5px] font-bold text-[#292929]"
-              >
-                {strings.shop.timeSelectedFormat(shop.seconds, run.bonusTime + shop.seconds)}
+        {/* Buy time: hourglass + price tag + stepper, minimal text */}
+        <section className="mt-2.5 flex items-center justify-between gap-3 rounded-[16px] bg-[#FDFDFD] px-3.5 py-2.5 text-[#292929] shadow-[0_2px_8px_rgba(0,0,0,0.1)]">
+          <span className="flex items-center gap-2.5">
+            <svg aria-hidden="true" viewBox="0 0 24 36" className="h-[30px] w-[20px] shrink-0">
+              <path d="M2 3h20l-8 15 8 15H2l8-15Z" fill="rgba(232,169,12,0.18)" stroke="#72001D" strokeWidth="1.7" strokeLinejoin="round" />
+            </svg>
+            <span dir="ltr" className="inline-flex items-center gap-1.5 rounded-full bg-[#FFF6D6] px-2.5 py-1">
+              <CoinIcon className="h-4 w-4" />
+              <b translate="no" className="tpf-num text-[14px] font-extrabold text-[#72001D]">
+                {formatMoney(nextSecPrice)}
               </b>
+              <span className="text-[11px] font-bold text-[#5C5C5C]">/ +1s</span>
+            </span>
+          </span>
 
-              <button
-                type="button"
-                disabled={
-                  locked ||
-                  run.bonusTime + shop.seconds >= config.timeMax ||
-                  nextSecPrice > remaining
-                }
-                onClick={(e) => {
-                  if (onShopInput && !onShopInput(e.nativeEvent.isTrusted)) return;
-                  onAdjustSeconds(1);
-                }}
-                aria-label={strings.shop.addSecondAria}
-                className="grid h-10 w-10 place-items-center rounded-full bg-[#EFE5E7] text-[#72001D] transition-transform active:scale-95 disabled:opacity-35"
-              >
-                <PlusIcon />
-              </button>
-            </div>
+          <div dir="ltr" className="flex shrink-0 items-center gap-1.5">
+            <button
+              type="button"
+              disabled={locked || shop.seconds <= 0}
+              onClick={(e) => {
+                if (onShopInput && !onShopInput(e.nativeEvent.isTrusted)) return;
+                onAdjustSeconds(-1);
+              }}
+              aria-label={strings.shop.removeSecondAria}
+              className="grid h-10 w-10 place-items-center rounded-full bg-[#EFE5E7] text-[#72001D] transition-transform active:scale-95 disabled:opacity-35"
+            >
+              <MinusIcon />
+            </button>
+            <b dir="ltr" translate="no" className="tpf-num min-w-[52px] text-center text-[15px] font-extrabold text-[#72001D]">
+              +{shop.seconds}s
+            </b>
+            <button
+              type="button"
+              disabled={
+                locked ||
+                run.bonusTime + shop.seconds >= config.timeMax ||
+                nextSecPrice > remaining
+              }
+              onClick={(e) => {
+                if (onShopInput && !onShopInput(e.nativeEvent.isTrusted)) return;
+                onAdjustSeconds(1);
+              }}
+              aria-label={strings.shop.addSecondAria}
+              className="grid h-10 w-10 place-items-center rounded-full bg-[#72001D] text-white transition-transform active:scale-95 disabled:opacity-35"
+            >
+              <PlusIcon />
+            </button>
           </div>
         </section>
 
-        {/* Next-Wave Preview & 1.5s Unlock Indicator */}
-        <div className="mt-3">
-          {locked ? (
-            <div className="rounded-xl bg-black/20 px-3 py-2">
-              <p className="text-[12px] font-medium text-[#F5E8EC]">{strings.shop.unlockNotice}</p>
-              <div className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-white/20">
-                <div className="tpf-unlock-bar h-full w-full rounded-full bg-[#FFD75E]" />
-              </div>
+        {locked && (
+          <div className="mt-3 rounded-xl bg-black/20 px-3 py-2">
+            <p className="text-[12px] font-medium text-[#F5E8EC]">{strings.shop.unlockNotice}</p>
+            <div className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-white/20">
+              <div className="tpf-unlock-bar h-full w-full rounded-full bg-[#FFD75E]" />
             </div>
-          ) : (
-            <p className="text-[12px] leading-relaxed text-[#E4CBD2] tabular-nums">
-              {strings.shop.nextWavePreview(
-                nextWave,
-                forecastQuota,
-                nextWaveDuration,
-                formatMoney(config.extraReward),
-              )}
-            </p>
-          )}
-        </div>
+          </div>
+        )}
       </div>
 
       {/* Anchored Non-Overlapping Footer */}
-      <footer className="shrink-0 border-t border-white/15 bg-[#72001D] px-4 pt-3 pb-[calc(env(safe-area-inset-bottom,0px)+14px)] max-[360px]:px-3">
+      <footer className="relative z-[1] shrink-0 border-t border-white/15 bg-[#72001D]/90 px-4 pt-3 pb-[calc(env(safe-area-inset-bottom,0px)+14px)] backdrop-blur-md max-[360px]:px-3">
         <div className="grid gap-2">
           <button
             type="button"

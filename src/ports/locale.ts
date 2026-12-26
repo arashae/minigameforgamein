@@ -155,7 +155,7 @@ export const STRINGS: GameStrings = {
   rarities: {
     common: 'معمولی',
     rare: 'کمیاب',
-    epic: 'حماسی',
+    epic: 'افسانه‌ای',
   },
   start: {
     titleLines: ['کارخانه', 'رب گوجه‌فرنگی'],
@@ -277,7 +277,7 @@ export const STRINGS: GameStrings = {
     leftAfterBuying: 'باقیمانده پس از خرید',
     pickUpgrades: 'ارتقاهای روزود',
     allMaxed: 'همه ایستگاه‌ها به بالاترین سطح رسیده‌اند.',
-    selected: 'انتخاب‌شده',
+    selected: 'خریداری شد',
     levelPrefix: 'سطح',
     permanentTime: 'زمان دائمی',
     nextSecondLabel: 'ثانیه بعدی:',
