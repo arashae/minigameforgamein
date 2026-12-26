@@ -102,6 +102,20 @@ interface GameOverSummary {
   lossReason?: string;
 }
 
+// A finished run whose score has not been submitted yet because the
+// player has no saved credentials; submitted once they fill in the
+// game-over form.
+interface PendingSubmission {
+  scoreId: string;
+  editSecret: string;
+  waves: number;
+  orders: number;
+  money: number;
+  invested: number;
+  dateEpochMs: number;
+  telemetry: InputTelemetry;
+}
+
 interface LastRunSubmission {
   id: string;
   editSecret: string;
@@ -145,38 +159,6 @@ export default function App() {
     return () => window.removeEventListener('hashchange', onHash);
   }, []);
 
-  const handlePlayerNameChange = useCallback((nextName: string) => {
-    setPlayerProfile((prev) => {
-      const next = { ...prev, name: nextName };
-      savePlayerProfile(next);
-      return next;
-    });
-  }, []);
-
-  const handlePlayerUniversityChange = useCallback((nextUni: string) => {
-    setPlayerProfile((prev) => {
-      const next = { ...prev, university: nextUni };
-      savePlayerProfile(next);
-      return next;
-    });
-  }, []);
-
-  const handlePlayerMajorChange = useCallback((nextMajor: string) => {
-    setPlayerProfile((prev) => {
-      const next = { ...prev, major: nextMajor };
-      savePlayerProfile(next);
-      return next;
-    });
-  }, []);
-
-  const handlePlayerPhoneChange = useCallback((nextPhone: string) => {
-    setPlayerProfile((prev) => {
-      const next = { ...prev, phone: nextPhone };
-      savePlayerProfile(next);
-      return next;
-    });
-  }, []);
-
   // Stable platform ports & deterministic demand model
   const demandModel = useMemo(() => createDemandModel(config), [config]);
   const scoreStore = useMemo(() => createLocalStorageScoreStore(config), [config]);
@@ -198,7 +180,8 @@ export default function App() {
   const runTokenRef = useRef<string | null>(null);
   const runTokenPromiseRef = useRef<Promise<string | null> | null>(null);
   const lastSubmitRef = useRef<{ record: ScoreRecord; editSecret: string; telemetry: InputTelemetry; runToken: string | null; nowMs: number } | null>(null);
-  const [saveStatus, setSaveStatus] = useState<'saving' | 'saved' | 'failed' | 'blocked_bot'>('saved');
+  const pendingSubmissionRef = useRef<PendingSubmission | null>(null);
+  const [saveStatus, setSaveStatus] = useState<'saving' | 'saved' | 'failed' | 'blocked_bot' | 'needs_profile'>('saved');
   const inputTelemetryRef = useRef<{
     totalClicks: number;
     untrustedClicks: number;
@@ -436,6 +419,59 @@ export default function App() {
     [config.rivals],
   );
 
+  const buildScoreRecord = useCallback(
+    (pending: PendingSubmission, profile: PlayerProfile): ScoreRecord => {
+      const myRefCode = getOrCreateReferralCode(profile.phone);
+      const referredBy = getReferredBy(myRefCode);
+      return {
+        id: pending.scoreId,
+        name: profile.name || stringsRef.current.leaderboard.playerDefaultName,
+        phone: profile.phone,
+        ...(profile.university ? { university: profile.university } : {}),
+        ...(profile.major ? { major: profile.major } : {}),
+        referralCode: myRefCode,
+        ...(referredBy ? { referredBy } : {}),
+        invested: pending.invested,
+        score: computeCompositeScore(pending.waves, pending.orders, pending.money, pending.invested, 0),
+        money: pending.money,
+        waves: pending.waves,
+        orders: pending.orders,
+        dateEpochMs: pending.dateEpochMs,
+        isPlayer: true,
+      };
+    },
+    [],
+  );
+
+  // Submit a built record to the shared backend (persisting locally as a
+  // fallback) and refine the game-over summary. The referral is only
+  // locked in once the server accepts the score, so a failed submission
+  // can still credit the referrer on retry.
+  const submitScoreRecord = useCallback(
+    async (record: ScoreRecord, editSecret: string, telemetry: InputTelemetry, nowMs: number) => {
+      setSaveStatus('saving');
+      const tok = runTokenRef.current ?? (runTokenPromiseRef.current ? await runTokenPromiseRef.current : null);
+      runTokenRef.current = tok;
+      lastSubmitRef.current = { record, editSecret, telemetry, runToken: tok, nowMs };
+      const res = await scoreStore.submitScore(record, editSecret, undefined, tok, telemetry);
+      if (res.isShared && record.referredBy) markReferralUsed();
+      setScores(res.scores);
+      setIsSharedBoard(res.isShared);
+      setSaveStatus(res.rejectedReason === 'bot' ? 'blocked_bot' : res.isShared ? 'saved' : 'failed');
+      if (lastRunRef.current?.id === record.id) {
+        // The server adds any referral bonus to the submission, so the
+        // saved record's score is the final one to show.
+        const saved = res.scores.find((entry) => entry.id === record.id);
+        setGameOverSummary((prev) => ({
+          ...prev,
+          ...(typeof saved?.score === 'number' ? { finalScore: saved.score } : {}),
+          rank: computeRankForScore(res.scores, record.id ?? '', record.money, nowMs),
+        }));
+      }
+    },
+    [computeRankForScore, scoreStore],
+  );
+
   const finalizeWaveEnd = useCallback(
     (run: RunState, wave: WaveState) => {
       clockRef.current?.stop();
@@ -445,38 +481,35 @@ export default function App() {
       if (!didWavePass(wave)) {
         const scoreId = createScoreId();
         const editSecret = createEditSecret();
-        const validated = validatePlayerProfile(
-          playerProfileRef.current.name,
-          playerProfileRef.current.phone,
-          playerProfileRef.current.university ?? '',
-          playerProfileRef.current.major ?? '',
-        );
-        const myRefCode = getOrCreateReferralCode(validated.sanitized.phone);
-        const referredBy = getReferredBy(myRefCode);
         const nowMs = Date.now();
-        const record: ScoreRecord = {
-          id: scoreId,
-          name: validated.sanitized.name || stringsRef.current.leaderboard.playerDefaultName,
-          ...(validated.phoneValid ? { phone: validated.sanitized.phone } : {}),
-          ...(validated.sanitized.university ? { university: validated.sanitized.university } : {}),
-          ...(validated.sanitized.major ? { major: validated.sanitized.major } : {}),
-          referralCode: myRefCode,
-          ...(referredBy ? { referredBy } : {}),
-          invested: run.totalInvested,
-          score: computeCompositeScore(Math.max(0, run.wave - 1), run.totalOrders, run.money, run.totalInvested, 0),
-          money: run.money,
-          waves: Math.max(0, run.wave - 1),
+        const wavesPassed = Math.max(0, run.wave - 1);
+        const tSnap = inputTelemetryRef.current;
+        const pending: PendingSubmission = {
+          scoreId,
+          editSecret,
+          waves: wavesPassed,
           orders: run.totalOrders,
+          money: run.money,
+          invested: run.totalInvested,
           dateEpochMs: nowMs,
-          isPlayer: true,
+          telemetry: {
+            totalClicks: tSnap.totalClicks,
+            untrustedClicks: tSnap.untrustedClicks,
+            minDeltaMs: tSnap.minDeltaMs,
+            maxClicksIn1s: tSnap.maxClicksIn1s,
+            ocSwaps: tSnap.ocSwaps,
+            sub45msClicks: tSnap.sub45msClicks,
+            ocBurstMax: tSnap.ocBurstMax,
+            webdriver: typeof navigator !== 'undefined' && Boolean((navigator as Navigator & { webdriver?: boolean }).webdriver),
+          },
         };
-
+        pendingSubmissionRef.current = pending;
         lastRunRef.current = {
           id: scoreId,
           editSecret,
-          money: record.money,
-          waves: record.waves,
-          orders: record.orders,
+          money: pending.money,
+          waves: pending.waves,
+          orders: pending.orders,
           dateEpochMs: nowMs,
         };
 
@@ -494,54 +527,54 @@ export default function App() {
         const stName = stringsRef.current.stations[bottleneckIdx];
         const stLvl = run.levels[bottleneckIdx];
         const lossReason = `${shortBy} قوطی کم آوردید (${wave.delivered} از ${wave.quota}) · گلوگاه: ${stName} (سطح ${stLvl})`;
-        const optimisticRank = computeRankForScore([...scores, record], scoreId, record.money, nowMs);
-        setGameOverSummary({
-          finalScore: record.score ?? 0,
-          finalMoney: record.money,
-          totalInvested: run.totalInvested,
-          wavesPassed: record.waves,
-          totalOrders: record.orders,
-          rank: optimisticRank,
-          lossReason,
-        });
-        setScores((prev) => [...prev, record]);
+        const baseScore = computeCompositeScore(wavesPassed, run.totalOrders, run.money, run.totalInvested, 0);
 
-        // Submit to shared backend (and persist in localStorage) then refine exact rank.
-        // The referral is only locked in once the server accepts the score,
-        // so a failed submission can still credit the referrer on retry.
-        const tSnap = inputTelemetryRef.current;
-        const telemetry: InputTelemetry = {
-          totalClicks: tSnap.totalClicks,
-          untrustedClicks: tSnap.untrustedClicks,
-          minDeltaMs: tSnap.minDeltaMs,
-          maxClicksIn1s: tSnap.maxClicksIn1s,
-          ocSwaps: tSnap.ocSwaps,
-          sub45msClicks: tSnap.sub45msClicks,
-          ocBurstMax: tSnap.ocBurstMax,
-          webdriver: typeof navigator !== 'undefined' && Boolean((navigator as Navigator & { webdriver?: boolean }).webdriver),
-        };
-        setSaveStatus('saving');
-        const submitNow = async () => {
-          const tok = runTokenRef.current ?? (runTokenPromiseRef.current ? await runTokenPromiseRef.current : null);
-          runTokenRef.current = tok;
-          lastSubmitRef.current = { record, editSecret, telemetry, runToken: tok, nowMs };
-          const res = await scoreStore.submitScore(record, editSecret, undefined, tok, telemetry);
-          if (res.isShared && referredBy) markReferralUsed();
-          setScores(res.scores);
-          setIsSharedBoard(res.isShared);
-          setSaveStatus(res.rejectedReason === 'bot' ? 'blocked_bot' : res.isShared ? 'saved' : 'failed');
-          if (lastRunRef.current?.id === scoreId) {
-            // The server adds any referral bonus to the submission, so the
-            // saved record's score is the final one to show.
-            const saved = res.scores.find((s) => s.id === scoreId);
-            setGameOverSummary((prev) => ({
-              ...prev,
-              ...(typeof saved?.score === 'number' ? { finalScore: saved.score } : {}),
-              rank: computeRankForScore(res.scores, scoreId, record.money, nowMs),
-            }));
-          }
-        };
-        void submitNow();
+        // Credentials are collected after the playthrough: with a saved
+        // profile the score submits right away, otherwise it waits for
+        // the game-over form.
+        const savedProfile = validatePlayerProfile(
+          playerProfileRef.current.name,
+          playerProfileRef.current.phone,
+          playerProfileRef.current.university ?? '',
+          playerProfileRef.current.major ?? '',
+        );
+        if (savedProfile.valid) {
+          const record = buildScoreRecord(pending, savedProfile.sanitized);
+          pendingSubmissionRef.current = null;
+          setGameOverSummary({
+            finalScore: baseScore,
+            finalMoney: run.money,
+            totalInvested: run.totalInvested,
+            wavesPassed,
+            totalOrders: run.totalOrders,
+            rank: computeRankForScore([...scores, record], scoreId, run.money, nowMs),
+            lossReason,
+          });
+          setScores((prev) => [...prev, record]);
+          void submitScoreRecord(record, editSecret, pending.telemetry, nowMs);
+        } else {
+          const provisional: ScoreRecord = {
+            id: scoreId,
+            name: stringsRef.current.leaderboard.playerDefaultName,
+            invested: run.totalInvested,
+            score: baseScore,
+            money: run.money,
+            waves: wavesPassed,
+            orders: run.totalOrders,
+            dateEpochMs: nowMs,
+            isPlayer: true,
+          };
+          setGameOverSummary({
+            finalScore: baseScore,
+            finalMoney: run.money,
+            totalInvested: run.totalInvested,
+            wavesPassed,
+            totalOrders: run.totalOrders,
+            rank: computeRankForScore([...scores, provisional], scoreId, run.money, nowMs),
+            lossReason,
+          });
+          setSaveStatus('needs_profile');
+        }
 
         audioRef.current?.playRunFailed();
         navigateTo('gameover');
@@ -565,7 +598,7 @@ export default function App() {
         setShopLocked(false);
       }, config.shopLockMs);
     },
-    [clearAllFx, computeRankForScore, config, navigateTo, scoreStore, scores],
+    [buildScoreRecord, clearAllFx, computeRankForScore, config, navigateTo, scores, submitScoreRecord],
   );
 
   const handleWaveEnd = useCallback(
@@ -753,22 +786,15 @@ export default function App() {
   const handlePlay = useCallback(() => {
     setBotResetWarning(false);
     resetInputTelemetry();
-    const check = validatePlayerProfile(
-      playerProfileRef.current.name,
-      playerProfileRef.current.phone,
-      playerProfileRef.current.university ?? '',
-    );
-    if (!check.valid) {
-      navigateTo('start');
-      return;
-    }
-    const saved = savePlayerProfile(check.sanitized);
-    setPlayerProfile(saved);
     setOrigin('start');
     rngRef.current = createSessionRng();
-    // Referral bonuses are score-only; a referred player starts with the
-    // same money as everyone else.
-    getOrCreateReferralCode(saved.phone);
+    // No credentials up front: they are collected after the playthrough
+    // for saving the score. A saved profile just keeps its referral code.
+    const savedProfile = validatePlayerProfile(
+      playerProfileRef.current.name,
+      playerProfileRef.current.phone,
+    );
+    if (savedProfile.valid) getOrCreateReferralCode(savedProfile.sanitized.phone);
     const run = createRunState(config);
     runTokenRef.current = null;
     const tokP = startServerRun();
@@ -778,20 +804,17 @@ export default function App() {
   }, [config, navigateTo, startWaveForRun]);
 
   const handleHowToPlayFromStart = useCallback(() => {
-    const check = validatePlayerProfile(
-      playerProfileRef.current.name,
-      playerProfileRef.current.phone,
-      playerProfileRef.current.university ?? '',
-    );
-    if (!check.valid) {
-      navigateTo('start');
-      return;
-    }
-    const saved = savePlayerProfile(check.sanitized);
-    setPlayerProfile(saved);
+    setBotResetWarning(false);
+    resetInputTelemetry();
     setOrigin('start');
     rngRef.current = createSessionRng();
-    getOrCreateReferralCode(saved.phone);
+    // No credentials up front: they are collected after the playthrough
+    // for saving the score. A saved profile just keeps its referral code.
+    const savedProfile = validatePlayerProfile(
+      playerProfileRef.current.name,
+      playerProfileRef.current.phone,
+    );
+    if (savedProfile.valid) getOrCreateReferralCode(savedProfile.sanitized.phone);
     const run = createRunState(config);
     runTokenRef.current = null;
     const tokP = startServerRun();
@@ -803,34 +826,34 @@ export default function App() {
   const handleRetrySubmit = useCallback(() => {
     const last = lastSubmitRef.current;
     if (!last) return;
-    setSaveStatus('saving');
-    void scoreStore.submitScore(last.record, last.editSecret, undefined, last.runToken, last.telemetry).then((res) => {
-      if (res.isShared && last.record.referredBy) markReferralUsed();
-      setScores(res.scores);
-      setIsSharedBoard(res.isShared);
-      setSaveStatus(res.rejectedReason === 'bot' ? 'blocked_bot' : res.isShared ? 'saved' : 'failed');
-      if (lastRunRef.current?.id === last.record.id) {
-        const saved = res.scores.find((s) => s.id === last.record.id);
-        setGameOverSummary((prev) => ({
-          ...prev,
-          ...(typeof saved?.score === 'number' ? { finalScore: saved.score } : {}),
-          rank: computeRankForScore(res.scores, last.record.id ?? '', last.record.money, last.nowMs),
-        }));
-      }
-    });
-  }, [scoreStore]);
+    void submitScoreRecord(last.record, last.editSecret, last.telemetry, last.nowMs);
+  }, [submitScoreRecord]);
 
-  const handleUpdateLastScoreProfile = useCallback(
+  const handleSubmitProfile = useCallback(
     (profile: PlayerProfile) => {
       const saved = savePlayerProfile(profile);
       setPlayerProfile(saved);
+
+      // First playthrough without saved credentials: submitting the form
+      // is what saves the score.
+      const pending = pendingSubmissionRef.current;
+      if (pending) {
+        pendingSubmissionRef.current = null;
+        const record = buildScoreRecord(pending, saved);
+        setScores((prev) => [...prev, record]);
+        void submitScoreRecord(record, pending.editSecret, pending.telemetry, pending.dateEpochMs);
+        return;
+      }
+
       const last = lastRunRef.current;
       if (!last) return;
 
       // Optimistic local state update
       setScores((prev) =>
-        prev.map((s) =>
-          s.id === last.id ? { ...s, name: saved.name, phone: saved.phone } : s,
+        prev.map((entry) =>
+          entry.id === last.id
+            ? { ...entry, name: saved.name, phone: saved.phone, university: saved.university, major: saved.major }
+            : entry,
         ),
       );
 
@@ -843,7 +866,7 @@ export default function App() {
         }));
       });
     },
-    [computeRankForScore, scoreStore],
+    [buildScoreRecord, computeRankForScore, scoreStore, submitScoreRecord],
   );
 
   const handleOpenTutorialInGame = useCallback(() => {
@@ -1061,12 +1084,6 @@ export default function App() {
           strings={strings}
           playerName={playerProfile.name}
           playerPhone={playerProfile.phone}
-          playerUniversity={playerProfile.university ?? ''}
-          playerMajor={playerProfile.major ?? ''}
-          onPlayerNameChange={handlePlayerNameChange}
-          onPlayerPhoneChange={handlePlayerPhoneChange}
-          onPlayerUniversityChange={handlePlayerUniversityChange}
-          onPlayerMajorChange={handlePlayerMajorChange}
           onPlay={handlePlay}
           onLeaderboard={() => handleOpenLeaderboard('start')}
           onHowToPlay={handleHowToPlayFromStart}
@@ -1316,9 +1333,11 @@ export default function App() {
           lossReason={gameOverSummary.lossReason}
           playerName={playerProfile.name}
           playerPhone={playerProfile.phone}
+          playerUniversity={playerProfile.university ?? ''}
+          playerMajor={playerProfile.major ?? ''}
           saveStatus={saveStatus}
           onRetrySubmit={handleRetrySubmit}
-          onUpdateProfile={handleUpdateLastScoreProfile}
+          onSubmitProfile={handleSubmitProfile}
           onPlayAgain={handlePlay}
           onLeaderboard={() => handleOpenLeaderboard('gameover')}
           onHome={() => navigateTo('start')}

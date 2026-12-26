@@ -18,25 +18,14 @@ export interface GameStrings {
   readonly start: {
     readonly titleLines: readonly string[];
     readonly tagline: string;
-    readonly teamNameLabel: string;
-    readonly teamNamePlaceholder: string;
-    readonly teamNameError: string;
-    readonly phoneLabel: string;
-    readonly phonePlaceholder: string;
-    readonly phoneError: string;
-    readonly universityLabel: string;
-    readonly universityPlaceholder: string;
     readonly referralBadge: string;
     readonly referralCopied: string;
     readonly copyReferral: string;
     readonly referredByNotice: (name: string) => string;
     readonly referredByUnknownNotice: (code: string) => string;
     readonly referralUsage: (uses: number, bonusPoints: number) => string;
-    readonly majorLabel: string;
-    readonly selectOptional: string;
-    readonly otherOption: string;
-    readonly universityOtherPlaceholder: string;
-    readonly majorOtherPlaceholder: string;
+    readonly referralLockedHint: string;
+    readonly antiAiNotice: string;
     readonly botResetWarning: string;
     readonly play: string;
     readonly leaderboard: string;
@@ -128,8 +117,21 @@ export interface GameStrings {
     readonly waves: string;
     readonly orders: string;
     readonly rank: string;
+    readonly credsTitle: string;
+    readonly credsNote: string;
     readonly teamNameLabel: string;
+    readonly teamNamePlaceholder: string;
+    readonly teamNameError: string;
     readonly phoneLabel: string;
+    readonly phonePlaceholder: string;
+    readonly phoneError: string;
+    readonly universityLabel: string;
+    readonly majorLabel: string;
+    readonly selectOptional: string;
+    readonly otherOption: string;
+    readonly universityOtherPlaceholder: string;
+    readonly majorOtherPlaceholder: string;
+    readonly saveScore: string;
     readonly saveName: string;
     readonly savedName: string;
     readonly playAgain: string;
@@ -154,14 +156,6 @@ export const STRINGS: GameStrings = {
   start: {
     titleLines: ['کارخانهٔ رب', 'گوجه‌فرنگی'],
     tagline: 'بازی · رقابت · ارتباط',
-    teamNameLabel: 'نام و نام خانوادگی / نام تیم',
-    teamNamePlaceholder: 'مثلاً علی رضایی / تیم گیمین',
-    teamNameError: 'لطفاً نام خود یا نام تیم را وارد کنید.',
-    phoneLabel: 'شماره تماس',
-    phonePlaceholder: '09123456789',
-    phoneError: 'شماره موبایل ۱۱ رقمی با 09 وارد کنید (مثلاً 09123456789).',
-    universityLabel: 'دانشگاه (اختیاری)',
-    universityPlaceholder: 'مثلاً شریف - مهندسی صنایع',
     referralBadge: 'دعوت از دوستان: به‌ازای هر دوستی که امتیاز ثبت کند +2000 امتیاز (۲ موج) برای شما و +1000 امتیاز (۱ موج) برای او — در ثبت امتیازها اضافه می‌شود، نه در خود بازی.',
     referralCopied: 'لینک دعوت کپی شد!',
     copyReferral: 'کپی لینک دعوت',
@@ -173,11 +167,8 @@ export const STRINGS: GameStrings = {
       uses === 0
         ? 'لینک دعوت شما هنوز استفاده نشده است — پس از ثبت امتیاز دوستتان شمارش می‌شود.'
         : `لینک دعوت شما ${uses} بار استفاده شده است — +${bonusPoints} امتیاز به ثبت امتیازهای جدید شما اضافه می‌شود.`,
-    majorLabel: 'رشته (اختیاری)',
-    selectOptional: 'انتخاب کنید (اختیاری)',
-    otherOption: 'سایر...',
-    universityOtherPlaceholder: 'نام دانشگاه را وارد کنید...',
-    majorOtherPlaceholder: 'نام رشته را وارد کنید...',
+    referralLockedHint: 'لینک دعوت شما بعد از اولین ثبت امتیاز فعال می‌شود.',
+    antiAiNotice: '⚠ استفاده از هوش مصنوعی، بات و ابزارهای خودکار مجاز نیست؛ رفتار بازی شما ذخیره و بررسی می‌شود.',
     botResetWarning: 'بازی به دلیل تشخیص قطعی فعالیت ربات / هوش مصنوعی متوقف و ریست شد. لطفاً بدون اسکریپت یا ابزار خودکار بازی کنید.',
     play: 'شروع بازی',
     leaderboard: 'جدول امتیازات',
@@ -292,6 +283,19 @@ export const STRINGS: GameStrings = {
     rank: 'رتبه',
     teamNameLabel: 'نام و نام خانوادگی / نام تیم',
     phoneLabel: 'شماره تماس',
+    credsTitle: 'ثبت امتیاز در جدول',
+    credsNote: 'برای ذخیرهٔ امتیاز در جدول، نام و شماره تماس را وارد کنید.',
+    teamNamePlaceholder: 'مثلاً علی رضایی / تیم گیمین',
+    teamNameError: 'لطفاً نام خود یا نام تیم را وارد کنید.',
+    phonePlaceholder: '09123456789',
+    phoneError: 'شماره موبایل ۱۱ رقمی با 09 وارد کنید (مثلاً 09123456789).',
+    universityLabel: 'دانشگاه (اختیاری)',
+    majorLabel: 'رشته (اختیاری)',
+    selectOptional: 'انتخاب کنید (اختیاری)',
+    otherOption: 'سایر...',
+    universityOtherPlaceholder: 'نام دانشگاه را وارد کنید...',
+    majorOtherPlaceholder: 'نام رشته را وارد کنید...',
+    saveScore: 'ثبت امتیاز',
     saveName: 'ذخیره',
     savedName: 'ذخیره شد',
     playAgain: 'بازی دوباره',

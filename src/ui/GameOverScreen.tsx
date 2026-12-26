@@ -6,6 +6,7 @@ import {
   validatePlayerProfile,
   type PlayerProfile,
 } from '../ports/scoreStore';
+import { MAJOR_OPTIONS, UNIVERSITY_OPTIONS } from '../config/gameConfig';
 import { CheckIcon } from './icons';
 
 interface GameOverScreenProps {
@@ -19,9 +20,13 @@ interface GameOverScreenProps {
   lossReason?: string;
   playerName: string;
   playerPhone: string;
-  saveStatus?: 'saving' | 'saved' | 'failed' | 'blocked_bot';
+  playerUniversity?: string;
+  playerMajor?: string;
+  // 'needs_profile': the run finished without saved credentials, so the
+  // score is only submitted once this form is filled in.
+  saveStatus?: 'saving' | 'saved' | 'failed' | 'blocked_bot' | 'needs_profile';
   onRetrySubmit?: () => void;
-  onUpdateProfile: (profile: PlayerProfile) => void;
+  onSubmitProfile: (profile: PlayerProfile) => void;
   onPlayAgain: () => void;
   onLeaderboard: () => void;
   onHome: () => void;
@@ -38,9 +43,11 @@ export function GameOverScreen({
   lossReason,
   playerName,
   playerPhone,
+  playerUniversity = '',
+  playerMajor = '',
   saveStatus,
   onRetrySubmit,
-  onUpdateProfile,
+  onSubmitProfile,
   onPlayAgain,
   onLeaderboard,
   onHome,
@@ -48,8 +55,17 @@ export function GameOverScreen({
   const headingRef = useRef<HTMLHeadingElement>(null);
   const [draftName, setDraftName] = useState(playerName);
   const [draftPhone, setDraftPhone] = useState(playerPhone);
+  const [draftUniversity, setDraftUniversity] = useState(playerUniversity);
+  const [draftMajor, setDraftMajor] = useState(playerMajor);
+  const [uniOtherMode, setUniOtherMode] = useState(
+    Boolean(playerUniversity) && !UNIVERSITY_OPTIONS.some((o) => o.value === playerUniversity),
+  );
+  const [majorOtherMode, setMajorOtherMode] = useState(
+    Boolean(playerMajor) && !MAJOR_OPTIONS.some((o) => o.value === playerMajor),
+  );
   const [attemptedSave, setAttemptedSave] = useState(false);
   const [justSaved, setJustSaved] = useState(false);
+  const needsProfile = saveStatus === 'needs_profile';
 
   useEffect(() => {
     headingRef.current?.focus({ preventScroll: true });
@@ -63,10 +79,20 @@ export function GameOverScreen({
     setDraftPhone(playerPhone);
   }, [playerPhone]);
 
-  const validation = validatePlayerProfile(draftName, draftPhone);
+  useEffect(() => {
+    setDraftUniversity(playerUniversity);
+  }, [playerUniversity]);
+
+  useEffect(() => {
+    setDraftMajor(playerMajor);
+  }, [playerMajor]);
+
+  const validation = validatePlayerProfile(draftName, draftPhone, draftUniversity, draftMajor);
   const isDirty =
     sanitizeTeamName(draftName) !== sanitizeTeamName(playerName) ||
-    normalizePhoneNumber(draftPhone) !== normalizePhoneNumber(playerPhone);
+    normalizePhoneNumber(draftPhone) !== normalizePhoneNumber(playerPhone) ||
+    draftUniversity !== playerUniversity ||
+    draftMajor !== playerMajor;
 
   const showNameError = attemptedSave && !validation.nameValid;
   const showPhoneError = attemptedSave && !validation.phoneValid;
@@ -75,7 +101,7 @@ export function GameOverScreen({
     e.preventDefault();
     setAttemptedSave(true);
     if (!validation.valid) return;
-    onUpdateProfile(validation.sanitized);
+    onSubmitProfile(validation.sanitized);
     setAttemptedSave(false);
     setJustSaved(true);
     setTimeout(() => setJustSaved(false), 1800);
@@ -165,8 +191,17 @@ export function GameOverScreen({
           </div>
         </div>
 
-        {/* Inline Name & Phone editor updating the saved run score */}
+        {/* Credentials for saving the score, collected after the run.
+            Returning players get them prefilled and can just edit. */}
         <form noValidate onSubmit={handleSubmit} className="mt-3.5 space-y-2.5 border-t border-[#EFE5E7] pt-3">
+          {needsProfile && (
+            <div>
+              <p className="text-[13px] font-extrabold text-[#72001D]">{strings.gameOver.credsTitle}</p>
+              <p className="mt-0.5 text-[11.5px] font-semibold leading-snug text-[#5C5C5C]">
+                {strings.gameOver.credsNote}
+              </p>
+            </div>
+          )}
           <div>
             <label
               htmlFor="gameover-player-name"
@@ -177,20 +212,22 @@ export function GameOverScreen({
             <input
               id="gameover-player-name"
               type="text"
+              autoComplete="name"
               maxLength={32}
               value={draftName}
               onChange={(e) => {
                 setDraftName(e.target.value);
                 if (justSaved) setJustSaved(false);
               }}
+              placeholder={strings.gameOver.teamNamePlaceholder}
               dir="auto"
-              className={`min-h-[40px] w-full rounded-xl border bg-[#F5F3F7] px-3 text-[13px] font-semibold text-[#292929] focus:bg-white focus:outline-none ${
+              className={`min-h-[40px] w-full rounded-xl border bg-[#F5F3F7] px-3 text-[13px] font-semibold text-[#292929] placeholder:text-[#5C5C5C]/50 focus:bg-white focus:outline-none ${
                 showNameError ? 'border-[#C50032]' : 'border-[#E3C7CE] focus:border-[#72001D]'
               }`}
             />
             {showNameError && (
               <p role="alert" className="mt-1 text-[11px] font-semibold text-[#C50032]">
-                {strings.start.teamNameError}
+                {strings.gameOver.teamNameError}
               </p>
             )}
           </div>
@@ -202,43 +239,140 @@ export function GameOverScreen({
             >
               {strings.gameOver.phoneLabel}
             </label>
-            <div className="flex items-center gap-2">
-              <input
-                id="gameover-player-phone"
-                type="tel"
-                inputMode="tel"
-                maxLength={20}
-                value={draftPhone}
-                onChange={(e) => {
-                  setDraftPhone(e.target.value);
-                  if (justSaved) setJustSaved(false);
-                }}
-                dir="ltr"
-                className={`tpf-num min-h-[40px] min-w-0 flex-1 rounded-xl border bg-[#F5F3F7] px-3 text-left text-[13px] font-semibold text-[#292929] focus:bg-white focus:outline-none ${
-                  showPhoneError ? 'border-[#C50032]' : 'border-[#E3C7CE] focus:border-[#72001D]'
-                }`}
-              />
-              <button
-                type="submit"
-                disabled={!isDirty && !justSaved}
-                className="inline-flex min-h-[40px] shrink-0 items-center gap-1 rounded-xl bg-[#72001D] px-3.5 text-[12px] font-bold text-[#FFFFFF] transition-colors hover:bg-[#8E0024] disabled:bg-[#EFE5E7] disabled:text-[#5C5C5C]"
-              >
-                {justSaved ? (
-                  <>
-                    <CheckIcon className="h-3.5 w-3.5" />
-                    <span>{strings.gameOver.savedName}</span>
-                  </>
-                ) : (
-                  <span>{strings.gameOver.saveName}</span>
-                )}
-              </button>
-            </div>
+            <input
+              id="gameover-player-phone"
+              type="tel"
+              inputMode="tel"
+              autoComplete="tel"
+              maxLength={20}
+              value={draftPhone}
+              onChange={(e) => {
+                setDraftPhone(e.target.value);
+                if (justSaved) setJustSaved(false);
+              }}
+              placeholder={strings.gameOver.phonePlaceholder}
+              dir="ltr"
+              className={`tpf-num min-h-[40px] w-full rounded-xl border bg-[#F5F3F7] px-3 text-left text-[13px] font-semibold text-[#292929] placeholder:text-[#5C5C5C]/50 focus:bg-white focus:outline-none ${
+                showPhoneError ? 'border-[#C50032]' : 'border-[#E3C7CE] focus:border-[#72001D]'
+              }`}
+            />
             {showPhoneError && (
               <p role="alert" className="mt-1 text-[11px] font-semibold text-[#C50032]">
-                {strings.start.phoneError}
+                {strings.gameOver.phoneError}
               </p>
             )}
           </div>
+
+          <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+            <div>
+              <label
+                htmlFor="gameover-player-university"
+                className="mb-1 block text-[10px] font-bold tracking-[0.06em] uppercase text-[#5C5C5C]"
+              >
+                {strings.gameOver.universityLabel}
+              </label>
+              <select
+                id="gameover-player-university"
+                value={uniOtherMode ? '__other__' : draftUniversity}
+                onChange={(e) => {
+                  const v = e.target.value;
+                  if (v === '__other__') {
+                    setUniOtherMode(true);
+                    if (UNIVERSITY_OPTIONS.some((o) => o.value === draftUniversity)) {
+                      setDraftUniversity('');
+                    }
+                  } else {
+                    setUniOtherMode(false);
+                    setDraftUniversity(v);
+                  }
+                  if (justSaved) setJustSaved(false);
+                }}
+                dir="rtl"
+                className="min-h-[40px] w-full rounded-xl border border-[#E3C7CE] bg-[#F5F3F7] px-2.5 text-[12.5px] font-medium text-[#292929] focus:border-[#72001D] focus:outline-none"
+              >
+                <option value="">{strings.gameOver.selectOptional}</option>
+                {UNIVERSITY_OPTIONS.map((opt) => (
+                  <option key={opt.value} value={opt.value}>
+                    {opt.label}
+                  </option>
+                ))}
+                <option value="__other__">{strings.gameOver.otherOption}</option>
+              </select>
+              {uniOtherMode && (
+                <input
+                  type="text"
+                  maxLength={48}
+                  value={draftUniversity}
+                  onChange={(e) => setDraftUniversity(e.target.value)}
+                  placeholder={strings.gameOver.universityOtherPlaceholder}
+                  dir="auto"
+                  className="mt-1.5 min-h-[38px] w-full rounded-xl border border-[#E3C7CE] bg-[#F5F3F7] px-3 text-[12.5px] font-medium text-[#292929] placeholder:text-[#5C5C5C]/50 focus:border-[#72001D] focus:outline-none"
+                />
+              )}
+            </div>
+
+            <div>
+              <label
+                htmlFor="gameover-player-major"
+                className="mb-1 block text-[10px] font-bold tracking-[0.06em] uppercase text-[#5C5C5C]"
+              >
+                {strings.gameOver.majorLabel}
+              </label>
+              <select
+                id="gameover-player-major"
+                value={majorOtherMode ? '__other__' : draftMajor}
+                onChange={(e) => {
+                  const v = e.target.value;
+                  if (v === '__other__') {
+                    setMajorOtherMode(true);
+                    if (MAJOR_OPTIONS.some((o) => o.value === draftMajor)) {
+                      setDraftMajor('');
+                    }
+                  } else {
+                    setMajorOtherMode(false);
+                    setDraftMajor(v);
+                  }
+                  if (justSaved) setJustSaved(false);
+                }}
+                dir="rtl"
+                className="min-h-[40px] w-full rounded-xl border border-[#E3C7CE] bg-[#F5F3F7] px-2.5 text-[12.5px] font-medium text-[#292929] focus:border-[#72001D] focus:outline-none"
+              >
+                <option value="">{strings.gameOver.selectOptional}</option>
+                {MAJOR_OPTIONS.map((opt) => (
+                  <option key={opt.value} value={opt.value}>
+                    {opt.label}
+                  </option>
+                ))}
+                <option value="__other__">{strings.gameOver.otherOption}</option>
+              </select>
+              {majorOtherMode && (
+                <input
+                  type="text"
+                  maxLength={48}
+                  value={draftMajor}
+                  onChange={(e) => setDraftMajor(e.target.value)}
+                  placeholder={strings.gameOver.majorOtherPlaceholder}
+                  dir="auto"
+                  className="mt-1.5 min-h-[38px] w-full rounded-xl border border-[#E3C7CE] bg-[#F5F3F7] px-3 text-[12.5px] font-medium text-[#292929] placeholder:text-[#5C5C5C]/50 focus:border-[#72001D] focus:outline-none"
+                />
+              )}
+            </div>
+          </div>
+
+          <button
+            type="submit"
+            disabled={saveStatus === 'saving' || (!needsProfile && !isDirty && !justSaved)}
+            className="inline-flex min-h-[44px] w-full items-center justify-center gap-1 rounded-full bg-[#72001D] px-3.5 text-[13px] font-extrabold text-[#FFFFFF] transition-colors hover:bg-[#8E0024] disabled:bg-[#EFE5E7] disabled:text-[#5C5C5C]"
+          >
+            {justSaved && !needsProfile ? (
+              <>
+                <CheckIcon className="h-3.5 w-3.5" />
+                <span>{strings.gameOver.savedName}</span>
+              </>
+            ) : (
+              <span>{needsProfile ? strings.gameOver.saveScore : strings.gameOver.saveName}</span>
+            )}
+          </button>
         </form>
       </div>
 
