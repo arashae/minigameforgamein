@@ -1265,7 +1265,7 @@ export default function App() {
                       {`شارژ اورکلاک جدید باز شد! (${alertPopup.slots})`}
                     </h2>
                     <p className="mt-2 text-[13px] leading-relaxed text-[#5C5C5C]">
-                      {`در موج ${alertPopup.wave} اکنون می‌توانید همزمان ${alertPopup.slots} دستگاه را اورکلاک کنید.`}
+                      {`در روز ${alertPopup.wave} اکنون می‌توانید همزمان ${alertPopup.slots} دستگاه را اورکلاک کنید.`}
                     </p>
                   </>
                 ) : (

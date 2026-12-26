@@ -408,7 +408,7 @@ export const GameScreen = forwardRef<GameScreenHandle, GameScreenProps>(function
       </header>
 
       {/* 4-Card HUD */}
-      <div className="relative z-[1] mt-2.5 grid grid-cols-4 gap-2 max-[360px]:gap-1.5">
+      <div dir="rtl" className="relative z-[1] mt-2.5 grid grid-cols-4 gap-2 text-right max-[360px]:gap-1.5">
         <div className="min-w-0 rounded-[13px] border border-[#E3C7CE] bg-[#FDFDFD] px-2.5 py-1.5 shadow-[0_1px_4px_rgba(114,0,29,0.06)] max-[360px]:px-1.5">
           <span className="block truncate text-[9px] font-bold uppercase text-[#5C5C5C]">
             {strings.game.wave}
@@ -416,7 +416,7 @@ export const GameScreen = forwardRef<GameScreenHandle, GameScreenProps>(function
           <b
             dir="ltr"
             translate="no"
-            className="tpf-num block whitespace-nowrap text-[18px] leading-[1.3] text-[#292929] max-[360px]:text-[15px]"
+            className="tpf-num block whitespace-nowrap text-right text-[18px] leading-[1.3] text-[#292929] max-[360px]:text-[15px]"
           >
             {waveNumber}
           </b>
@@ -429,7 +429,7 @@ export const GameScreen = forwardRef<GameScreenHandle, GameScreenProps>(function
           <b
             dir="ltr"
             translate="no"
-            className="tpf-num block whitespace-nowrap text-[18px] leading-[1.3] text-[#292929] max-[360px]:text-[15px]"
+            className="tpf-num block whitespace-nowrap text-right text-[18px] leading-[1.3] text-[#292929] max-[360px]:text-[15px]"
           >
             {formatMoney(money)}
           </b>
@@ -454,7 +454,7 @@ export const GameScreen = forwardRef<GameScreenHandle, GameScreenProps>(function
           <b
             dir="ltr"
             translate="no"
-            className="tpf-num block whitespace-nowrap text-[18px] leading-[1.3] max-[360px]:text-[15px]"
+            className="tpf-num block whitespace-nowrap text-right text-[18px] leading-[1.3] max-[360px]:text-[15px]"
           >
             {delivered}/{quota}
           </b>
@@ -471,7 +471,7 @@ export const GameScreen = forwardRef<GameScreenHandle, GameScreenProps>(function
             ref={timeElRef}
             dir="ltr"
             translate="no"
-            className="tpf-num block whitespace-nowrap text-[18px] leading-[1.3] text-[#FFFFFF] max-[360px]:text-[15px]"
+            className="tpf-num block whitespace-nowrap text-right text-[18px] leading-[1.3] text-[#FFFFFF] max-[360px]:text-[15px]"
           >
             {initialTimeSec}
             {strings.game.timeUnit}
