@@ -676,6 +676,15 @@ export function deriveReferralCode(phone: string): string | null {
   return 'G8' + ((hash >>> 0) % 36 ** 6).toString(36).toUpperCase().padStart(6, '0');
 }
 
+export function deriveLegacyReferralCode(phone: string): string | null {
+  if (!/^09[0-9]{9}$/.test(phone)) return null;
+  let hash = 0;
+  for (let i = 0; i < phone.length; i++) {
+    hash = (hash * 31 + phone.charCodeAt(i)) >>> 0;
+  }
+  return 'G8' + hash.toString(36).toUpperCase().padStart(5, '0').slice(0, 5);
+}
+
 export function getOrCreateReferralCode(phone?: string): string {
   try {
     const derived = phone ? deriveReferralCode(phone) : null;

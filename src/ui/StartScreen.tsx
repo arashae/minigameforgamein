@@ -3,6 +3,7 @@ import type { GameStrings } from '../ports/locale';
 import {
   captureReferredByFromUrl,
   fetchReferralStatus,
+  deriveLegacyReferralCode,
   getOrCreateReferralCode,
   registerReferralIdentity,
   validatePlayerProfile,
@@ -53,8 +54,10 @@ export function StartScreen({
 
   const validation = validatePlayerProfile(playerName, playerPhone);
   const myRefCode = getOrCreateReferralCode(validation.sanitized.phone);
-  const showReferredNotice =
-    Boolean(referredByCode) && !(validation.phoneValid && referredByCode === myRefCode);
+  const myLegacyRefCode = validation.phoneValid ? deriveLegacyReferralCode(validation.sanitized.phone) : null;
+  const isSelfReferral =
+    validation.phoneValid && (referredByCode === myRefCode || referredByCode === myLegacyRefCode);
+  const showReferredNotice = Boolean(referredByCode) && !isSelfReferral;
 
   // Who referred me (for the referred-by notice).
   useEffect(() => {
