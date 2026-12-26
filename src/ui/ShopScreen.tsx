@@ -54,6 +54,19 @@ export function ShopScreen({
       return 0;
     }
   });
+  const [lockLeftMs, setLockLeftMs] = useState(config.shopLockMs);
+  useEffect(() => {
+    if (!locked) {
+      setLockLeftMs(0);
+      return;
+    }
+    setLockLeftMs(config.shopLockMs);
+    const started = Date.now();
+    const iv = setInterval(() => {
+      setLockLeftMs(Math.max(0, config.shopLockMs - (Date.now() - started)));
+    }, 50);
+    return () => clearInterval(iv);
+  }, [locked, config.shopLockMs]);
   const finishShopTutorial = () => {
     try {
       localStorage.setItem('tpf-shop-tutorial-done-v1', '1');
@@ -420,43 +433,36 @@ export function ShopScreen({
           </div>
         </section>
 
-        {locked && (
-          <div className="mt-3 rounded-xl bg-black/20 px-3 py-2">
-            <p className="text-[12px] font-medium text-[#F5E8EC]">{strings.shop.unlockNotice}</p>
-            <div className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-white/20">
-              <div className="tpf-unlock-bar h-full w-full rounded-full bg-[#FFD75E]" />
-            </div>
-          </div>
-        )}
       </div>
 
-      {/* Anchored Non-Overlapping Footer */}
+      {/* One merged button: buy when something is selected, continue
+          otherwise; the pre-buy countdown fills it while locked. */}
       <footer id="shop-footer" className="relative z-[1] shrink-0 border-t border-white/15 bg-[#72001D]/90 px-4 pt-3 pb-[calc(env(safe-area-inset-bottom,0px)+14px)] backdrop-blur-md max-[360px]:px-3">
-        <div className="grid gap-2">
-          <button
-            type="button"
-            disabled={locked || total <= 0 || remaining < 0}
-            onClick={(e) => {
-              if (onShopInput && !onShopInput(e.nativeEvent.isTrusted)) return;
-              onConfirm();
-            }}
-            className={`w-full min-h-[46px] rounded-full bg-[#C50032] text-[#FFFFFF] text-[14px] font-extrabold uppercase shadow-[0_4px_14px_rgba(0,0,0,0.22)] transition-transform active:scale-[0.98] disabled:bg-[#EFE5E7] disabled:text-[#4F4F4F] disabled:shadow-none ${total > 0 && !locked ? 'tpf-buy-pulse' : ''}`}
-          >
-            {strings.shop.buyFor(formatMoney(total))}
-          </button>
-
-          <button
-            type="button"
-            disabled={locked}
-            onClick={(e) => {
-              if (onShopInput && !onShopInput(e.nativeEvent.isTrusted)) return;
-              onSkip();
-            }}
-            className="w-full min-h-[44px] rounded-full border-[1.5px] border-white/80 bg-transparent text-[#FFFFFF] text-[14px] font-extrabold uppercase transition-colors hover:bg-white/10 active:scale-[0.98] disabled:opacity-45"
-          >
-            {strings.shop.skip}
-          </button>
-        </div>
+        <button
+          type="button"
+          disabled={locked || remaining < 0}
+          onClick={(e) => {
+            if (onShopInput && !onShopInput(e.nativeEvent.isTrusted)) return;
+            if (total > 0) onConfirm();
+            else onSkip();
+          }}
+          className={`relative w-full min-h-[52px] overflow-hidden rounded-full bg-[#C50032] text-[#FFFFFF] text-[15px] font-extrabold uppercase shadow-[0_4px_14px_rgba(0,0,0,0.22)] transition-transform active:scale-[0.98] disabled:shadow-none ${total > 0 && !locked ? 'tpf-buy-pulse' : ''}`}
+        >
+          {locked && (
+            <span
+              aria-hidden="true"
+              className="absolute inset-y-0 left-0 bg-white/25 transition-[width] duration-75 ease-linear"
+              style={{ width: `${(1 - lockLeftMs / config.shopLockMs) * 100}%` }}
+            />
+          )}
+          <span className="relative">
+            {locked
+              ? `چند لحظه صبر کن… ${(lockLeftMs / 1000).toFixed(1)}`
+              : total > 0
+                ? strings.shop.buyFor(formatMoney(total))
+                : 'ادامه'}
+          </span>
+        </button>
       </footer>
       {tutStep !== null && (
         <ShopTutorial
