@@ -55,10 +55,10 @@ interface GameScreenProps {
 const REF_BOARD_WIDTH = 398;
 const REF_BOARD_HEIGHT = 266;
 const REF_STATION_SIZE = 80;
-const REF_ARC_RADIUS = 190;
-const REF_ARC_CENTER_Y = 295;
+const REF_ARC_RADIUS = 198.5;
+const REF_ARC_CENTER_Y = 289;
 const REF_RIBBON_STROKE = 62;
-const ARC_STEP_RAD = 0.46;
+const ARC_STEP_RAD = 0.525;
 const RIBBON_EXTENT_STEPS = 1.6;
 const RING_PAD = 4;
 
@@ -449,7 +449,7 @@ export const GameScreen = forwardRef<GameScreenHandle, GameScreenProps>(function
         id="factory-board"
         ref={boardRef}
         dir="ltr"
-        className="tpf-rise-in relative mt-1 w-full overflow-visible"
+        className="tpf-rise-in relative mt-10 w-full overflow-visible"
         style={{ height: `${geo.boardHeight}px` }}
       >
         {/* Smooth rounded-endcap crescent ribbon SVG centered on exact station arc */}
@@ -667,7 +667,7 @@ export const GameScreen = forwardRef<GameScreenHandle, GameScreenProps>(function
       </div>
 
       {/* Display-Only Charge Hub */}
-      <div id="oc-hub" className="relative z-[1] mt-1 grid justify-items-center">
+      <div id="oc-hub" className="relative z-[1] mt-3 grid justify-items-center">
         <div
           aria-hidden="true"
           className="grid h-[124px] w-[124px] place-items-center rounded-full border-2 border-dashed border-[#E3C7CE] bg-white/40"
