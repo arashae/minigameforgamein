@@ -169,6 +169,8 @@ export const GameScreen = forwardRef<GameScreenHandle, GameScreenProps>(function
   const boardRef = useRef<HTMLDivElement>(null);
   const timeElRef = useRef<HTMLElement>(null);
   const timeCardRef = useRef<HTMLDivElement>(null);
+  const sandTopRef = useRef<SVGRectElement>(null);
+  const sandBottomRef = useRef<SVGRectElement>(null);
   const stationRefs = useRef<(HTMLButtonElement | null)[]>([null, null, null, null]);
   const ringRefs = useRef<(HTMLSpanElement | null)[]>([null, null, null, null]);
   const dotRefs = useRef<(HTMLSpanElement | null)[][]>([[], [], []]);
@@ -241,6 +243,18 @@ export const GameScreen = forwardRef<GameScreenHandle, GameScreenProps>(function
         if (isUrgent !== cache.urgent && timeCardRef.current) {
           timeCardRef.current.classList.toggle('tpf-time-urgent', isUrgent);
           cache.urgent = isUrgent;
+        }
+        // Hourglass sand: top chamber drains, bottom fills.
+        const frac = wave.duration > 0 ? Math.max(0, Math.min(1, wave.timeLeft / wave.duration)) : 0;
+        if (sandTopRef.current) {
+          const h = 15 * frac;
+          sandTopRef.current.setAttribute('y', String(18 - h));
+          sandTopRef.current.setAttribute('height', String(h));
+        }
+        if (sandBottomRef.current) {
+          const h = 15 * (1 - frac);
+          sandBottomRef.current.setAttribute('y', String(33 - h));
+          sandBottomRef.current.setAttribute('height', String(h));
         }
 
         // 2. O(stations) ring sweep (or repair % when broken) + working animation phase vars
@@ -432,15 +446,39 @@ export const GameScreen = forwardRef<GameScreenHandle, GameScreenProps>(function
           <span className="block truncate text-[9px] font-bold uppercase text-[#FFFFFF]">
             {strings.game.time}
           </span>
-          <b
-            ref={timeElRef}
-            dir="ltr"
-            translate="no"
-            className="tpf-num block whitespace-nowrap text-left text-[18px] leading-[1.3] text-[#FFFFFF] max-[360px]:text-[15px]"
-          >
-            {initialTimeSec}
-            {strings.game.timeUnit}
-          </b>
+          <span dir="ltr" className="flex items-center gap-1.5">
+            <svg
+              aria-hidden="true"
+              viewBox="0 0 24 36"
+              className="h-[26px] w-[17px] shrink-0"
+            >
+              <defs>
+                <clipPath id="tpf-hourglass-clip">
+                  <path d="M2 3h20l-8 15 8 15H2l8-15Z" />
+                </clipPath>
+              </defs>
+              <g clipPath="url(#tpf-hourglass-clip)">
+                <rect x="0" y="0" width="24" height="36" fill="rgba(255,255,255,0.22)" />
+                <rect ref={sandTopRef} x="0" y="3" width="24" height="15" fill="#FFD75E" />
+                <rect ref={sandBottomRef} x="0" y="33" width="24" height="0" fill="#FFD75E" />
+              </g>
+              <path
+                d="M2 3h20l-8 15 8 15H2l8-15Z"
+                fill="none"
+                stroke="#FFFFFF"
+                strokeWidth="1.6"
+                strokeLinejoin="round"
+              />
+            </svg>
+            <b
+              ref={timeElRef}
+              translate="no"
+              className="tpf-num whitespace-nowrap text-left text-[18px] leading-[1.3] text-[#FFFFFF] max-[360px]:text-[15px]"
+            >
+              {initialTimeSec}
+              {strings.game.timeUnit}
+            </b>
+          </span>
         </div>
       </div>
 

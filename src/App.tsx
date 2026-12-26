@@ -934,13 +934,13 @@ export default function App() {
       );
       accumulatorRef.current = result.accumulator;
 
-      // Mechanical clock tick-toc in the final 5 seconds (5, 4, 3, 2, 1),
-      // louder as time runs out.
-      if (activeWave.timeLeft > 0 && activeWave.timeLeft <= 5) {
+      // Mechanical clock tick-tock every second — the dominant sound,
+      // growing louder and more urgent in the final 5 seconds.
+      if (activeWave.timeLeft > 0) {
         const sec = Math.ceil(activeWave.timeLeft - 1e-9);
-        if (sec >= 1 && sec <= 5 && sec < lastClockTickSecRef.current) {
+        if (sec >= 1 && sec < lastClockTickSecRef.current) {
           lastClockTickSecRef.current = sec;
-          const vol = 0.35 + ((5 - sec) / 4) * 0.45;
+          const vol = sec <= 5 ? 0.8 + ((5 - sec) / 4) * 0.2 : 0.62;
           audioRef.current?.playClockTick(sec % 2 === 1, vol);
         }
       }

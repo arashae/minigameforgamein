@@ -415,11 +415,17 @@ export class WebAudioSink implements AudioSinkPort {
   }
 
   playClockTick(isTick: boolean, volume: number): void {
-    const v = Math.max(0.08, Math.min(0.8, volume));
+    // A real mechanical clock, front and center: sharp escapement click,
+    // wooden case resonance, alternating tick/tock pitch. This is the
+    // dominant sound of the game — everything else sits under it.
+    const v = Math.max(0.2, Math.min(1, volume));
     this.play((rig, now) => {
-      rig.noiseFilter.frequency.setValueAtTime(isTick ? 2100 : 1500, now);
-      rig.noise.triggerAttackRelease('32n', now, v * 0.5);
-      rig.membrane.triggerAttackRelease(isTick ? 'E4' : 'C4', '32n', now, v * 0.22);
+      rig.noiseFilter.frequency.setValueAtTime(isTick ? 2900 : 2100, now);
+      rig.noiseFilter.Q.value = 7;
+      rig.noise.triggerAttackRelease('64n', now, v);
+      rig.membrane.triggerAttackRelease(isTick ? 'A5' : 'F5', '32n', now, v * 0.85);
+      rig.metal.triggerAttackRelease(isTick ? 'E7' : 'C7', '64n', now, v * 0.35);
+      setTimeout(() => { rig.noiseFilter.Q.value = 0.9; }, 90);
     });
   }
 
