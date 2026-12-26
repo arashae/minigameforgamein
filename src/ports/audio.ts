@@ -100,9 +100,6 @@ export class WebAudioSink implements AudioSinkPort {
       const reverb = new Tone.Freeverb({ roomSize: 0.72, dampening: 3200, wet: 0.32 }).connect(master);
       const chorus = new Tone.Chorus(1.6, 3.5, 0.18).connect(reverb).start();
       const warmth = new Tone.Filter(3400, 'lowpass').connect(chorus);
-      const echo = new Tone.PingPongDelay('8n.', 0.16);
-      echo.wet.value = 0.12;
-      echo.connect(reverb);
 
       const pluck = new Tone.PolySynth(Tone.FMSynth, {
         harmonicity: 3.01,
@@ -112,9 +109,9 @@ export class WebAudioSink implements AudioSinkPort {
         modulation: { type: 'triangle' },
         modulationEnvelope: { attack: 0.002, decay: 0.16, sustain: 0, release: 0.5 },
       });
+      pluck.maxPolyphony = 16;
       pluck.volume.value = -13;
       pluck.connect(warmth);
-      pluck.connect(echo);
 
       const pad = new Tone.PolySynth(Tone.AMSynth, {
         harmonicity: 2,
@@ -123,6 +120,7 @@ export class WebAudioSink implements AudioSinkPort {
         modulation: { type: 'sine' },
         modulationEnvelope: { attack: 0.12, decay: 0.4, sustain: 0.4, release: 1.2 },
       });
+      pad.maxPolyphony = 8;
       pad.volume.value = -19;
       pad.connect(warmth);
 
@@ -145,7 +143,6 @@ export class WebAudioSink implements AudioSinkPort {
       });
       metal.volume.value = -34;
       metal.connect(warmth);
-      metal.connect(echo);
 
       const noiseFilter = new Tone.Filter(1600, 'bandpass');
       noiseFilter.Q.value = 0.9;
@@ -177,13 +174,20 @@ export class WebAudioSink implements AudioSinkPort {
   /** Fire-and-forget: load the rig on first use, play when ready. */
   private play(fn: (rig: Rig, now: number) => void): void {
     if (this.muted) return;
+    const run = (rig: Rig) => {
+      try {
+        if (this.tone) fn(rig, this.tone.now());
+      } catch {
+        // Audio must never crash the game; drop the effect.
+      }
+    };
     if (this.rig && this.tone) {
       if (this.tone.getContext().state !== 'running') void this.tone.start().catch(() => undefined);
-      fn(this.rig, this.tone.now());
+      run(this.rig);
       return;
     }
     void this.ensureRig().then((rig) => {
-      if (rig && this.tone && !this.muted) fn(rig, this.tone.now());
+      if (rig && !this.muted) run(rig);
     });
   }
 

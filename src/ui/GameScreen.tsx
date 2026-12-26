@@ -55,10 +55,10 @@ interface GameScreenProps {
 const REF_BOARD_WIDTH = 398;
 const REF_BOARD_HEIGHT = 266;
 const REF_STATION_SIZE = 80;
-const REF_ARC_RADIUS = 198.5;
-const REF_ARC_CENTER_Y = 289;
+const REF_ARC_RADIUS = 190;
+const REF_ARC_CENTER_Y = 295;
 const REF_RIBBON_STROKE = 62;
-const ARC_STEP_RAD = 0.525;
+const ARC_STEP_RAD = 0.46;
 const RIBBON_EXTENT_STEPS = 1.6;
 const RING_PAD = 4;
 
