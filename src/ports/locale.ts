@@ -146,7 +146,7 @@ export interface GameStrings {
 
 export const STRINGS: GameStrings = {
   brand: {
-    name: 'گیمین ۸',
+    name: 'گیمین',
     year: '2027',
     gameHeaderTitle: 'گیمین ۸',
     gameHeaderSub: 'کارخانه رب گوجه‌فرنگی',

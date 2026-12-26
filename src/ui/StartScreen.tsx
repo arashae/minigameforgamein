@@ -114,18 +114,9 @@ export function StartScreen({
       <div className="relative z-10 flex items-center justify-between gap-3">
         <div className="flex items-center gap-2.5 rounded-2xl border border-white/15 bg-white/[0.06] px-3 py-2 shadow-[0_2px_10px_rgba(0,0,0,0.14)]">
           <BrandMark className="h-[27px] w-[18px] text-[#FDFDFD]" />
-          <div>
-            <strong className="block text-[14px] font-extrabold leading-tight text-[#FDFDFD]">
-              {strings.brand.name}
-            </strong>
-            <small
-              dir="ltr"
-              translate="no"
-              className="tpf-num block text-[10.5px] font-semibold tracking-[0.14em] text-[#E4CBD2]"
-            >
-              {strings.brand.year}
-            </small>
-          </div>
+          <strong className="text-[14px] font-extrabold leading-tight text-[#FDFDFD]">
+            {strings.brand.name} | {strings.start.tagline}
+          </strong>
         </div>
       </div>
 
