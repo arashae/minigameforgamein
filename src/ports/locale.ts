@@ -151,7 +151,7 @@ export const STRINGS: GameStrings = {
     gameHeaderTitle: 'شبیه‌سازی کارخانه',
     gameHeaderSub: 'رب گوجه‌فرنگی',
   },
-  stations: ['تأمین', 'فرآوری', 'بسته‌بندی', 'ارسال'],
+  stations: ['گلخانه', 'هم‌زن', 'بسته‌بندی', 'ارسال'],
   rarities: {
     common: 'معمولی',
     rare: 'کمیاب',
@@ -214,7 +214,7 @@ export const STRINGS: GameStrings = {
       {
         targetId: 'factory-board',
         kind: 'next',
-        text: 'خط تولید خودش کار می‌کند: گوجه از تأمین می‌آید، در فرآوری پخته می‌شود، در بسته‌بندی قوطی می‌شود و با ارسال می‌رود.',
+        text: 'خط تولید خودش کار می‌کند: گوجه از گلخانه می‌آید، در هم‌زن پخته می‌شود، در بسته‌بندی قوطی می‌شود و با ارسال می‌رود.',
       },
       {
         targetId: 'factory-board',
@@ -234,7 +234,7 @@ export const STRINGS: GameStrings = {
       {
         targetId: 'station-1',
         kind: 'action',
-        text: 'حالا نوبت توست، مدیر! روی «فرآوری» بزن تا اورکلاک ⚡ شود و دوبرابر سریع‌تر کار کند.',
+        text: 'حالا نوبت توست، مدیر! روی «هم‌زن» بزن تا اورکلاک ⚡ شود و دوبرابر سریع‌تر کار کند.',
       },
       {
         targetId: 'station-1',
