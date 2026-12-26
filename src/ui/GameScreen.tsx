@@ -19,9 +19,6 @@ import {
   MachineGlyph,
   NextIcon,
   PauseIcon,
-  SunIcon,
-  CoinIcon,
-  CanIcon,
 } from './icons';
 import { Factory3DLayer, type Factory3DHandle } from './Factory3DLayer';
 import { FactoryBackdrop } from './FactoryBackdrop';
@@ -386,82 +383,102 @@ export const GameScreen = forwardRef<GameScreenHandle, GameScreenProps>(function
         </div>
       </header>
 
-      {/* HUD — two columns: day+money on the right, time+orders on the left */}
+      {/* HUD — one unified professional bar, four divided cells */}
       <div
         dir="rtl"
-        className="tpf-rise-in relative z-[1] mt-3 grid grid-cols-2 gap-2.5 text-right"
+        className="tpf-rise-in relative z-[1] mt-3 grid grid-cols-4 overflow-hidden rounded-[18px] border border-[#E8D5DB] bg-white/85 text-right shadow-[0_10px_30px_rgba(114,0,29,0.10)] backdrop-blur-md"
       >
-        {/* Right column: day, money */}
-        <div className="grid min-w-0 content-start gap-2.5">
-          <div className="flex items-center gap-2.5 rounded-[16px] border border-[#E8D5DB] bg-white/85 shadow-[0_8px_24px_rgba(114,0,29,0.10)] backdrop-blur-md px-3.5 py-2 max-[360px]:px-2.5">
-            <span className="grid h-9 w-9 shrink-0 place-items-center rounded-[11px] bg-[#FBEBEF] text-[#E8A90C]">
-              <SunIcon className="h-5 w-5" />
-            </span>
-            <span className="min-w-0 flex-1">
-              <span className="block truncate text-[9.5px] font-bold text-[#8A6D74]">{strings.game.wave}</span>
-              <b dir="ltr" translate="no" className="tpf-num block whitespace-nowrap text-left text-[19px] font-extrabold leading-[1.2] text-[#292929]">
-                {waveNumber}
-              </b>
-            </span>
-          </div>
-          <div id="hud-money-card" className="flex items-center gap-2.5 rounded-[16px] border border-[#E8D5DB] bg-white/85 shadow-[0_8px_24px_rgba(114,0,29,0.10)] backdrop-blur-md px-3.5 py-2 max-[360px]:px-2.5">
-            <span className="grid h-9 w-9 shrink-0 place-items-center rounded-[11px] bg-[#FFF6D6]">
-              <CoinIcon className="h-5 w-5" />
-            </span>
-            <span className="min-w-0 flex-1">
-              <span className="block truncate text-[9.5px] font-bold text-[#8A6D74]">{strings.game.money}</span>
-              <b key={money} dir="ltr" translate="no" className="tpf-num tpf-hud-bump block whitespace-nowrap text-left text-[19px] font-extrabold leading-[1.2] text-[#292929]">
-                {formatMoney(money)}
-              </b>
-            </span>
-          </div>
+        <div className="min-w-0 px-3 py-2.5 max-[360px]:px-2">
+          <span className="flex items-center gap-1 text-[9.5px] font-bold text-[#8A6D74]">
+            <span aria-hidden="true" className="h-1.5 w-1.5 rounded-full bg-[#72001D]" />
+            <span className="truncate">{strings.game.wave}</span>
+          </span>
+          <b
+            dir="ltr"
+            translate="no"
+            className="tpf-num mt-0.5 block whitespace-nowrap text-left text-[20px] font-extrabold leading-[1.25] text-[#292929] max-[360px]:text-[16px]"
+          >
+            {waveNumber}
+          </b>
         </div>
 
-        {/* Left column: time, orders */}
-        <div className="grid min-w-0 content-start gap-2.5">
-          <div ref={timeCardRef} className="flex items-center gap-2.5 rounded-[16px] border border-[#E8D5DB] bg-white/85 shadow-[0_8px_24px_rgba(114,0,29,0.10)] backdrop-blur-md px-3.5 py-2 max-[360px]:px-2.5">
-            <span dir="ltr" className="flex shrink-0 items-center">
-              <svg aria-hidden="true" viewBox="0 0 24 36" className="h-[30px] w-[20px]">
-                <defs>
-                  <clipPath id="tpf-hourglass-clip">
-                    <path d="M2 3h20l-8 15 8 15H2l8-15Z" />
-                  </clipPath>
-                </defs>
-                <g clipPath="url(#tpf-hourglass-clip)">
-                  <rect x="0" y="0" width="24" height="36" fill="rgba(114,0,29,0.08)" />
-                  <rect ref={sandTopRef} x="0" y="3" width="24" height="15" fill="#E8A90C" />
-                  <rect ref={sandBottomRef} x="0" y="33" width="24" height="0" fill="#E8A90C" />
-                </g>
-                <path d="M2 3h20l-8 15 8 15H2l8-15Z" fill="none" stroke="#72001D" strokeWidth="1.7" strokeLinejoin="round" />
-              </svg>
-            </span>
-            <span className="min-w-0 flex-1">
-              <span className="block truncate text-[9.5px] font-bold text-[#8A6D74]">{strings.game.time}</span>
-              <b ref={timeElRef} dir="ltr" translate="no" className="tpf-num block whitespace-nowrap text-left text-[19px] font-extrabold leading-[1.2] text-[#72001D]">
-                {initialTimeSec}
-                {strings.game.timeUnit}
-              </b>
-            </span>
-          </div>
-          <div
-            id="hud-orders-card"
-            className={`flex items-center gap-2.5 rounded-[16px] border border-[#E8D5DB] bg-white/85 shadow-[0_8px_24px_rgba(114,0,29,0.10)] backdrop-blur-md px-3.5 py-2 transition-colors duration-300 max-[360px]:px-2.5 ${
-              goalMet ? 'tpf-goal-pop bg-[#E7F6E9] text-[#14532D]' : 'text-[#292929]'
+        <div id="hud-money-card" className="min-w-0 border-s border-[#F0E2E6] px-3 py-2.5 max-[360px]:px-2">
+          <span className="flex items-center gap-1 text-[9.5px] font-bold text-[#8A6D74]">
+            <span aria-hidden="true" className="h-1.5 w-1.5 rounded-full bg-[#E8A90C]" />
+            <span className="truncate">{strings.game.money}</span>
+          </span>
+          <b
+            key={money}
+            dir="ltr"
+            translate="no"
+            className="tpf-num tpf-hud-bump mt-0.5 block whitespace-nowrap text-left text-[20px] font-extrabold leading-[1.25] text-[#292929] max-[360px]:text-[16px]"
+          >
+            {formatMoney(money)}
+          </b>
+        </div>
+
+        <div
+          id="hud-orders-card"
+          className={`min-w-0 border-s border-[#F0E2E6] px-3 py-2.5 transition-colors duration-300 max-[360px]:px-2 ${
+            goalMet ? 'tpf-goal-pop bg-[#E7F6E9] text-[#14532D]' : 'text-[#292929]'
+          }`}
+        >
+          <span
+            className={`flex items-center gap-1 text-[9.5px] font-bold ${
+              goalMet ? 'text-[#166534]' : 'text-[#8A6D74]'
             }`}
           >
-            <span className="grid h-9 w-9 shrink-0 place-items-center rounded-[11px] bg-[#FBEBEF]">
-              <CanIcon className="h-5 w-5" />
-            </span>
-            <span className="min-w-0 flex-1">
-              <span className={`flex items-center gap-1 truncate text-[9.5px] font-bold ${goalMet ? 'text-[#166534]' : 'text-[#8A6D74]'}`}>
-                {goalMet && <CheckIcon className="h-2.5 w-2.5 shrink-0" />}
-                <span className="truncate">{goalMet ? strings.game.goalMet : strings.game.orders}</span>
-              </span>
-              <b key={delivered} dir="ltr" translate="no" className="tpf-num tpf-hud-bump block whitespace-nowrap text-left text-[19px] font-extrabold leading-[1.2]">
-                {delivered}/{quota}
-              </b>
-            </span>
-          </div>
+            <span
+              aria-hidden="true"
+              className={`h-1.5 w-1.5 rounded-full ${goalMet ? 'bg-[#22C55E]' : 'bg-[#C50032]'}`}
+            />
+            {goalMet && <CheckIcon className="h-2.5 w-2.5 shrink-0" />}
+            <span className="truncate">{goalMet ? strings.game.goalMet : strings.game.orders}</span>
+          </span>
+          <b
+            key={delivered}
+            dir="ltr"
+            translate="no"
+            className="tpf-num tpf-hud-bump mt-0.5 block whitespace-nowrap text-left text-[20px] font-extrabold leading-[1.25] max-[360px]:text-[16px]"
+          >
+            {delivered}/{quota}
+          </b>
+        </div>
+
+        <div ref={timeCardRef} className="min-w-0 border-s border-[#F0E2E6] px-3 py-2.5 max-[360px]:px-2">
+          <span className="flex items-center gap-1 text-[9.5px] font-bold text-[#8A6D74]">
+            <span aria-hidden="true" className="h-1.5 w-1.5 rounded-full bg-[#C50032]" />
+            <span className="truncate">{strings.game.time}</span>
+          </span>
+          <span dir="ltr" className="mt-0.5 flex items-center gap-1.5">
+            <svg aria-hidden="true" viewBox="0 0 24 36" className="h-[25px] w-[16px] shrink-0">
+              <defs>
+                <clipPath id="tpf-hourglass-clip">
+                  <path d="M2 3h20l-8 15 8 15H2l8-15Z" />
+                </clipPath>
+              </defs>
+              <g clipPath="url(#tpf-hourglass-clip)">
+                <rect x="0" y="0" width="24" height="36" fill="rgba(114,0,29,0.08)" />
+                <rect ref={sandTopRef} x="0" y="3" width="24" height="15" fill="#E8A90C" />
+                <rect ref={sandBottomRef} x="0" y="33" width="24" height="0" fill="#E8A90C" />
+              </g>
+              <path
+                d="M2 3h20l-8 15 8 15H2l8-15Z"
+                fill="none"
+                stroke="#72001D"
+                strokeWidth="1.7"
+                strokeLinejoin="round"
+              />
+            </svg>
+            <b
+              ref={timeElRef}
+              translate="no"
+              className="tpf-num whitespace-nowrap text-left text-[20px] font-extrabold leading-[1.25] text-[#72001D] max-[360px]:text-[16px]"
+            >
+              {initialTimeSec}
+              {strings.game.timeUnit}
+            </b>
+          </span>
         </div>
       </div>
 
@@ -470,7 +487,7 @@ export const GameScreen = forwardRef<GameScreenHandle, GameScreenProps>(function
         id="factory-board"
         ref={boardRef}
         dir="ltr"
-        className="tpf-rise-in relative mt-4 w-full overflow-visible"
+        className="tpf-rise-in relative mt-10 w-full overflow-visible"
         style={{ height: `${geo.boardHeight}px` }}
       >
         {/* Smooth rounded-endcap crescent ribbon SVG centered on exact station arc */}
