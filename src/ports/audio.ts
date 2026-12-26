@@ -31,6 +31,7 @@ interface Rig {
   pad: ToneTypes.PolySynth;
   membrane: ToneTypes.MembraneSynth;
   metal: ToneTypes.MetalSynth;
+  coinMetal: ToneTypes.MetalSynth;
   noise: ToneTypes.NoiseSynth;
   noiseFilter: ToneTypes.Filter;
   steam: ToneTypes.NoiseSynth;
@@ -151,6 +152,19 @@ export class WebAudioSink implements AudioSinkPort {
       metal.volume.value = -34;
       metal.connect(warmth);
 
+      // Coins stay bright: dedicated metal voice that bypasses the
+      // warmth lowpass so the clink keeps its metallic edge and ring.
+      const coinMetal = new Tone.MetalSynth({
+        envelope: { attack: 0.001, decay: 0.9, release: 1.4 },
+        harmonicity: 5.43,
+        modulationIndex: 32,
+        resonance: 5600,
+        octaves: 1.6,
+      });
+      coinMetal.volume.value = -21;
+      coinMetal.connect(master);
+      coinMetal.connect(reverb);
+
       const noiseFilter = new Tone.Filter(1600, 'bandpass');
       noiseFilter.Q.value = 0.9;
       noiseFilter.connect(warmth);
@@ -213,7 +227,7 @@ export class WebAudioSink implements AudioSinkPort {
       alarmSynth.volume.value = -24;
       alarmSynth.connect(alarmFilter);
 
-      this.rig = { pluck, pad, membrane, metal, noise, noiseFilter, steam, steamFilter, ambienceGain, ambienceFilter, actionGain, actionMembrane, alarmSynth, master };
+      this.rig = { pluck, pad, membrane, metal, coinMetal, noise, noiseFilter, steam, steamFilter, ambienceGain, ambienceFilter, actionGain, actionMembrane, alarmSynth, master };
       return this.rig;
     } catch {
       return null;
@@ -276,7 +290,7 @@ export class WebAudioSink implements AudioSinkPort {
     this.deliveryStep += 1;
     this.play((rig, now) => {
       rig.membrane.triggerAttackRelease('C3', '8n', now, 0.4);
-      rig.metal.triggerAttackRelease(note, '16n', now + 0.01, 0.4);
+      rig.coinMetal.triggerAttackRelease(note, '16n', now + 0.01, 0.55);
       rig.pluck.triggerAttackRelease('E5', '16n', now + 0.01, 0.25);
     });
   }
@@ -444,11 +458,12 @@ export class WebAudioSink implements AudioSinkPort {
   }
 
   playCoinClink(): void {
-    // Cash register: coin drop + drawer bell.
+    // A real coin: bright metallic strike, second higher strike as it
+    // settles, long shimmering ring. No softening filter in the path.
     this.play((rig, now) => {
-      rig.metal.triggerAttackRelease('B6', '32n', now, 0.4);
-      rig.metal.triggerAttackRelease('E7', '16n', now + 0.05, 0.38);
-      rig.membrane.triggerAttackRelease('E3', '32n', now + 0.05, 0.25);
+      rig.coinMetal.triggerAttackRelease('B6', '16n', now, 0.65);
+      rig.coinMetal.triggerAttackRelease('E7', '8n', now + 0.055, 0.6);
+      rig.pluck.triggerAttackRelease('E7', '16n', now + 0.055, 0.18);
     });
   }
 
