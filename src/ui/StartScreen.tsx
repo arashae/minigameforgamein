@@ -1,7 +1,14 @@
 import { useEffect, useRef, useState } from 'react';
 import type { Locale, LocaleStrings } from '../ports/locale';
 import { MAJOR_OPTIONS, UNIVERSITY_OPTIONS } from '../config/gameConfig';
-import { getOrCreateReferralCode, validatePlayerProfile } from '../ports/scoreStore';
+import {
+  captureReferredByFromUrl,
+  fetchReferralStatus,
+  getOrCreateReferralCode,
+  registerReferralIdentity,
+  validatePlayerProfile,
+  type ReferralStatus,
+} from '../ports/scoreStore';
 import { BrandMark } from './icons';
 import { LanguageToggle } from './LanguageToggle';
 
@@ -45,6 +52,9 @@ export function StartScreen({
   const phoneInputRef = useRef<HTMLInputElement>(null);
   const [attemptedSubmit, setAttemptedSubmit] = useState(false);
   const [copiedRef, setCopiedRef] = useState(false);
+  const [referredByCode] = useState<string | null>(() => captureReferredByFromUrl());
+  const [referredInfo, setReferredInfo] = useState<ReferralStatus | null>(null);
+  const [ownReferralInfo, setOwnReferralInfo] = useState<ReferralStatus | null>(null);
   const isCustomUni = Boolean(playerUniversity) && !UNIVERSITY_OPTIONS.some((o) => o.value === playerUniversity);
   const isCustomMajor = Boolean(playerMajor) && !MAJOR_OPTIONS.some((o) => o.value === playerMajor);
   const [uniOtherMode, setUniOtherMode] = useState(isCustomUni);
@@ -56,7 +66,55 @@ export function StartScreen({
 
   const validation = validatePlayerProfile(playerName, playerPhone, playerUniversity, playerMajor);
   const myRefCode = getOrCreateReferralCode(validation.sanitized.phone);
+  const showReferredNotice =
+    Boolean(referredByCode) && !(validation.phoneValid && referredByCode === myRefCode);
+
+  // Who referred me (for the referred-by notice).
+  useEffect(() => {
+    if (!referredByCode) return;
+    let cancelled = false;
+    void fetchReferralStatus(referredByCode).then((status) => {
+      if (!cancelled) setReferredInfo(status);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [referredByCode]);
+
+  // How many times my own invite link has been used. Only meaningful once
+  // the phone is valid, since the code is derived from it; uses are counted
+  // by the server after a referred friend submits a score.
+  useEffect(() => {
+    if (!validation.phoneValid) {
+      setOwnReferralInfo(null);
+      return;
+    }
+    let cancelled = false;
+    const timer = setTimeout(() => {
+      void fetchReferralStatus(myRefCode).then((status) => {
+        if (!cancelled) setOwnReferralInfo(status);
+      });
+    }, 300);
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+  }, [myRefCode, validation.phoneValid]);
+
   const handleCopyReferral = () => {
+    // The invite code is derived from the phone number and the referred
+    // player is shown the referrer's name, so both must be entered first;
+    // copying earlier would share a placeholder code that credits nobody.
+    if (!validation.valid) {
+      setAttemptedSubmit(true);
+      if (!validation.nameValid) {
+        nameInputRef.current?.focus();
+      } else {
+        phoneInputRef.current?.focus();
+      }
+      return;
+    }
+    registerReferralIdentity(myRefCode, validation.sanitized.name, validation.sanitized.phone);
     const base = typeof window !== 'undefined' ? `${window.location.origin}${window.location.pathname}` : '';
     const url = `${base}?ref=${myRefCode}`;
     if (typeof navigator !== 'undefined' && navigator.clipboard) {
@@ -386,18 +444,37 @@ export function StartScreen({
             {strings.start.howToPlay}
           </button>
         </div>
+        {showReferredNotice && referredByCode && (
+          <div
+            role="note"
+            dir={strings.isRtl ? 'rtl' : 'ltr'}
+            className="mt-2.5 rounded-2xl border border-[#FFD75E]/60 bg-[#FFD75E]/15 px-3 py-2 text-[11.5px] font-bold leading-snug text-[#FFF4CC]"
+          >
+            {referredInfo?.referrerName
+              ? strings.start.referredByNotice(referredInfo.referrerName)
+              : strings.start.referredByUnknownNotice(referredByCode)}
+          </div>
+        )}
+
         <div
           dir={strings.isRtl ? 'rtl' : 'ltr'}
-          className="mt-2.5 flex items-center justify-between gap-2 rounded-2xl border border-white/15 bg-black/20 px-3 py-2 text-[11px] text-[#F4DFE4]"
+          className="mt-2.5 rounded-2xl border border-white/15 bg-black/20 px-3 py-2 text-[11px] text-[#F4DFE4]"
         >
-          <span className="leading-snug">{strings.start.referralBadge}</span>
-          <button
-            type="button"
-            onClick={handleCopyReferral}
-            className="shrink-0 rounded-full bg-[#FFD75E] px-2.5 py-1 text-[10.5px] font-extrabold text-[#292929] transition-transform active:scale-95"
-          >
-            {copiedRef ? strings.start.referralCopied : strings.start.copyReferral}
-          </button>
+          <div className="flex items-center justify-between gap-2">
+            <span className="leading-snug">{strings.start.referralBadge}</span>
+            <button
+              type="button"
+              onClick={handleCopyReferral}
+              className="shrink-0 rounded-full bg-[#FFD75E] px-2.5 py-1 text-[10.5px] font-extrabold text-[#292929] transition-transform active:scale-95"
+            >
+              {copiedRef ? strings.start.referralCopied : strings.start.copyReferral}
+            </button>
+          </div>
+          {validation.phoneValid && ownReferralInfo && (
+            <p className="mt-1.5 border-t border-white/10 pt-1.5 font-bold leading-snug text-[#FFD75E]">
+              {strings.start.referralUsage(ownReferralInfo.uses, ownReferralInfo.referrerBonusPoints)}
+            </p>
+          )}
         </div>
 
       </div>

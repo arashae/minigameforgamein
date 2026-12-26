@@ -60,6 +60,9 @@ export interface LocaleStrings {
     readonly referralBadge: string;
     readonly referralCopied: string;
     readonly copyReferral: string;
+    readonly referredByNotice: (name: string) => string;
+    readonly referredByUnknownNotice: (code: string) => string;
+    readonly referralUsage: (uses: number, bonusPoints: number) => string;
     readonly majorLabel: string;
     readonly selectOptional: string;
     readonly otherOption: string;
@@ -197,9 +200,17 @@ const EN_STRINGS: LocaleStrings = {
     phoneError: 'Enter an 11-digit mobile number starting with 09 (e.g. 09123456789).',
     universityLabel: 'University (Optional)',
     universityPlaceholder: 'e.g. Sharif - Industrial Eng.',
-    referralBadge: 'Invite friends: +100 pts for you & +$10 start bonus for them',
+    referralBadge: 'Invite friends: +2000 pts (2 waves) for you per friend who submits a score, +1000 pts (1 wave) for them — added to score submissions, not gameplay.',
     referralCopied: 'Invite link copied!',
     copyReferral: 'Copy Invite Link',
+    referredByNotice: (name) =>
+      `You were referred by ${name} — +1000 pts (1 wave) will be added to your score submissions.`,
+    referredByUnknownNotice: (code) =>
+      `You were referred via invite code ${code} — your +1000 pts (1 wave) bonus will be added to your score submissions once your referrer is registered.`,
+    referralUsage: (uses, bonusPoints) =>
+      uses === 0
+        ? 'Your invite link has not been used yet — uses count once a friend submits a score.'
+        : `Your invite link has been used ${uses} ${uses === 1 ? 'time' : 'times'} — +${bonusPoints} pts will be added to your new score submissions.`,
     majorLabel: 'Major (Optional)',
     selectOptional: 'Select (Optional)',
     otherOption: 'Other...',
@@ -357,9 +368,17 @@ const FA_STRINGS: LocaleStrings = {
     phoneError: 'شماره موبایل ۱۱ رقمی با 09 وارد کنید (مثلاً 09123456789).',
     universityLabel: 'دانشگاه (اختیاری)',
     universityPlaceholder: 'مثلاً شریف - مهندسی صنایع',
-    referralBadge: 'دعوت از دوستان: +100 امتیاز برای شما و +$10 شروع برای دوستتان',
+    referralBadge: 'دعوت از دوستان: به‌ازای هر دوستی که امتیاز ثبت کند +2000 امتیاز (۲ موج) برای شما و +1000 امتیاز (۱ موج) برای او — در ثبت امتیازها اضافه می‌شود، نه در خود بازی.',
     referralCopied: 'لینک دعوت کپی شد!',
     copyReferral: 'کپی لینک دعوت',
+    referredByNotice: (name) =>
+      `شما توسط ${name} دعوت شده‌اید — +1000 امتیاز (۱ موج) به ثبت امتیازهای شما اضافه می‌شود.`,
+    referredByUnknownNotice: (code) =>
+      `شما با کد دعوت ${code} آمده‌اید — پاداش +1000 امتیاز (۱ موج) پس از ثبت‌نام دعوت‌کننده به ثبت امتیازهای شما اضافه می‌شود.`,
+    referralUsage: (uses, bonusPoints) =>
+      uses === 0
+        ? 'لینک دعوت شما هنوز استفاده نشده است — پس از ثبت امتیاز دوستتان شمارش می‌شود.'
+        : `لینک دعوت شما ${uses} بار استفاده شده است — +${bonusPoints} امتیاز به ثبت امتیازهای جدید شما اضافه می‌شود.`,
     majorLabel: 'رشته (اختیاری)',
     selectOptional: 'انتخاب کنید (اختیاری)',
     otherOption: 'سایر...',

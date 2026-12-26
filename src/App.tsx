@@ -47,8 +47,8 @@ import {
   createLocalStorageScoreStore,
   createScoreId,
   deduplicateByPhone,
-  getActiveReferralStartBonus,
   getOrCreateReferralCode,
+  getReferredBy,
   loadSavedPlayerProfile,
   markReferralUsed,
   mergeAndRankScores,
@@ -465,7 +465,7 @@ export default function App() {
           playerProfileRef.current.major ?? '',
         );
         const myRefCode = getOrCreateReferralCode(validated.sanitized.phone);
-        const refInfo = getActiveReferralStartBonus(myRefCode);
+        const referredBy = getReferredBy(myRefCode);
         const nowMs = Date.now();
         const record: ScoreRecord = {
           id: scoreId,
@@ -474,7 +474,7 @@ export default function App() {
           ...(validated.sanitized.university ? { university: validated.sanitized.university } : {}),
           ...(validated.sanitized.major ? { major: validated.sanitized.major } : {}),
           referralCode: myRefCode,
-          ...(refInfo.referredBy ? { referredBy: refInfo.referredBy } : {}),
+          ...(referredBy ? { referredBy } : {}),
           invested: run.totalInvested,
           score: computeCompositeScore(Math.max(0, run.wave - 1), run.totalOrders, run.money, run.totalInvested, 0),
           money: run.money,
@@ -521,8 +521,9 @@ export default function App() {
         });
         setScores((prev) => [...prev, record]);
 
-        // Submit to shared backend (and persist in localStorage) then refine exact rank
-        if (refInfo.referredBy) markReferralUsed();
+        // Submit to shared backend (and persist in localStorage) then refine exact rank.
+        // The referral is only locked in once the server accepts the score,
+        // so a failed submission can still credit the referrer on retry.
         const tSnap = inputTelemetryRef.current;
         const telemetry: InputTelemetry = {
           totalClicks: tSnap.totalClicks,
@@ -540,12 +541,17 @@ export default function App() {
           runTokenRef.current = tok;
           lastSubmitRef.current = { record, editSecret, telemetry, runToken: tok, nowMs };
           const res = await scoreStore.submitScore(record, editSecret, undefined, tok, telemetry);
+          if (res.isShared && referredBy) markReferralUsed();
           setScores(res.scores);
           setIsSharedBoard(res.isShared);
           setSaveStatus(res.rejectedReason === 'bot' ? 'blocked_bot' : res.isShared ? 'saved' : 'failed');
           if (lastRunRef.current?.id === scoreId) {
+            // The server adds any referral bonus to the submission, so the
+            // saved record's score is the final one to show.
+            const saved = res.scores.find((s) => s.id === scoreId);
             setGameOverSummary((prev) => ({
               ...prev,
+              ...(typeof saved?.score === 'number' ? { finalScore: saved.score } : {}),
               rank: computeRankForScore(res.scores, scoreId, record.money, nowMs),
             }));
           }
@@ -783,9 +789,10 @@ export default function App() {
     setPlayerProfile(saved);
     setOrigin('start');
     rngRef.current = createSessionRng();
-    const myRefCode = getOrCreateReferralCode(saved.phone);
-    const { startBonus } = getActiveReferralStartBonus(myRefCode);
-    const run = createRunState(config, startBonus);
+    // Referral bonuses are score-only; a referred player starts with the
+    // same money as everyone else.
+    getOrCreateReferralCode(saved.phone);
+    const run = createRunState(config);
     runTokenRef.current = null;
     const tokP = startServerRun();
     runTokenPromiseRef.current = tokP;
@@ -807,9 +814,8 @@ export default function App() {
     setPlayerProfile(saved);
     setOrigin('start');
     rngRef.current = createSessionRng();
-    const myRefCode = getOrCreateReferralCode(saved.phone);
-    const { startBonus } = getActiveReferralStartBonus(myRefCode);
-    const run = createRunState(config, startBonus);
+    getOrCreateReferralCode(saved.phone);
+    const run = createRunState(config);
     runTokenRef.current = null;
     const tokP = startServerRun();
     runTokenPromiseRef.current = tokP;
@@ -822,12 +828,15 @@ export default function App() {
     if (!last) return;
     setSaveStatus('saving');
     void scoreStore.submitScore(last.record, last.editSecret, undefined, last.runToken, last.telemetry).then((res) => {
+      if (res.isShared && last.record.referredBy) markReferralUsed();
       setScores(res.scores);
       setIsSharedBoard(res.isShared);
       setSaveStatus(res.rejectedReason === 'bot' ? 'blocked_bot' : res.isShared ? 'saved' : 'failed');
       if (lastRunRef.current?.id === last.record.id) {
+        const saved = res.scores.find((s) => s.id === last.record.id);
         setGameOverSummary((prev) => ({
           ...prev,
+          ...(typeof saved?.score === 'number' ? { finalScore: saved.score } : {}),
           rank: computeRankForScore(res.scores, last.record.id ?? '', last.record.money, last.nowMs),
         }));
       }

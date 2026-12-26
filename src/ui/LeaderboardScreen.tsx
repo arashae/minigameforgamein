@@ -167,7 +167,7 @@ export function LeaderboardScreen({
               <>
                 <span aria-hidden="true">·</span>
                 <span className="rounded bg-[#FFD75E]/35 px-1 text-[10px] font-bold text-[#72001D]">
-                  +${entry.referralBonus} ref
+                  +{entry.referralBonus} ref
                 </span>
               </>
             )}

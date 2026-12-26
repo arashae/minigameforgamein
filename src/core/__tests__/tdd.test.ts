@@ -27,6 +27,8 @@ import {
   cycleTime,
   extraSecondPrice,
   overclockSlots,
+  REFERRED_BONUS_POINTS,
+  REFERRER_BONUS_POINTS,
   rollRarity,
   toggleShopOfferSelection,
 } from '../economy';
@@ -510,8 +512,12 @@ describe('Player registration & Leaderboard mechanics', () => {
   it('computes composite score 1000*w + 10*o + 0.5*(m + I - 20) and preserves university/major', () => {
     // w=10, o=200, m=120, I=300 => 10000 + 2000 + 0.5*(120 + 300 - 20) = 12200
     assert.equal(computeCompositeScore(10, 200, 120, 300, 0), 12200);
-    // With +100 referral bonus => 12300
-    assert.equal(computeCompositeScore(10, 200, 120, 300, 100), 12300);
+    // Referral bonuses are denominated in waves (1 wave = 1000 pts):
+    // referred player +1 wave, referrer +2 waves per referred submission.
+    assert.equal(REFERRED_BONUS_POINTS, 1000);
+    assert.equal(REFERRER_BONUS_POINTS, 2000);
+    assert.equal(computeCompositeScore(10, 200, 120, 300, REFERRED_BONUS_POINTS), 13200);
+    assert.equal(computeCompositeScore(10, 200, 120, 300, REFERRER_BONUS_POINTS), 14200);
 
     const prof = validatePlayerProfile('Ali', '09123456789', 'دانشگاه صنعتی شریف', 'مهندسی صنایع');
     assert.equal(prof.valid, true);

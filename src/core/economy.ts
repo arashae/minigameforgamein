@@ -1,6 +1,14 @@
 import { DEFAULT_CONFIG, type GameConfig, type RarityConfig } from '../config/gameConfig';
 import type { LevelShopOffer, RngPort, RunState, ShopOffer, ShopState, StationIndex } from './types';
 
+// Composite score awards 1000 points per wave cleared; referral bonuses are
+// denominated in waves: the referrer earns 2 waves per friend who submits a
+// score, the referred player earns 1 wave. Both are added to score
+// submissions only, never to in-game money or a run in progress.
+export const WAVE_SCORE_POINTS = 1000;
+export const REFERRER_BONUS_POINTS = 2 * WAVE_SCORE_POINTS;
+export const REFERRED_BONUS_POINTS = WAVE_SCORE_POINTS;
+
 export const OUTPUT_TOKEN_BASE_COST = 25;
 export const OUTPUT_TOKEN_GROWTH = 1.35;
 export const OUTPUT_CHANCE = 0.25;
@@ -466,7 +474,7 @@ export function computeCompositeScore(
 ): number {
   const base = Math.max(
     0,
-    Math.round(1000 * waves + 10 * orders + 0.5 * (money + invested - startMoney)),
+    Math.round(WAVE_SCORE_POINTS * waves + 10 * orders + 0.5 * (money + invested - startMoney)),
   );
   return base + Math.max(0, Math.trunc(referralBonus));
 }

@@ -4,7 +4,12 @@ import path from 'node:path';
 import express, { type Request, type Response } from 'express';
 import { DEFAULT_CONFIG } from './src/config/gameConfig';
 import { createDemandModel } from './src/core/demandModel';
-import { computeCompositeScore, getEntryScore } from './src/core/economy';
+import {
+  computeCompositeScore,
+  getEntryScore,
+  REFERRED_BONUS_POINTS,
+  REFERRER_BONUS_POINTS,
+} from './src/core/economy';
 
 interface StoredScore {
   id: string;
@@ -40,10 +45,10 @@ const demandModel = createDemandModel(DEFAULT_CONFIG);
 const USED_RUNS_TTL_MS = 24 * 60 * 60 * 1000;
 const usedRunIds = new Map<string, number>();
 const adminAuthBuckets = new Map<string, RateBucket>();
-const REFERRAL_BONUS_POINTS = 100;
 const IS_PROD = process.env.NODE_ENV === 'production';
 const DATA_DIR = path.resolve(process.cwd(), 'data');
 const SCORES_FILE = path.resolve(DATA_DIR, 'scores.json');
+const REFERRAL_IDENTITIES_FILE = path.resolve(DATA_DIR, 'referral-identities.json');
 const PREREG_FILE = path.resolve(DATA_DIR, 'preregisters.json');
 const USED_RUNS_FILE = path.resolve(DATA_DIR, 'used-runs.json');
 const UTM_FILE = path.resolve(DATA_DIR, 'utm-sources.json');
@@ -160,6 +165,110 @@ async function loadPreregistersFromDisk(): Promise<void> {
     preregisters = [];
   }
 }
+// Referral identities: who a referral code belongs to, registered when a
+// player copies their invite link (or submits a score), so a referred player
+// can be shown who referred them before the referrer has any score on file.
+interface ReferralIdentity {
+  code: string;
+  name: string;
+  phone: string;
+  dateEpochMs: number;
+}
+const MAX_REFERRAL_IDENTITIES = 5000;
+let referralIdentities: ReferralIdentity[] = [];
+let referralIdentityFlushQueue: Promise<void> = Promise.resolve();
+
+// Must match deriveReferralCode in src/ports/scoreStore.ts.
+function deriveReferralCode(phone: string): string | null {
+  if (!/^09[0-9]{9}$/.test(phone)) return null;
+  let hash = 0x811c9dc5;
+  for (let i = 0; i < phone.length; i++) {
+    hash ^= phone.charCodeAt(i);
+    hash = Math.imul(hash, 0x01000193);
+  }
+  hash ^= hash >>> 16;
+  hash = Math.imul(hash, 0x85ebca6b);
+  hash ^= hash >>> 13;
+  hash = Math.imul(hash, 0xc2b2ae35);
+  hash ^= hash >>> 16;
+  return 'G8' + ((hash >>> 0) % 36 ** 6).toString(36).toUpperCase().padStart(6, '0');
+}
+
+// Pre-2026 derivation, kept so invite links and score records created with
+// the old codes still resolve and credit the same player.
+function deriveLegacyReferralCode(phone: string): string | null {
+  if (!/^09[0-9]{9}$/.test(phone)) return null;
+  let hash = 0;
+  for (let i = 0; i < phone.length; i++) {
+    hash = (hash * 31 + phone.charCodeAt(i)) >>> 0;
+  }
+  return 'G8' + hash.toString(36).toUpperCase().padStart(5, '0').slice(0, 5);
+}
+
+function isOwnReferralCode(code: string, phone: string): boolean {
+  return code === deriveReferralCode(phone) || code === deriveLegacyReferralCode(phone);
+}
+
+function scheduleReferralIdentityFlush(): Promise<void> {
+  referralIdentityFlushQueue = referralIdentityFlushQueue
+    .then(async () => {
+      if (!REFERRAL_IDENTITIES_FILE.startsWith(DATA_DIR + path.sep)) {
+        throw new Error('Invalid referral identities file path');
+      }
+      await fs.mkdir(DATA_DIR, { recursive: true, mode: 0o700 });
+      const tmpPath = `${REFERRAL_IDENTITIES_FILE}.${process.pid}.${Date.now()}.tmp`;
+      await fs.writeFile(tmpPath, JSON.stringify(referralIdentities), { encoding: 'utf8', mode: 0o600 });
+      await fs.rename(tmpPath, REFERRAL_IDENTITIES_FILE);
+    })
+    .catch((err) => {
+      console.error('[referral] failed to flush identities:', err instanceof Error ? err.message : err);
+    });
+  return referralIdentityFlushQueue;
+}
+
+async function loadReferralIdentitiesFromDisk(): Promise<void> {
+  try {
+    const raw = await fs.readFile(REFERRAL_IDENTITIES_FILE, 'utf8');
+    const parsed: unknown = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return;
+    referralIdentities = parsed
+      .filter(
+        (r): r is ReferralIdentity =>
+          !!r && typeof r === 'object' &&
+          typeof (r as ReferralIdentity).code === 'string' &&
+          typeof (r as ReferralIdentity).name === 'string' &&
+          typeof (r as ReferralIdentity).phone === 'string' &&
+          typeof (r as ReferralIdentity).dateEpochMs === 'number',
+      )
+      .slice(-MAX_REFERRAL_IDENTITIES);
+  } catch {
+    referralIdentities = [];
+  }
+}
+
+function upsertReferralIdentity(code: string, name: string, phone: string): void {
+  const byPhone = referralIdentities.find((r) => r.phone === phone);
+  if (byPhone) {
+    if (byPhone.code === code && byPhone.name === name) return;
+    byPhone.code = code;
+    byPhone.name = name;
+    byPhone.dateEpochMs = Date.now();
+    void scheduleReferralIdentityFlush();
+    return;
+  }
+  const existing = referralIdentities.find((r) => r.code === code);
+  if (existing) {
+    // A code collision between two phones keeps the first identity.
+    return;
+  } else {
+    referralIdentities.push({ code, name, phone, dateEpochMs: Date.now() });
+    if (referralIdentities.length > MAX_REFERRAL_IDENTITIES) {
+      referralIdentities = referralIdentities.slice(-MAX_REFERRAL_IDENTITIES);
+    }
+  }
+  void scheduleReferralIdentityFlush();
+}
+
 let usedRunsFlushQueue: Promise<void> = Promise.resolve();
 function pruneUsedRuns(now = Date.now()): void {
   for (const [id, exp] of usedRunIds) {
@@ -384,6 +493,78 @@ function pruneScores(list: StoredScore[]): StoredScore[] {
   return sortScores([...kept.values()]);
 }
 
+// --- Referral accounting -------------------------------------------------
+// A referral "use" is counted once per referred phone number, credited to
+// the first referrer code that phone ever submitted with, and only once that
+// referred player has submitted a score. Bonuses are never added to a run in
+// progress or to existing records: the referrer earns REFERRER_BONUS_POINTS
+// (2 waves) per use and the referred player earns REFERRED_BONUS_POINTS
+// (1 wave), both added to every new score submission they make.
+function firstReferredByByPhone(): Map<string, string> {
+  const first = new Map<string, { code: string; dateEpochMs: number }>();
+  for (const s of scores) {
+    if (!s.phone || !s.referredBy) continue;
+    const cur = first.get(s.phone);
+    if (!cur || s.dateEpochMs < cur.dateEpochMs) {
+      first.set(s.phone, { code: s.referredBy, dateEpochMs: s.dateEpochMs });
+    }
+  }
+  return new Map([...first.entries()].map(([phone, v]) => [phone, v.code]));
+}
+
+function referralUseCount(code: string): number {
+  let uses = 0;
+  for (const [phone, referredBy] of firstReferredByByPhone()) {
+    if (referredBy === code && !isOwnReferralCode(code, phone)) uses += 1;
+  }
+  return uses;
+}
+
+// Uses credited to a player across both their current and legacy codes.
+function referralUseCountForPhone(phone: string): number {
+  const current = deriveReferralCode(phone);
+  const legacy = deriveLegacyReferralCode(phone);
+  return (current ? referralUseCount(current) : 0) + (legacy && legacy !== current ? referralUseCount(legacy) : 0);
+}
+
+function identityForCode(code: string): ReferralIdentity | undefined {
+  return referralIdentities.find((r) => r.code === code || isOwnReferralCode(code, r.phone));
+}
+
+function referrerNameForCode(code: string): string | null {
+  const identity = identityForCode(code);
+  if (identity) return identity.name;
+  let latest: StoredScore | null = null;
+  for (const s of scores) {
+    if (s.referralCode !== code && !(s.phone && isOwnReferralCode(code, s.phone))) continue;
+    if (!latest || s.dateEpochMs > latest.dateEpochMs) latest = s;
+  }
+  return latest?.name ?? null;
+}
+
+// A referred player's bonus only applies when the code belongs to a real,
+// different player: a registered identity or an existing score record.
+function isKnownReferrer(code: string, excludePhone: string): boolean {
+  if (referralIdentities.some((r) => r.phone !== excludePhone && (r.code === code || isOwnReferralCode(code, r.phone)))) return true;
+  return scores.some(
+    (s) => s.phone !== excludePhone && (s.referralCode === code || (s.phone ? isOwnReferralCode(code, s.phone) : false)),
+  );
+}
+
+function referralStatus(code: string) {
+  const identity = identityForCode(code);
+  const uses = identity ? referralUseCountForPhone(identity.phone) : referralUseCount(code);
+  const referrerName = referrerNameForCode(code);
+  return {
+    code,
+    known: referrerName !== null,
+    referrerName,
+    uses,
+    referrerBonusPoints: uses * REFERRER_BONUS_POINTS,
+    referredBonusPoints: REFERRED_BONUS_POINTS,
+  };
+}
+
 // Serialized atomic file flush to prevent concurrent write races
 let flushQueue: Promise<void> = Promise.resolve();
 
@@ -478,6 +659,7 @@ async function loadScoresFromDisk(): Promise<void> {
 
 async function startServer(): Promise<void> {
   await loadScoresFromDisk();
+  await loadReferralIdentitiesFromDisk();
   await loadPreregistersFromDisk();
   await loadUsedRunsFromDisk();
   await loadUtmSourcesFromDisk();
@@ -598,6 +780,48 @@ async function startServer(): Promise<void> {
     }
     res.setHeader('Cache-Control', 'no-store');
     res.json({ scores: toPublicScores(scores), ...(boardResetAt > 0 ? { boardResetAt } : {}) });
+  });
+
+  // Referral status for the start page: who a code belongs to, how many
+  // referred players have submitted a score with it, and the bonus points
+  // that will be added to new score submissions.
+  app.get('/api/referral/:code', (req: Request, res: Response) => {
+    if (isRateLimited(readBuckets, getClientIp(req), 120, 60_000)) {
+      res.status(429).json({ error: 'Too many requests' });
+      return;
+    }
+    const code = sanitizeRefCode(req.params.code);
+    if (!code) {
+      res.status(400).json({ error: 'Invalid referral code' });
+      return;
+    }
+    res.setHeader('Cache-Control', 'no-store');
+    res.json(referralStatus(code));
+  });
+
+  // Register who an invite code belongs to when a player copies their link,
+  // so referred players can see the referrer's name right away. The code
+  // must be the one derived from the phone number.
+  app.post('/api/referral/register', (req: Request, res: Response) => {
+    if (!requireBrowserRequest(req, res)) return;
+    if (isRateLimited(writeBuckets, getClientIp(req), 20, 60_000)) {
+      res.status(429).json({ error: 'Too many requests' });
+      return;
+    }
+    const body = req.body as Record<string, unknown> | null;
+    if (!body || typeof body !== 'object') {
+      res.status(400).json({ error: 'Invalid payload' });
+      return;
+    }
+    const name = sanitizeName(body.name);
+    const phone = sanitizePhone(body.phone);
+    const code = sanitizeRefCode(body.code);
+    if (!name || !phone || !code || !isOwnReferralCode(code, phone)) {
+      res.status(400).json({ error: 'Invalid referral identity' });
+      return;
+    }
+    upsertReferralIdentity(code, name, phone);
+    res.json(referralStatus(code));
   });
 
   // Submit a completed run score
@@ -747,34 +971,26 @@ async function startServer(): Promise<void> {
       return;
     }
     const referralCode = sanitizeRefCode(body.referralCode);
-    const referredBy = sanitizeRefCode(body.referredBy);
+    const submittedReferredBy = sanitizeRefCode(body.referredBy);
     const utmSource = sanitizeUtmSource(body.utmSource) || DEFAULT_UTM_SOURCE;
 
-    // Credit referrer (+100 pts) once per unique referred phone number
-    if (referredBy && referredBy !== referralCode) {
-      const alreadyCredited = scores.some(
-        (s) => s.phone === phone && s.referredBy === referredBy,
-      );
-      if (!alreadyCredited) {
-        const referrerIdx = scores.findIndex((s) => s.referralCode === referredBy && s.phone !== phone);
-        if (referrerIdx !== -1) {
-          const refScore = scores[referrerIdx];
-          const nextBonus = (refScore.referralBonus ?? 0) + REFERRAL_BONUS_POINTS;
-          scores[referrerIdx] = {
-            ...refScore,
-            referralBonus: nextBonus,
-            referralCount: (refScore.referralCount ?? 0) + 1,
-            score: computeCompositeScore(
-              refScore.waves,
-              refScore.orders,
-              refScore.money,
-              refScore.invested ?? 0,
-              nextBonus,
-            ),
-          };
-        }
-      }
-    }
+    // Referral bonuses apply to new submissions only, never to a run in
+    // progress or to existing records. A phone is credited to the first
+    // referrer code it ever submitted with; switching links later does not
+    // move or duplicate the credit.
+    const priorReferredBy = firstReferredByByPhone().get(phone);
+    const referredBy =
+      priorReferredBy ??
+      (submittedReferredBy && submittedReferredBy !== referralCode && !isOwnReferralCode(submittedReferredBy, phone)
+        ? submittedReferredBy
+        : undefined);
+    // Referred player: +1 wave, once their referrer is a known player.
+    const referredBonus =
+      referredBy && isKnownReferrer(referredBy, phone) ? REFERRED_BONUS_POINTS : 0;
+    // Referrer: +2 waves per referred player who has submitted a score,
+    // counting uses of both their current and legacy invite codes.
+    const referralCount = referralCode ? referralUseCountForPhone(phone) : 0;
+    const referralBonus = referralCount * REFERRER_BONUS_POINTS + referredBonus;
 
     const record: StoredScore = {
       id,
@@ -783,7 +999,9 @@ async function startServer(): Promise<void> {
       ...(university ? { university } : {}),
       ...(major ? { major } : {}),
       ...(referralCode ? { referralCode } : {}),
-      ...(referredBy && referredBy !== referralCode ? { referredBy } : {}),
+      ...(referredBy ? { referredBy } : {}),
+      ...(referralBonus > 0 ? { referralBonus } : {}),
+      ...(referralCount > 0 ? { referralCount } : {}),
       utmSource,
       ...((req as Request & { _runDurationMs?: number })._runDurationMs !== undefined
         ? { runDurationMs: (req as Request & { _runDurationMs?: number })._runDurationMs }
@@ -799,7 +1017,7 @@ async function startServer(): Promise<void> {
           ? { flagReason: 'high_wave' }
           : {}),
       invested,
-      score: computeCompositeScore(waves, orders, money, invested, 0),
+      score: computeCompositeScore(waves, orders, money, invested, referralBonus),
       money,
       waves,
       orders,
@@ -812,6 +1030,10 @@ async function startServer(): Promise<void> {
         const firstKey = editHashes.keys().next().value;
         if (firstKey) editHashes.delete(firstKey);
       }
+    }
+
+    if (referralCode && isOwnReferralCode(referralCode, phone)) {
+      upsertReferralIdentity(referralCode, name, phone);
     }
 
     scores = pruneScores([...scores, record]);
@@ -991,7 +1213,8 @@ async function startServer(): Promise<void> {
     const allSorted = sortScores(scores);
     const bestPlayers = deduplicateBestPlayers(allSorted);
     const uniquePhones = new Set(scores.map((s) => s.phone).filter(Boolean));
-    const totalReferrals = scores.reduce((acc, s) => acc + (s.referralCount ?? 0), 0);
+    // Unique referred players, not the per-record referralCount snapshots.
+    const totalReferrals = firstReferredByByPhone().size;
     res.json({
       scores: bestPlayers,
       allScores: allSorted,

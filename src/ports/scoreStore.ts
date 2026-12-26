@@ -221,12 +221,16 @@ function leaderboardFields(record: ScoreRecord) {
   }
   const phoneHash = typeof record.phoneHash === 'string' && /^[a-f0-9]{8,64}$/i.test(record.phoneHash) ? record.phoneHash : undefined;
   const utmSource = typeof record.utmSource === 'string' && /^[a-z0-9_-]{1,40}$/i.test(record.utmSource) ? record.utmSource.toLowerCase() : undefined;
+  const referralCode = typeof record.referralCode === 'string' && /^[A-Z0-9]{4,16}$/.test(record.referralCode) ? record.referralCode : undefined;
+  const referredBy = typeof record.referredBy === 'string' && /^[A-Z0-9]{4,16}$/.test(record.referredBy) ? record.referredBy : undefined;
   return {
     ...fields,
     ...(university ? { university } : {}),
     ...(major ? { major } : {}),
     ...(phoneHash ? { phoneHash } : {}),
     ...(utmSource ? { utmSource } : {}),
+    ...(referralCode ? { referralCode } : {}),
+    ...(referredBy ? { referredBy } : {}),
   };
 }
 
@@ -653,16 +657,31 @@ const REFERRAL_CODE_KEY = 'tomato-paste-factory-ref-code-v1';
 const REFERRED_BY_KEY = 'tomato-paste-factory-referred-by-v1';
 const REFERRAL_USED_KEY = 'tomato-paste-factory-ref-used-v1';
 
+// Must match deriveReferralCode in server.ts. FNV-1a with a murmur-style
+// finalizer so numbers differing only in the last digits get unrelated
+// codes; the previous derivation truncated the hash's most significant
+// characters and collided for ~3% of phone numbers.
+export function deriveReferralCode(phone: string): string | null {
+  if (!/^09[0-9]{9}$/.test(phone)) return null;
+  let hash = 0x811c9dc5;
+  for (let i = 0; i < phone.length; i++) {
+    hash ^= phone.charCodeAt(i);
+    hash = Math.imul(hash, 0x01000193);
+  }
+  hash ^= hash >>> 16;
+  hash = Math.imul(hash, 0x85ebca6b);
+  hash ^= hash >>> 13;
+  hash = Math.imul(hash, 0xc2b2ae35);
+  hash ^= hash >>> 16;
+  return 'G8' + ((hash >>> 0) % 36 ** 6).toString(36).toUpperCase().padStart(6, '0');
+}
+
 export function getOrCreateReferralCode(phone?: string): string {
   try {
-    if (phone && /^09[0-9]{9}$/.test(phone)) {
-      let hash = 0;
-      for (let i = 0; i < phone.length; i++) {
-        hash = (hash * 31 + phone.charCodeAt(i)) >>> 0;
-      }
-      const code = 'G8' + hash.toString(36).toUpperCase().padStart(5, '0').slice(0, 5);
-      if (typeof localStorage !== 'undefined') localStorage.setItem(REFERRAL_CODE_KEY, code);
-      return code;
+    const derived = phone ? deriveReferralCode(phone) : null;
+    if (derived) {
+      if (typeof localStorage !== 'undefined') localStorage.setItem(REFERRAL_CODE_KEY, derived);
+      return derived;
     }
     if (typeof localStorage !== 'undefined') {
       const existing = localStorage.getItem(REFERRAL_CODE_KEY);
@@ -682,7 +701,11 @@ export function captureReferredByFromUrl(): string | null {
     if (typeof window === 'undefined') return null;
     const params = new URLSearchParams(window.location.search);
     const ref = params.get('ref')?.trim().toUpperCase();
-    if (ref && /^[A-Z0-9]{4,16}$/.test(ref)) {
+    // Once a referred score has been submitted, the first referrer is locked
+    // in; later invite links must not move the credit or the start-page
+    // status to someone else.
+    const locked = localStorage.getItem(REFERRAL_USED_KEY) === '1';
+    if (ref && /^[A-Z0-9]{4,16}$/.test(ref) && !locked) {
       localStorage.setItem(REFERRED_BY_KEY, ref);
       return ref;
     }
@@ -692,18 +715,22 @@ export function captureReferredByFromUrl(): string | null {
   }
 }
 
-export function getActiveReferralStartBonus(myCode: string): { referredBy: string | null; startBonus: number } {
+export function getStoredReferredBy(): string | null {
   try {
-    if (typeof localStorage === 'undefined') return { referredBy: null, startBonus: 0 };
+    if (typeof localStorage === 'undefined') return null;
     const ref = localStorage.getItem(REFERRED_BY_KEY);
-    const used = localStorage.getItem(REFERRAL_USED_KEY) === '1';
-    if (ref && ref !== myCode && !used) {
-      return { referredBy: ref, startBonus: 10 };
-    }
+    return ref && /^[A-Z0-9]{4,16}$/.test(ref) ? ref : null;
   } catch {
-    // ignore
+    return null;
   }
-  return { referredBy: null, startBonus: 0 };
+}
+
+// The referrer code to attach to score submissions. Referral bonuses are
+// score-only (added by the server to new submissions); they never change
+// starting money or a run in progress.
+export function getReferredBy(myCode: string): string | null {
+  const ref = getStoredReferredBy();
+  return ref && ref !== myCode ? ref : null;
 }
 
 export function markReferralUsed(): void {
@@ -714,6 +741,68 @@ export function markReferralUsed(): void {
   } catch {
     // ignore
   }
+}
+
+export interface ReferralStatus {
+  readonly code: string;
+  readonly known: boolean;
+  readonly referrerName: string | null;
+  readonly uses: number;
+  readonly referrerBonusPoints: number;
+  readonly referredBonusPoints: number;
+}
+
+function parseReferralStatus(data: unknown, code: string): ReferralStatus | null {
+  if (!data || typeof data !== 'object') return null;
+  const r = data as Record<string, unknown>;
+  if (typeof r.uses !== 'number' || !Number.isFinite(r.uses)) return null;
+  return {
+    code,
+    known: r.known === true,
+    referrerName: typeof r.referrerName === 'string' && r.referrerName.trim() ? r.referrerName : null,
+    uses: Math.max(0, Math.trunc(r.uses)),
+    referrerBonusPoints:
+      typeof r.referrerBonusPoints === 'number' && Number.isFinite(r.referrerBonusPoints)
+        ? Math.max(0, Math.trunc(r.referrerBonusPoints))
+        : 0,
+    referredBonusPoints:
+      typeof r.referredBonusPoints === 'number' && Number.isFinite(r.referredBonusPoints)
+        ? Math.max(0, Math.trunc(r.referredBonusPoints))
+        : 0,
+  };
+}
+
+export async function fetchReferralStatus(
+  code: string,
+  timeoutMs: number = DEFAULT_API_TIMEOUT_MS,
+): Promise<ReferralStatus | null> {
+  if (typeof fetch !== 'function' || !/^[A-Z0-9]{4,16}$/.test(code)) return null;
+  try {
+    const res = await fetchWithTimeout(
+      `${import.meta.env.BASE_URL}api/referral/${encodeURIComponent(code)}`,
+      { method: 'GET', headers: { Accept: 'application/json' } },
+      timeoutMs,
+    );
+    if (!res.ok) return null;
+    return parseReferralStatus(await res.json(), code);
+  } catch {
+    return null;
+  }
+}
+
+// Tell the server who this invite code belongs to, so referred players see
+// the referrer's name on the start page right away. Fire-and-forget.
+export function registerReferralIdentity(code: string, name: string, phone: string): void {
+  if (typeof fetch !== 'function') return;
+  void fetchWithTimeout(
+    `${import.meta.env.BASE_URL}api/referral/register`,
+    {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+      body: JSON.stringify({ code, name, phone }),
+    },
+    DEFAULT_API_TIMEOUT_MS,
+  ).catch(() => {});
 }
 
 export async function fetchAdminScores(adminKey: string): Promise<{ scores: ScoreRecord[]; allScores?: ScoreRecord[]; stats: Record<string, unknown> }> {
