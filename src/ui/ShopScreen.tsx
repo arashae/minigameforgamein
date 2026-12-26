@@ -145,10 +145,6 @@ export function ShopScreen({
 
       {/* Scrollable Middle Region: Offers + Permanent Time + Next-Wave Preview */}
       <div className="relative z-[1] min-h-0 flex-1 overflow-y-auto px-4 pt-3 pb-6 max-[360px]:px-3">
-        <p className="mb-2 text-[10.5px] font-bold uppercase text-[#E4CBD2]">
-          {strings.shop.pickUpgrades}
-        </p>
-
         <div className="grid gap-2">
           {shop.offers.length === 0 ? (
             <p className="my-1 text-[12px] text-[#E4CBD2]">{strings.shop.allMaxed}</p>

@@ -269,7 +269,7 @@ export const STRINGS: GameStrings = {
     ],
   },
   shop: {
-    waveComplete: (wave: number) => `روز ${wave} تکمیل شد`,
+    waveComplete: (_wave: number) => 'فروشگاه',
     summary: (delivered: number, quota: number, earned: string) =>
       `سفارش تحویلی ${delivered}/${quota} · کل درآمد ${earned}`,
     subtitle: 'ارتقاهای روز بعدی را انتخاب کنید',
@@ -277,7 +277,7 @@ export const STRINGS: GameStrings = {
     leftAfterBuying: 'باقیمانده پس از خرید',
     pickUpgrades: 'ارتقاهای روزود',
     allMaxed: 'همه ایستگاه‌ها به بالاترین سطح رسیده‌اند.',
-    selected: 'خریداری شد',
+    selected: 'انتخاب شد',
     levelPrefix: 'سطح',
     permanentTime: 'زمان دائمی',
     nextSecondLabel: 'ثانیه بعدی:',
