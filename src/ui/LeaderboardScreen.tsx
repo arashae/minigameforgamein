@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { MAJOR_OPTIONS, UNIVERSITY_OPTIONS, type ScoreRecord } from '../config/gameConfig';
+import type { ScoreRecord } from '../config/gameConfig';
 import type { LeaderboardPeriod } from '../core/types';
 import { formatMoney, type GameStrings } from '../ports/locale';
 import {
@@ -40,8 +40,6 @@ export function LeaderboardScreen({
 }: LeaderboardScreenProps) {
   const headingRef = useRef<HTMLHeadingElement>(null);
   const [groupMode, setGroupMode] = useState<'all' | 'uni' | 'major'>('all');
-  const [selectedUni, setSelectedUni] = useState<string>(playerUniversity || '');
-  const [selectedMajor, setSelectedMajor] = useState<string>(playerMajor || '');
 
   useEffect(() => {
     headingRef.current?.focus({ preventScroll: true });
@@ -56,32 +54,32 @@ export function LeaderboardScreen({
   const merged = mergeAndRankScores(scores, rivals);
   const periodEntries = filterScoresByPeriod(merged, period);
 
-  const uniChoices = useMemo(() => {
-    const set = new Set<string>(UNIVERSITY_OPTIONS.map((o) => o.value));
-    for (const e of periodEntries) if (e.university) set.add(e.university);
-    if (playerUniversity) set.add(playerUniversity);
-    return [...set];
-  }, [periodEntries, playerUniversity]);
-
-  const majorChoices = useMemo(() => {
-    const set = new Set<string>(MAJOR_OPTIONS.map((o) => o.value));
-    for (const e of periodEntries) if (e.major) set.add(e.major);
-    if (playerMajor) set.add(playerMajor);
-    return [...set];
-  }, [periodEntries, playerMajor]);
-
-  const activeUni = selectedUni || uniChoices[0] || '';
-  const activeMajor = selectedMajor || majorChoices[0] || '';
-
-  const entries = useMemo(() => {
-    if (groupMode === 'uni' && activeUni) {
-      return periodEntries.filter((e) => e.university === activeUni);
+  // University/major tabs rank the groups against each other: one row per
+  // group, scored by its best record, with the record holder named below.
+  const entries = useMemo<ScoreRecord[]>(() => {
+    if (groupMode === 'all') return periodEntries;
+    const keyOf = (e: ScoreRecord) => (groupMode === 'uni' ? e.university : e.major);
+    const bestByGroup = new Map<string, ScoreRecord>();
+    for (const e of periodEntries) {
+      const group = keyOf(e)?.trim();
+      if (!group) continue;
+      const current = bestByGroup.get(group);
+      if (!current || getEntryScore(e) > getEntryScore(current)) {
+        bestByGroup.set(group, e);
+      }
     }
-    if (groupMode === 'major' && activeMajor) {
-      return periodEntries.filter((e) => e.major === activeMajor);
-    }
-    return periodEntries;
-  }, [periodEntries, groupMode, activeUni, activeMajor]);
+    const myGroup = groupMode === 'uni' ? playerUniversity : playerMajor;
+    return [...bestByGroup.entries()]
+      .map(([group, best]) => ({
+        ...best,
+        name: group,
+        holderName: best.name,
+        university: undefined,
+        major: undefined,
+        isPlayer: Boolean(myGroup && group === myGroup),
+      }))
+      .sort((a, b) => getEntryScore(b) - getEntryScore(a));
+  }, [periodEntries, groupMode, playerUniversity, playerMajor]);
 
   const view = buildLeaderboardView(entries);
   const myIdx = entries.findIndex(
@@ -148,6 +146,14 @@ export function LeaderboardScreen({
           </div>
           <div className="mt-0.5 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[11px] text-[#5C5C5C]">
             
+            {entry.holderName && (
+              <>
+                <span dir="auto" className="truncate max-w-[150px] font-medium text-[#5C5C5C]">
+                  {entry.holderName}
+                </span>
+                <span aria-hidden="true">·</span>
+              </>
+            )}
             {(entry.university || entry.major) && (
               <>
                 <span className="truncate max-w-[150px] font-medium text-[#5C5C5C]">
@@ -278,46 +284,10 @@ export function LeaderboardScreen({
           })}
         </div>
 
-        {groupMode === 'uni' && (
-          <select
-            value={activeUni}
-            onChange={(e) => setSelectedUni(e.target.value)}
-            dir="rtl"
-            className="min-h-[36px] w-full rounded-xl border border-[#E3C7CE] bg-white px-2.5 text-[12px] font-semibold text-[#292929] focus:border-[#72001D] focus:outline-none"
-          >
-            {uniChoices.map((u) => {
-              const opt = UNIVERSITY_OPTIONS.find((o) => o.value === u);
-              return (
-                <option key={u} value={u}>
-                  {opt ? (opt.label) : u}
-                </option>
-              );
-            })}
-          </select>
-        )}
-
-        {groupMode === 'major' && (
-          <select
-            value={activeMajor}
-            onChange={(e) => setSelectedMajor(e.target.value)}
-            dir="rtl"
-            className="min-h-[36px] w-full rounded-xl border border-[#E3C7CE] bg-white px-2.5 text-[12px] font-semibold text-[#292929] focus:border-[#72001D] focus:outline-none"
-          >
-            {majorChoices.map((m) => {
-              const opt = MAJOR_OPTIONS.find((o) => o.value === m);
-              return (
-                <option key={m} value={m}>
-                  {opt ? (opt.label) : m}
-                </option>
-              );
-            })}
-          </select>
-        )}
-
-        {groupMode !== 'all' && myRank && (
+        {groupMode !== 'all' && myRank && (groupMode === 'uni' ? playerUniversity : playerMajor) && (
           <p dir="rtl" className="text-center text-[11px] font-bold text-[#72001D]">
             {strings.leaderboard.groupRank(
-              groupMode === 'uni' ? activeUni : activeMajor,
+              (groupMode === 'uni' ? playerUniversity : playerMajor) || '',
               myRank,
               entries.length,
             )}
@@ -348,6 +318,11 @@ export function LeaderboardScreen({
               >
                 {entry ? entry.name : '—'}
               </b>
+              {entry?.holderName && (
+                <small dir="auto" className="block truncate text-[10.5px] font-semibold text-[#5C5C5C]">
+                  {entry.holderName}
+                </small>
+              )}
               
               <small
                 dir="ltr"

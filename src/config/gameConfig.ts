@@ -46,6 +46,8 @@ export interface ScoreRecord {
   readonly attempts?: number;
   readonly dateEpochMs: number;
   readonly isPlayer?: boolean;
+  /** Leaderboard group rows only: player holding the group's best score. */
+  readonly holderName?: string;
 }
 
 export interface GameConfig {
