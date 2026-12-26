@@ -364,7 +364,7 @@ export const GameScreen = forwardRef<GameScreenHandle, GameScreenProps>(function
             <b className="tpf-display block truncate text-[11px] leading-tight">
               {strings.brand.gameHeaderTitle}
             </b>
-            <small className="block truncate text-[9px] tracking-[0.08em] text-[#5C5C5C]">
+            <small className="block truncate text-[9px] text-[#5C5C5C]">
               {strings.brand.gameHeaderSub}
             </small>
           </div>
@@ -410,7 +410,7 @@ export const GameScreen = forwardRef<GameScreenHandle, GameScreenProps>(function
       {/* 4-Card HUD */}
       <div className="relative z-[1] mt-2.5 grid grid-cols-4 gap-2 max-[360px]:gap-1.5">
         <div className="min-w-0 rounded-[13px] border border-[#E3C7CE] bg-[#FDFDFD] px-2.5 py-1.5 shadow-[0_1px_4px_rgba(114,0,29,0.06)] max-[360px]:px-1.5">
-          <span className="block truncate text-[9px] font-bold tracking-[0.06em] uppercase text-[#5C5C5C]">
+          <span className="block truncate text-[9px] font-bold uppercase text-[#5C5C5C]">
             {strings.game.wave}
           </span>
           <b
@@ -423,7 +423,7 @@ export const GameScreen = forwardRef<GameScreenHandle, GameScreenProps>(function
         </div>
 
         <div className="min-w-0 rounded-[13px] border border-[#E3C7CE] bg-[#FDFDFD] px-2.5 py-1.5 shadow-[0_1px_4px_rgba(114,0,29,0.06)] max-[360px]:px-1.5">
-          <span className="block truncate text-[9px] font-bold tracking-[0.06em] uppercase text-[#5C5C5C]">
+          <span className="block truncate text-[9px] font-bold uppercase text-[#5C5C5C]">
             {strings.game.money}
           </span>
           <b
@@ -444,7 +444,7 @@ export const GameScreen = forwardRef<GameScreenHandle, GameScreenProps>(function
           }`}
         >
           <span
-            className={`flex items-center gap-0.5 truncate text-[9px] font-bold tracking-[0.05em] uppercase ${
+            className={`flex items-center gap-0.5 truncate text-[9px] font-bold uppercase ${
               goalMet ? 'text-[#0C2B0E]' : 'text-[#5C5C5C]'
             }`}
           >
@@ -464,7 +464,7 @@ export const GameScreen = forwardRef<GameScreenHandle, GameScreenProps>(function
           ref={timeCardRef}
           className="min-w-0 rounded-[13px] border border-transparent bg-[#C50032] px-2.5 py-1.5 text-[#FFFFFF] shadow-[0_2px_8px_rgba(197,0,50,0.22)] transition-colors max-[360px]:px-1.5"
         >
-          <span className="block truncate text-[9px] font-bold tracking-[0.06em] uppercase text-[#FFFFFF]">
+          <span className="block truncate text-[9px] font-bold uppercase text-[#FFFFFF]">
             {strings.game.time}
           </span>
           <b
@@ -720,7 +720,7 @@ export const GameScreen = forwardRef<GameScreenHandle, GameScreenProps>(function
           </div>
         </div>
 
-        <p className="mt-2 text-[11px] font-bold tracking-[0.1em] uppercase text-[#72001D] tabular-nums">
+        <p className="mt-2 text-[11px] font-bold uppercase text-[#72001D] tabular-nums">
           {strings.game.overclockLabel(freeSlots, totalSlots)}
         </p>
       </div>

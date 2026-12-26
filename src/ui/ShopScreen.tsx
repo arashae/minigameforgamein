@@ -104,7 +104,7 @@ export function ShopScreen({
 
         <div className="mt-2.5 flex items-center justify-between gap-3 rounded-[16px] bg-[#FDFDFD] px-3.5 py-2 text-[#292929] shadow-[0_2px_10px_rgba(0,0,0,0.14)]">
           <div className="text-start">
-            <span className="block text-[10px] font-bold tracking-[0.1em] uppercase text-[#5C5C5C]">
+            <span className="block text-[10px] font-bold uppercase text-[#5C5C5C]">
               {strings.shop.yourMoney}
             </span>
             <strong
@@ -130,7 +130,7 @@ export function ShopScreen({
 
       {/* Scrollable Middle Region: Offers + Permanent Time + Next-Wave Preview */}
       <div className="min-h-0 flex-1 overflow-y-auto px-4 pt-3 pb-6 max-[360px]:px-3">
-        <p className="mb-2 text-[10.5px] font-bold tracking-[0.12em] uppercase text-[#E4CBD2]">
+        <p className="mb-2 text-[10.5px] font-bold uppercase text-[#E4CBD2]">
           {strings.shop.pickUpgrades}
         </p>
 
@@ -401,7 +401,7 @@ export function ShopScreen({
               if (onShopInput && !onShopInput(e.nativeEvent.isTrusted)) return;
               onConfirm();
             }}
-            className="w-full min-h-[46px] rounded-full bg-[#C50032] text-[#FFFFFF] text-[14px] font-extrabold tracking-[0.05em] uppercase shadow-[0_4px_14px_rgba(0,0,0,0.22)] transition-transform active:scale-[0.98] disabled:bg-[#EFE5E7] disabled:text-[#4F4F4F] disabled:shadow-none"
+            className="w-full min-h-[46px] rounded-full bg-[#C50032] text-[#FFFFFF] text-[14px] font-extrabold uppercase shadow-[0_4px_14px_rgba(0,0,0,0.22)] transition-transform active:scale-[0.98] disabled:bg-[#EFE5E7] disabled:text-[#4F4F4F] disabled:shadow-none"
           >
             {strings.shop.buyFor(formatMoney(total))}
           </button>
@@ -413,7 +413,7 @@ export function ShopScreen({
               if (onShopInput && !onShopInput(e.nativeEvent.isTrusted)) return;
               onSkip();
             }}
-            className="w-full min-h-[44px] rounded-full border-[1.5px] border-white/80 bg-transparent text-[#FFFFFF] text-[14px] font-extrabold tracking-[0.05em] uppercase transition-colors hover:bg-white/10 active:scale-[0.98] disabled:opacity-45"
+            className="w-full min-h-[44px] rounded-full border-[1.5px] border-white/80 bg-transparent text-[#FFFFFF] text-[14px] font-extrabold uppercase transition-colors hover:bg-white/10 active:scale-[0.98] disabled:opacity-45"
           >
             {strings.shop.skip}
           </button>

@@ -125,7 +125,7 @@ export function GameOverScreen({
       </header>
 
       <div className="mt-4 rounded-[20px] bg-[#FDFDFD] p-4.5 text-[#292929] shadow-[0_12px_32px_rgba(0,0,0,0.28)]">
-        <p className="text-[10.5px] font-bold tracking-[0.14em] uppercase text-[#5C5C5C]">
+        <p className="text-[10.5px] font-bold uppercase text-[#5C5C5C]">
           {strings.gameOver.finalScore}
         </p>
         <b
@@ -157,7 +157,7 @@ export function GameOverScreen({
         )}
         {lossReason && (
           <div dir="rtl" className="mb-2.5 rounded-xl border border-[#E3C7CE] bg-[#F7E7EB]/70 px-3 py-2 text-start text-[11.5px] font-semibold text-[#72001D]">
-            <span className="block text-[10px] font-extrabold uppercase tracking-[0.06em] text-[#A66275]">
+            <span className="block text-[10px] font-extrabold uppercase text-[#A66275]">
               {strings.gameOver.lossReasonTitle}
             </span>
             {lossReason}
@@ -169,7 +169,7 @@ export function GameOverScreen({
             <b dir="ltr" translate="no" className="tpf-num block text-[20px] text-[#292929]">
               {wavesPassed}
             </b>
-            <small className="block text-[10px] font-semibold tracking-[0.08em] uppercase text-[#5C5C5C]">
+            <small className="block text-[10px] font-semibold uppercase text-[#5C5C5C]">
               {strings.gameOver.waves}
             </small>
           </div>
@@ -177,7 +177,7 @@ export function GameOverScreen({
             <b dir="ltr" translate="no" className="tpf-num block text-[20px] text-[#292929]">
               {totalOrders}
             </b>
-            <small className="block text-[10px] font-semibold tracking-[0.08em] uppercase text-[#5C5C5C]">
+            <small className="block text-[10px] font-semibold uppercase text-[#5C5C5C]">
               {strings.gameOver.orders}
             </small>
           </div>
@@ -185,7 +185,7 @@ export function GameOverScreen({
             <b dir="ltr" translate="no" className="tpf-num block text-[20px] text-[#72001D]">
               #{rank}
             </b>
-            <small className="block text-[10px] font-semibold tracking-[0.08em] uppercase text-[#5C5C5C]">
+            <small className="block text-[10px] font-semibold uppercase text-[#5C5C5C]">
               {strings.gameOver.rank}
             </small>
           </div>
@@ -205,7 +205,7 @@ export function GameOverScreen({
           <div>
             <label
               htmlFor="gameover-player-name"
-              className="mb-1 block text-[10px] font-bold tracking-[0.06em] uppercase text-[#5C5C5C]"
+              className="mb-1 block text-[10px] font-bold uppercase text-[#5C5C5C]"
             >
               {strings.gameOver.teamNameLabel}
             </label>
@@ -235,7 +235,7 @@ export function GameOverScreen({
           <div>
             <label
               htmlFor="gameover-player-phone"
-              className="mb-1 block text-[10px] font-bold tracking-[0.06em] uppercase text-[#5C5C5C]"
+              className="mb-1 block text-[10px] font-bold uppercase text-[#5C5C5C]"
             >
               {strings.gameOver.phoneLabel}
             </label>
@@ -267,7 +267,7 @@ export function GameOverScreen({
             <div>
               <label
                 htmlFor="gameover-player-university"
-                className="mb-1 block text-[10px] font-bold tracking-[0.06em] uppercase text-[#5C5C5C]"
+                className="mb-1 block text-[10px] font-bold uppercase text-[#5C5C5C]"
               >
                 {strings.gameOver.universityLabel}
               </label>
@@ -314,7 +314,7 @@ export function GameOverScreen({
             <div>
               <label
                 htmlFor="gameover-player-major"
-                className="mb-1 block text-[10px] font-bold tracking-[0.06em] uppercase text-[#5C5C5C]"
+                className="mb-1 block text-[10px] font-bold uppercase text-[#5C5C5C]"
               >
                 {strings.gameOver.majorLabel}
               </label>
@@ -380,7 +380,7 @@ export function GameOverScreen({
         <button
           type="button"
           onClick={onPlayAgain}
-          className="w-full min-h-[48px] rounded-full bg-[#C50032] text-[#FFFFFF] text-[14px] font-extrabold tracking-[0.05em] uppercase shadow-[0_6px_18px_rgba(197,0,50,0.3)] transition-transform active:scale-[0.98]"
+          className="w-full min-h-[48px] rounded-full bg-[#C50032] text-[#FFFFFF] text-[14px] font-extrabold uppercase shadow-[0_6px_18px_rgba(197,0,50,0.3)] transition-transform active:scale-[0.98]"
         >
           {strings.gameOver.playAgain}
         </button>
@@ -388,7 +388,7 @@ export function GameOverScreen({
         <button
           type="button"
           onClick={onLeaderboard}
-          className="w-full min-h-[46px] rounded-full border-[1.5px] border-white/80 bg-white/[0.04] text-[#FFFFFF] text-[14px] font-extrabold tracking-[0.05em] uppercase transition-colors hover:bg-white/10 active:scale-[0.98]"
+          className="w-full min-h-[46px] rounded-full border-[1.5px] border-white/80 bg-white/[0.04] text-[#FFFFFF] text-[14px] font-extrabold uppercase transition-colors hover:bg-white/10 active:scale-[0.98]"
         >
           {strings.gameOver.viewLeaderboard}
         </button>
@@ -396,7 +396,7 @@ export function GameOverScreen({
         <button
           type="button"
           onClick={onHome}
-          className="w-full min-h-[46px] rounded-full border-[1.5px] border-white/80 bg-white/[0.04] text-[#FFFFFF] text-[14px] font-extrabold tracking-[0.05em] uppercase transition-colors hover:bg-white/10 active:scale-[0.98]"
+          className="w-full min-h-[46px] rounded-full border-[1.5px] border-white/80 bg-white/[0.04] text-[#FFFFFF] text-[14px] font-extrabold uppercase transition-colors hover:bg-white/10 active:scale-[0.98]"
         >
           {strings.gameOver.home}
         </button>

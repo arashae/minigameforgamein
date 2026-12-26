@@ -136,7 +136,7 @@ export function LeaderboardScreen({
               {entry.name}
             </span>
             {isYou && (
-              <span className="shrink-0 text-[10px] font-extrabold uppercase tracking-[0.04em] text-[#C50032]">
+              <span className="shrink-0 text-[10px] font-extrabold uppercase text-[#C50032]">
                 · {strings.leaderboard.youTag}
               </span>
             )}
@@ -373,7 +373,7 @@ export function LeaderboardScreen({
 
       {view.pinnedPlayerBest && (
         <div className="mt-3 border-t border-dashed border-[#E3C7CE] pt-3">
-          <p className="mb-1.5 text-[10.5px] font-bold tracking-[0.08em] uppercase text-[#72001D]">
+          <p className="mb-1.5 text-[10.5px] font-bold uppercase text-[#72001D]">
             {strings.leaderboard.yourBestLabel}
           </p>
           {renderRankRow(view.pinnedPlayerBest, 'pinned')}
@@ -392,7 +392,7 @@ export function LeaderboardScreen({
         <button
           type="button"
           onClick={onPlayAgain}
-          className="w-full min-h-[52px] rounded-full bg-[#C50032] text-[#FFFFFF] text-[14px] font-extrabold tracking-[0.05em] uppercase shadow-[0_4px_14px_rgba(197,0,50,0.24)] transition-transform active:scale-[0.98]"
+          className="w-full min-h-[52px] rounded-full bg-[#C50032] text-[#FFFFFF] text-[14px] font-extrabold uppercase shadow-[0_4px_14px_rgba(197,0,50,0.24)] transition-transform active:scale-[0.98]"
         >
           {strings.leaderboard.playAgain}
         </button>

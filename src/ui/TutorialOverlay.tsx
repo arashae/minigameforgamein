@@ -108,14 +108,14 @@ export function TutorialOverlay({
           })}
         </div>
 
-        <h3 className="mb-1.5 text-[13.5px] font-extrabold tracking-[0.02em] text-[#72001D]">
+        <h3 className="mb-1.5 text-[13.5px] font-extrabold text-[#72001D]">
           {strings.tutorial.stepCounter(stepIndex + 1, steps.length)}
         </h3>
         <p className="mb-4 text-[13px] leading-relaxed text-[#292929]">{step.text}</p>
         <button
           type="button"
           onClick={onNext}
-          className="w-full min-h-[46px] rounded-full bg-[#C50032] text-[#FFFFFF] text-[14px] font-extrabold tracking-[0.05em] uppercase shadow-[0_4px_12px_rgba(197,0,50,0.28)] transition-transform active:scale-[0.98]"
+          className="w-full min-h-[46px] rounded-full bg-[#C50032] text-[#FFFFFF] text-[14px] font-extrabold uppercase shadow-[0_4px_12px_rgba(197,0,50,0.28)] transition-transform active:scale-[0.98]"
         >
           {isLast ? strings.tutorial.startPlaying : strings.tutorial.next}
         </button>

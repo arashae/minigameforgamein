@@ -173,7 +173,7 @@ export function StartScreen({
         <button
           type="button"
           onClick={onPlay}
-          className="mt-3 w-full min-h-[52px] rounded-full bg-[#FDFDFD] text-[#72001D] text-[15.5px] font-extrabold tracking-[0.06em] uppercase shadow-[0_6px_20px_rgba(0,0,0,0.22)] transition-transform hover:bg-white active:scale-[0.98]"
+          className="mt-3 w-full min-h-[52px] rounded-full bg-[#FDFDFD] text-[#72001D] text-[15.5px] font-extrabold uppercase shadow-[0_6px_20px_rgba(0,0,0,0.22)] transition-transform hover:bg-white active:scale-[0.98]"
         >
           {strings.start.play}
         </button>
@@ -181,7 +181,7 @@ export function StartScreen({
         <button
           type="button"
           onClick={onLeaderboard}
-          className="mt-2.5 w-full min-h-[46px] rounded-full border-[1.5px] border-white/80 bg-white/[0.04] px-3 text-[#FFFFFF] text-[12.5px] font-extrabold tracking-[0.04em] uppercase transition-colors hover:bg-white/12 active:scale-[0.98]"
+          className="mt-2.5 w-full min-h-[46px] rounded-full border-[1.5px] border-white/80 bg-white/[0.04] px-3 text-[#FFFFFF] text-[12.5px] font-extrabold uppercase transition-colors hover:bg-white/12 active:scale-[0.98]"
         >
           {strings.start.leaderboard}
         </button>
@@ -201,7 +201,7 @@ export function StartScreen({
         <button
           type="button"
           onClick={() => setRefPopupOpen(true)}
-          className="mt-2.5 w-full min-h-[46px] rounded-full border-[1.5px] border-[#FFD75E]/80 bg-[#FFD75E]/10 px-3 text-[#FFD75E] text-[12.5px] font-extrabold tracking-[0.04em] uppercase transition-colors hover:bg-[#FFD75E]/20 active:scale-[0.98]"
+          className="mt-2.5 w-full min-h-[46px] rounded-full border-[1.5px] border-[#FFD75E]/80 bg-[#FFD75E]/10 px-3 text-[#FFD75E] text-[12.5px] font-extrabold uppercase transition-colors hover:bg-[#FFD75E]/20 active:scale-[0.98]"
         >
           {strings.start.referralTitle}
         </button>
@@ -230,7 +230,7 @@ export function StartScreen({
               ×
             </button>
 
-            <h2 id="referral-popup-title" className="tpf-display text-[19px] text-[#72001D]">
+            <h2 id="referral-popup-title" className="tpf-display pr-10 text-[19px] text-[#72001D]">
               {strings.start.referralTitle}
             </h2>
 
