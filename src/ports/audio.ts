@@ -66,6 +66,8 @@ export class WebAudioSink implements AudioSinkPort {
   private alarmGain: GainNode | null = null;
   private alarmTimer: ReturnType<typeof setInterval> | null = null;
   private alarmHigh = true;
+  private tapBuffer: AudioBuffer | null = null;
+  private tapLoading = false;
 
   constructor() {
     let initialMuted = false;
@@ -272,6 +274,65 @@ export class WebAudioSink implements AudioSinkPort {
     });
   }
 
+  /** Load the ball-tap sample once; effects pitch-shift it into variations. */
+  private ensureTapSample(ctx: AudioContext): void {
+    if (this.tapBuffer || this.tapLoading) return;
+    this.tapLoading = true;
+    const url = `${import.meta.env.BASE_URL}assets/sfx/ball-tap.mp3`;
+    fetch(url)
+      .then((res) => res.arrayBuffer())
+      .then((data) => ctx.decodeAudioData(data))
+      .then((buffer) => {
+        this.tapBuffer = buffer;
+      })
+      .catch(() => {
+        // Sample unavailable: synth fallbacks cover every effect.
+      })
+      .finally(() => {
+        this.tapLoading = false;
+      });
+  }
+
+  /**
+   * One version of the ball-tap sound: playbackRate shifts pitch/speed,
+   * cutoff darkens it. Returns false when the sample is not loaded yet.
+   */
+  private tap(rate = 1, volume = 0.5, delay = 0, cutoff?: number): boolean {
+    if (this.muted) return true;
+    try {
+      const ctx = this.ensureContext();
+      if (!ctx || ctx.state !== 'running' || !this.master) return false;
+      this.ensureTapSample(ctx);
+      if (!this.tapBuffer) return false;
+      const t0 = ctx.currentTime + delay;
+      const src = ctx.createBufferSource();
+      src.buffer = this.tapBuffer;
+      src.playbackRate.value = rate;
+      const gain = ctx.createGain();
+      gain.gain.value = volume;
+      let headNode: AudioNode = gain;
+      if (cutoff) {
+        const filter = ctx.createBiquadFilter();
+        filter.type = 'lowpass';
+        filter.frequency.value = cutoff;
+        filter.connect(gain);
+        headNode = filter;
+      }
+      src.connect(headNode);
+      gain.connect(this.master);
+      if (this.reverbSend) {
+        const sendGain = ctx.createGain();
+        sendGain.gain.value = 0.25;
+        gain.connect(sendGain);
+        sendGain.connect(this.reverbSend);
+      }
+      src.start(t0);
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
   /** ASMR water droplet: fast pitch drop with a soft resonant body. */
   private droplet(freq: number, delay = 0, volume = 0.09): void {
     this.voice({
@@ -374,52 +435,41 @@ export class WebAudioSink implements AudioSinkPort {
   }
 
   playDelivery(): void {
-    // Tomato plop into the can: droplet + little splash.
-    const base = 660 * (0.96 + Math.random() * 0.08);
-    this.droplet(base, 0, 0.1);
-    this.splash(0.045, 0.02);
-    this.droplet(base * 1.5, 0.09, 0.06);
+    // Ball tap at natural pitch + a juicy splash underneath.
+    const rate = 0.98 + Math.random() * 0.14;
+    if (!this.tap(rate, 0.55)) this.droplet(660, 0, 0.1);
+    this.splash(0.035, 0.02);
   }
 
   playOverclockPlaced(): void {
-    // Juicy squeeze up, finished with droplet sparkle.
-    this.squelch(true, 0.065);
-    this.droplet(1180, 0.16, 0.07);
-    this.droplet(1560, 0.23, 0.05);
+    // Rising taps: squeeze up.
+    const ok =
+      this.tap(0.85, 0.45) && this.tap(1.05, 0.5, 0.08) && this.tap(1.3, 0.55, 0.16);
+    if (!ok) this.squelch(true, 0.065);
+    this.droplet(1560, 0.24, 0.045);
   }
 
   playOverclockRemoved(): void {
-    this.squelch(false, 0.055);
-    this.droplet(740, 0.15, 0.055);
+    const ok = this.tap(1.15, 0.45) && this.tap(0.8, 0.5, 0.09);
+    if (!ok) this.squelch(false, 0.055);
   }
 
   playRejected(): void {
-    // Wet, squishy thud.
-    this.voice({
-      freq: 190,
-      freqEnd: 120,
-      duration: 0.3,
-      volume: 0.085,
-      cutoff: 700,
-      reverb: 0.4,
-    });
-    this.noise({
-      duration: 0.16,
-      volume: 0.03,
-      filterType: 'lowpass',
-      freq: 900,
-      freqEnd: 350,
-      q: 0.7,
-      reverb: 0.4,
-    });
+    // Deep, dark, slowed tap.
+    if (!this.tap(0.55, 0.6, 0, 900)) {
+      this.voice({ freq: 190, freqEnd: 120, duration: 0.3, volume: 0.085, cutoff: 700 });
+    }
   }
 
   playQuotaMet(): void {
-    [587.33, 739.99, 880, 1174.66].forEach((f, idx) => {
-      this.droplet(f, idx * 0.09, 0.085);
-      this.bubble(f * 0.5, idx * 0.09, 0.04);
+    // Pentatonic tap arpeggio over a splash.
+    const rates = [1, 1.122, 1.26, 1.5];
+    let ok = true;
+    rates.forEach((r, idx) => {
+      ok = this.tap(r, 0.5, idx * 0.09) && ok;
     });
-    this.splash(0.05, 0.3);
+    if (!ok) rates.forEach((r, idx) => this.droplet(587.33 * r, idx * 0.09, 0.085));
+    this.splash(0.045, 0.32);
   }
 
   playRunFailed(): void {
@@ -440,47 +490,57 @@ export class WebAudioSink implements AudioSinkPort {
   }
 
   playShopOpened(): void {
-    this.bubble(520, 0, 0.075);
-    this.droplet(1046.5, 0.07, 0.07);
+    if (!this.tap(1.25, 0.45)) this.bubble(520, 0, 0.075);
+    this.droplet(1046.5, 0.06, 0.05);
   }
 
   playClockTick(isTick: boolean, volume: number): void {
     const vol = Math.max(0.05, Math.min(0.85, volume));
-    this.droplet(isTick ? 980 : 740, 0, vol * 0.16);
+    if (!this.tap(isTick ? 1.4 : 1.15, vol * 0.35, 0, 3800)) {
+      this.droplet(isTick ? 980 : 740, 0, vol * 0.16);
+    }
   }
 
   playRepairTap(pct: number): void {
-    // Squishy squeeze that gets brighter as repair progresses.
+    // Tap pitch climbs as the repair progresses, with a squish under it.
     const t = Math.min(100, Math.max(0, pct)) / 100;
+    if (!this.tap(0.75 + t * 0.65, 0.55)) this.droplet(520 + t * 520, 0, 0.07);
     this.noise({
-      duration: 0.14,
-      volume: 0.04,
+      duration: 0.12,
+      volume: 0.025,
       filterType: 'bandpass',
       freq: 600 + t * 700,
       freqEnd: 1100 + t * 900,
       q: 3,
       reverb: 0.4,
     });
-    this.droplet(520 + t * 520, 0.02, 0.07);
   }
 
   playRepairDone(): void {
-    [783.99, 1046.5, 1318.5].forEach((f, idx) => this.droplet(f, idx * 0.08, 0.08));
-    this.splash(0.045, 0.2);
+    const rates = [1.26, 1.5, 1.89];
+    let ok = true;
+    rates.forEach((r, idx) => {
+      ok = this.tap(r, 0.5, idx * 0.08) && ok;
+    });
+    if (!ok) rates.forEach((r, idx) => this.droplet(783.99 * r, idx * 0.08, 0.08));
+    this.splash(0.04, 0.22);
   }
 
   playFanfare(): void {
-    // Droplet melody over a splash, warm chord underneath.
-    [523.25, 659.25, 783.99, 1046.5, 1318.5].forEach((f, idx) => {
-      this.droplet(f, idx * 0.11, 0.09);
+    // Tap melody over a splash, warm chord underneath.
+    const rates = [1, 1.26, 1.5, 2, 2.52];
+    let ok = true;
+    rates.forEach((r, idx) => {
+      ok = this.tap(r, 0.52, idx * 0.11) && ok;
     });
-    this.splash(0.055, 0.42);
+    if (!ok) rates.forEach((r, idx) => this.droplet(523.25 * r, idx * 0.11, 0.09));
+    this.splash(0.05, 0.5);
     [523.25, 659.25, 783.99].forEach((f) => {
       this.voice({
         freq: f,
         duration: 0.95,
-        volume: 0.04,
-        delay: 0.45,
+        volume: 0.038,
+        delay: 0.52,
         partials: [[2, 0.18]],
         reverb: 0.65,
       });
@@ -488,10 +548,12 @@ export class WebAudioSink implements AudioSinkPort {
   }
 
   playCoinClink(): void {
-    const base = 1046.5 * (0.97 + Math.random() * 0.06);
-    this.droplet(base, 0, 0.075);
-    this.droplet(base * 1.335, 0.08, 0.06);
-    this.bubble(base * 0.5, 0.03, 0.035);
+    const ok = this.tap(1.6, 0.45) && this.tap(2, 0.4, 0.08);
+    if (!ok) {
+      this.droplet(1046.5, 0, 0.075);
+      this.droplet(1396.9, 0.08, 0.06);
+    }
+    this.bubble(523.25, 0.03, 0.03);
   }
 
   startAlarm(): void {
