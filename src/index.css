@@ -29,7 +29,7 @@
   body {
     margin: 0;
     padding: 0;
-    font-family: "Plus Jakarta Sans", "Vazirmatn", system-ui, -apple-system, "Segoe UI", sans-serif;
+    font-family: "Estedad", system-ui, -apple-system, "Segoe UI", sans-serif;
     background: var(--paper);
     color: var(--ink);
     font-synthesis: none;
@@ -41,7 +41,7 @@
   html[dir="rtl"],
   html[lang="fa"] body,
   html[dir="rtl"] body {
-    font-family: "Vazirmatn", "Plus Jakarta Sans", system-ui, sans-serif;
+    font-family: "Estedad", system-ui, sans-serif;
     line-height: 1.6;
   }
 
@@ -73,7 +73,7 @@
 }
 
 .tpf-display {
-  font-family: "Plus Jakarta Sans", "Vazirmatn", system-ui, sans-serif;
+  font-family: "Estedad", system-ui, sans-serif;
   font-weight: 800;
   text-transform: uppercase;
   line-height: 1.06;
@@ -82,7 +82,7 @@
 
 html[lang="fa"] .tpf-display,
 html[dir="rtl"] .tpf-display {
-  font-family: "Vazirmatn", "Plus Jakarta Sans", system-ui, sans-serif;
+  font-family: "Estedad", system-ui, sans-serif;
   text-transform: none;
   letter-spacing: 0;
   line-height: 1.28;

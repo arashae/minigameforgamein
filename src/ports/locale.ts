@@ -18,7 +18,9 @@ export interface GameStrings {
   readonly start: {
     readonly titleLines: readonly string[];
     readonly tagline: string;
+    readonly referralTitle: string;
     readonly referralBadge: string;
+    readonly referralCloseAria: string;
     readonly referralCopied: string;
     readonly copyReferral: string;
     readonly referredByNotice: (name: string) => string;
@@ -155,7 +157,9 @@ export const STRINGS: GameStrings = {
   start: {
     titleLines: ['کارخانهٔ رب', 'گوجه‌فرنگی'],
     tagline: 'بازی · رقابت · ارتباط',
-    referralBadge: 'دعوت از دوستان: به‌ازای هر دوستی که امتیاز ثبت کند +2000 امتیاز (۲ موج) برای شما و +1000 امتیاز (۱ موج) برای او.',
+    referralTitle: 'دعوت از دوستان',
+    referralBadge: 'به‌ازای هر دوستی که امتیاز ثبت کند +2000 امتیاز (۲ موج) برای شما و +1000 امتیاز (۱ موج) برای او.',
+    referralCloseAria: 'بستن',
     referralCopied: 'لینک دعوت کپی شد!',
     copyReferral: 'کپی لینک دعوت',
     referredByNotice: (name) =>

@@ -32,6 +32,7 @@ export function StartScreen({
 }: StartScreenProps) {
   const headingRef = useRef<HTMLHeadingElement>(null);
   const [copiedRef, setCopiedRef] = useState(false);
+  const [refPopupOpen, setRefPopupOpen] = useState(false);
   const [referredByCode] = useState<string | null>(() => captureReferredByFromUrl());
   const [referredInfo, setReferredInfo] = useState<ReferralStatus | null>(null);
   const [ownReferralInfo, setOwnReferralInfo] = useState<ReferralStatus | null>(null);
@@ -39,6 +40,15 @@ export function StartScreen({
   useEffect(() => {
     headingRef.current?.focus({ preventScroll: true });
   }, []);
+
+  useEffect(() => {
+    if (!refPopupOpen) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setRefPopupOpen(false);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [refPopupOpen]);
 
   const validation = validatePlayerProfile(playerName, playerPhone);
   const myRefCode = getOrCreateReferralCode(validation.sanitized.phone);
@@ -180,35 +190,67 @@ export function StartScreen({
           </div>
         )}
 
-        {/* Referral status: usage + copy link once a profile is saved,
-            otherwise a hint that it unlocks after the first score. */}
-        <div
-          dir="rtl"
-          className="mt-2.5 rounded-2xl border border-white/15 bg-black/20 px-3 py-2 text-[11px] text-[#F4DFE4]"
+        <button
+          type="button"
+          onClick={() => setRefPopupOpen(true)}
+          className="mt-2.5 w-full min-h-[46px] rounded-full border-[1.5px] border-[#FFD75E]/80 bg-[#FFD75E]/10 px-3 text-[#FFD75E] text-[12.5px] font-extrabold tracking-[0.04em] uppercase transition-colors hover:bg-[#FFD75E]/20 active:scale-[0.98]"
         >
-          <div className="flex items-center justify-between gap-2">
-            <span className="leading-snug">{strings.start.referralBadge}</span>
-            {validation.valid && (
-              <button
-                type="button"
-                onClick={handleCopyReferral}
-                className="shrink-0 rounded-full bg-[#FFD75E] px-2.5 py-1 text-[10.5px] font-extrabold text-[#292929] transition-transform active:scale-95"
-              >
-                {copiedRef ? strings.start.referralCopied : strings.start.copyReferral}
-              </button>
-            )}
-          </div>
-          {validation.valid && ownReferralInfo ? (
-            <p className="mt-1.5 border-t border-white/10 pt-1.5 font-bold leading-snug text-[#FFD75E]">
-              {strings.start.referralUsage(ownReferralInfo.uses, ownReferralInfo.referrerBonusPoints)}
-            </p>
-          ) : !validation.valid ? (
-            <p className="mt-1.5 border-t border-white/10 pt-1.5 font-bold leading-snug text-[#FFD75E]">
-              {strings.start.referralLockedHint}
-            </p>
-          ) : null}
-        </div>
+          {strings.start.referralTitle}
+        </button>
       </div>
+
+      {refPopupOpen && (
+        <div
+          className="fixed inset-0 z-50 grid place-items-center bg-black/60 p-4"
+          dir="rtl"
+          onClick={() => setRefPopupOpen(false)}
+        >
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="referral-popup-title"
+            className="relative w-full max-w-[360px] rounded-[20px] bg-[#FDFDFD] p-5 pt-6 text-[#292929] shadow-[0_12px_32px_rgba(0,0,0,0.35)]"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <button
+              type="button"
+              autoFocus
+              onClick={() => setRefPopupOpen(false)}
+              aria-label={strings.start.referralCloseAria}
+              className="absolute right-3 top-3 grid h-8 w-8 place-items-center rounded-full bg-[#F5F3F7] text-[15px] font-black leading-none text-[#72001D] transition-transform active:scale-95"
+            >
+              ×
+            </button>
+
+            <h2 id="referral-popup-title" className="tpf-display text-[19px] text-[#72001D]">
+              {strings.start.referralTitle}
+            </h2>
+
+            <p className="mt-2.5 text-[13px] font-semibold leading-relaxed text-[#292929]">
+              {strings.start.referralBadge}
+            </p>
+
+            {validation.valid && ownReferralInfo ? (
+              <p className="mt-3 rounded-xl bg-[#FFF8E1] px-3 py-2 text-[12px] font-bold leading-snug text-[#72001D]">
+                {strings.start.referralUsage(ownReferralInfo.uses, ownReferralInfo.referrerBonusPoints)}
+              </p>
+            ) : !validation.valid ? (
+              <p className="mt-3 rounded-xl bg-[#FFF8E1] px-3 py-2 text-[12px] font-bold leading-snug text-[#72001D]">
+                {strings.start.referralLockedHint}
+              </p>
+            ) : null}
+
+            <button
+              type="button"
+              onClick={handleCopyReferral}
+              disabled={!validation.valid}
+              className="mt-4 w-full min-h-[48px] rounded-full bg-[#72001D] text-[14px] font-extrabold text-[#FFFFFF] shadow-[0_6px_18px_rgba(114,0,29,0.3)] transition-transform hover:bg-[#8E0024] active:scale-[0.98] disabled:bg-[#EFE5E7] disabled:text-[#5C5C5C] disabled:shadow-none"
+            >
+              {copiedRef ? strings.start.referralCopied : strings.start.copyReferral}
+            </button>
+          </div>
+        </div>
+      )}
     </section>
   );
 }
