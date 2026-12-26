@@ -91,7 +91,7 @@ interface WaveEndPopupState {
 }
 
 const BREAKDOWN_SEEN_KEY = 'tpf-breakdown-seen-v1';
-const TUTORIAL_DONE_KEY = 'tpf-tutorial-done-v2';
+const TUTORIAL_DONE_KEY = 'tpf-tutorial-done-v3';
 // Scripted tutorial-wave steps (see strings.tutorial.steps)
 const TUT_STEP = { watchDelivery: 2, placeOc: 5, watchProduce: 6, removeOc: 7, freePlay: 8, repair: 9, finish: 11 } as const;
 
