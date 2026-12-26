@@ -16,12 +16,8 @@ import {
   BoltIcon,
   BrandMark,
   CheckIcon,
-  InfoIcon,
   MachineGlyph,
-  MuteIcon,
   NextIcon,
-  SoundIcon,
-  TrophyIcon,
 } from './icons';
 import { Factory3DLayer, type Factory3DHandle } from './Factory3DLayer';
 import { FactoryBackdrop } from './FactoryBackdrop';
@@ -49,15 +45,11 @@ interface GameScreenProps {
   outputBonus: readonly [number, number, number, number];
   overclockedStations: ReadonlySet<StationIndex>;
   brokenStations: ReadonlyMap<StationIndex, number>;
-  muted: boolean;
   liveStatus: string;
   floatingFx: readonly FloatingFeedback[];
   tutorialActive: boolean;
   onToggleStation: (index: StationIndex, isTrusted: boolean) => void;
-  onToggleMute: () => void;
   onTogglePause: () => void;
-  onOpenLeaderboard: () => void;
-  onOpenTutorial: () => void;
 }
 
 const REF_BOARD_WIDTH = 398;
@@ -165,15 +157,11 @@ export const GameScreen = forwardRef<GameScreenHandle, GameScreenProps>(function
     outputBonus,
     overclockedStations,
     brokenStations,
-    muted,
     liveStatus,
     floatingFx,
     tutorialActive,
     onToggleStation,
-    onToggleMute,
     onTogglePause,
-    onOpenLeaderboard,
-    onOpenTutorial,
   },
   ref,
 ) {
@@ -352,24 +340,8 @@ export const GameScreen = forwardRef<GameScreenHandle, GameScreenProps>(function
       onContextMenu={(e) => e.preventDefault()}
     >
       <FactoryBackdrop />
-      {/* Header */}
-      <header className="relative z-[1] flex min-h-[42px] items-center gap-1.5">
-        <div
-          ref={brandHeadingRef}
-          tabIndex={-1}
-          className="me-auto flex min-w-0 items-center gap-2 text-[#72001D]"
-        >
-          <BrandMark className="h-[26px] w-[18px]" />
-          <div className="min-w-0">
-            <b className="tpf-display block truncate text-[11px] leading-tight">
-              {strings.brand.gameHeaderTitle}
-            </b>
-            <small className="block truncate text-[9px] text-[#5C5C5C]">
-              {strings.brand.gameHeaderSub}
-            </small>
-          </div>
-        </div>
-
+      {/* Header: pause on the left, logo on the right */}
+      <header dir="ltr" className="relative z-[1] flex min-h-[42px] items-center gap-1.5">
         <button
           type="button"
           onClick={onTogglePause}
@@ -379,32 +351,21 @@ export const GameScreen = forwardRef<GameScreenHandle, GameScreenProps>(function
           ⏸
         </button>
 
-        <button
-          type="button"
-          onClick={onToggleMute}
-          aria-label={muted ? strings.game.unmute : strings.game.mute}
-          className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-[#EFE5E7] text-[#72001D] transition-transform active:scale-95 max-[360px]:h-9 max-[360px]:w-9"
+        <div
+          ref={brandHeadingRef}
+          tabIndex={-1}
+          className="ms-auto flex min-w-0 items-center gap-2 text-[#72001D]"
         >
-          {muted ? <MuteIcon className="h-4 w-4" /> : <SoundIcon className="h-4 w-4" />}
-        </button>
-
-        <button
-          type="button"
-          onClick={onOpenLeaderboard}
-          aria-label={strings.game.leaderboard}
-          className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-[#EFE5E7] text-[#72001D] transition-transform active:scale-95 max-[360px]:h-9 max-[360px]:w-9"
-        >
-          <TrophyIcon className="h-4 w-4" />
-        </button>
-
-        <button
-          type="button"
-          onClick={onOpenTutorial}
-          aria-label={strings.game.tutorial}
-          className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-[#EFE5E7] text-[#72001D] transition-transform active:scale-95 max-[360px]:h-9 max-[360px]:w-9"
-        >
-          <InfoIcon className="h-4 w-4" />
-        </button>
+          <div className="min-w-0 text-right">
+            <b className="tpf-display block truncate text-[11px] leading-tight">
+              {strings.brand.gameHeaderTitle}
+            </b>
+            <small className="block truncate text-[9px] text-[#5C5C5C]">
+              {strings.brand.gameHeaderSub}
+            </small>
+          </div>
+          <BrandMark className="h-[26px] w-[18px]" />
+        </div>
       </header>
 
       {/* 4-Card HUD */}
@@ -416,7 +377,7 @@ export const GameScreen = forwardRef<GameScreenHandle, GameScreenProps>(function
           <b
             dir="ltr"
             translate="no"
-            className="tpf-num block whitespace-nowrap text-right text-[18px] leading-[1.3] text-[#292929] max-[360px]:text-[15px]"
+            className="tpf-num block whitespace-nowrap text-left text-[18px] leading-[1.3] text-[#292929] max-[360px]:text-[15px]"
           >
             {waveNumber}
           </b>
@@ -429,7 +390,7 @@ export const GameScreen = forwardRef<GameScreenHandle, GameScreenProps>(function
           <b
             dir="ltr"
             translate="no"
-            className="tpf-num block whitespace-nowrap text-right text-[18px] leading-[1.3] text-[#292929] max-[360px]:text-[15px]"
+            className="tpf-num block whitespace-nowrap text-left text-[18px] leading-[1.3] text-[#292929] max-[360px]:text-[15px]"
           >
             {formatMoney(money)}
           </b>
@@ -454,7 +415,7 @@ export const GameScreen = forwardRef<GameScreenHandle, GameScreenProps>(function
           <b
             dir="ltr"
             translate="no"
-            className="tpf-num block whitespace-nowrap text-right text-[18px] leading-[1.3] max-[360px]:text-[15px]"
+            className="tpf-num block whitespace-nowrap text-left text-[18px] leading-[1.3] max-[360px]:text-[15px]"
           >
             {delivered}/{quota}
           </b>
@@ -471,7 +432,7 @@ export const GameScreen = forwardRef<GameScreenHandle, GameScreenProps>(function
             ref={timeElRef}
             dir="ltr"
             translate="no"
-            className="tpf-num block whitespace-nowrap text-right text-[18px] leading-[1.3] text-[#FFFFFF] max-[360px]:text-[15px]"
+            className="tpf-num block whitespace-nowrap text-left text-[18px] leading-[1.3] text-[#FFFFFF] max-[360px]:text-[15px]"
           >
             {initialTimeSec}
             {strings.game.timeUnit}

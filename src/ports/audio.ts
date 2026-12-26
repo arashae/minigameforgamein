@@ -101,7 +101,7 @@ export class WebAudioSink implements AudioSinkPort {
 
   private buildMasterChain(ctx: AudioContext): void {
     const master = ctx.createGain();
-    master.gain.value = 0.9;
+    master.gain.value = 0.8;
     const comp = ctx.createDynamicsCompressor();
     comp.threshold.value = -18;
     comp.knee.value = 18;
@@ -124,7 +124,7 @@ export class WebAudioSink implements AudioSinkPort {
     }
     convolver.buffer = impulse;
     const wet = ctx.createGain();
-    wet.gain.value = 0.35;
+    wet.gain.value = 0.5;
     convolver.connect(wet);
     wet.connect(master);
     const send = ctx.createGain();
@@ -153,7 +153,7 @@ export class WebAudioSink implements AudioSinkPort {
 
       const out = ctx.createGain();
       out.gain.setValueAtTime(0, t0);
-      out.gain.linearRampToValueAtTime(volume, t0 + 0.006);
+      out.gain.linearRampToValueAtTime(volume, t0 + 0.014);
       out.gain.exponentialRampToValueAtTime(0.0008, t0 + duration);
 
       let head: AudioNode = out;
@@ -298,97 +298,78 @@ export class WebAudioSink implements AudioSinkPort {
   }
 
   playDelivery(): void {
-    // Can clink + cash pop, pitch nudged so repeats don't sound robotic.
-    const base = 1180 * (0.97 + Math.random() * 0.06);
+    // Warm marimba plink, pitch nudged so repeats stay organic.
+    const base = 880 * (0.98 + Math.random() * 0.04);
     this.voice({
       freq: base,
-      duration: 0.14,
-      volume: 0.075,
+      duration: 0.34,
+      volume: 0.085,
       partials: [
-        [1.5, 0.5],
-        [2.76, 0.22],
+        [2, 0.28],
+        [4, 0.06],
       ],
-      reverb: 0.3,
+      reverb: 0.45,
     });
     this.voice({
-      freq: base * 1.335,
-      duration: 0.2,
-      volume: 0.06,
-      delay: 0.05,
-      partials: [[2, 0.3]],
-      reverb: 0.35,
+      freq: base * 1.5,
+      duration: 0.42,
+      volume: 0.05,
+      delay: 0.06,
+      partials: [[2, 0.2]],
+      reverb: 0.5,
     });
-    this.noise({ duration: 0.04, volume: 0.025, freq: 5200, q: 0.8 });
   }
 
   playOverclockPlaced(): void {
-    // Electric zap up + sparkle.
+    // Soft rising whoosh into a warm shimmer.
     this.voice({
-      freq: 320,
-      freqEnd: 1420,
-      type: 'sawtooth',
-      duration: 0.16,
-      volume: 0.055,
-      cutoff: 3800,
-      reverb: 0.2,
+      freq: 440,
+      freqEnd: 1046.5,
+      type: 'triangle',
+      duration: 0.3,
+      volume: 0.07,
+      cutoff: 2200,
+      reverb: 0.4,
     });
     this.noise({
-      duration: 0.12,
-      volume: 0.04,
-      filterType: 'highpass',
-      freq: 2600,
-      freqEnd: 6400,
-      q: 0.7,
+      duration: 0.22,
+      volume: 0.012,
+      filterType: 'bandpass',
+      freq: 900,
+      freqEnd: 2400,
+      q: 0.8,
+      reverb: 0.4,
     });
     this.voice({
-      freq: 1760,
-      duration: 0.22,
-      volume: 0.05,
-      delay: 0.07,
-      partials: [[2, 0.35]],
-      reverb: 0.45,
+      freq: 1568,
+      duration: 0.4,
+      volume: 0.04,
+      delay: 0.12,
+      partials: [[2, 0.25]],
+      reverb: 0.55,
     });
   }
 
   playOverclockRemoved(): void {
     this.voice({
-      freq: 980,
-      freqEnd: 340,
-      type: 'sawtooth',
-      duration: 0.14,
-      volume: 0.04,
-      cutoff: 2600,
-      reverb: 0.15,
-    });
-    this.noise({
-      duration: 0.08,
-      volume: 0.025,
-      filterType: 'highpass',
-      freq: 4200,
-      freqEnd: 1800,
-      q: 0.7,
+      freq: 880,
+      freqEnd: 523.25,
+      type: 'triangle',
+      duration: 0.28,
+      volume: 0.055,
+      cutoff: 2000,
+      reverb: 0.4,
     });
   }
 
   playRejected(): void {
     this.voice({
-      freq: 165,
-      freqEnd: 110,
-      type: 'square',
-      duration: 0.18,
-      volume: 0.06,
-      cutoff: 900,
-      reverb: 0.1,
-    });
-    this.voice({
-      freq: 165,
-      freqEnd: 110,
-      type: 'square',
-      duration: 0.16,
-      volume: 0.05,
-      delay: 0.09,
-      cutoff: 900,
-      reverb: 0.1,
+      freq: 220,
+      freqEnd: 174,
+      duration: 0.3,
+      volume: 0.07,
+      cutoff: 800,
+      reverb: 0.3,
     });
   }
 
@@ -449,20 +430,17 @@ export class WebAudioSink implements AudioSinkPort {
   }
 
   playRepairTap(pct: number): void {
-    // Metallic wrench clank, rising in pitch as repair progresses.
-    const base = 420 + Math.min(100, Math.max(0, pct)) * 5.2;
+    // Soft wooden knock, rising gently as repair progresses.
+    const base = 340 + Math.min(100, Math.max(0, pct)) * 3.4;
     this.voice({
       freq: base,
-      duration: 0.1,
-      volume: 0.07,
-      partials: [
-        [2.76, 0.45],
-        [5.4, 0.18],
-        [8.9, 0.07],
-      ],
-      reverb: 0.3,
+      freqEnd: base * 0.72,
+      duration: 0.16,
+      volume: 0.085,
+      partials: [[2.4, 0.18]],
+      reverb: 0.35,
     });
-    this.noise({ duration: 0.035, volume: 0.035, freq: 3400, q: 1.2 });
+    this.noise({ duration: 0.03, volume: 0.012, freq: 1600, q: 0.9, reverb: 0.2 });
   }
 
   playRepairDone(): void {
@@ -471,52 +449,49 @@ export class WebAudioSink implements AudioSinkPort {
   }
 
   playFanfare(): void {
-    // Brass-ish saw arpeggio into a held major chord.
+    // Warm rising arpeggio into a held major chord.
     [523.25, 659.25, 783.99, 1046.5].forEach((f, idx) => {
       this.voice({
         freq: f,
-        type: 'sawtooth',
-        duration: 0.3,
-        volume: 0.045,
-        delay: idx * 0.085,
-        cutoff: 2400,
-        partials: [[2, 0.25]],
-        reverb: 0.45,
+        type: 'triangle',
+        duration: 0.5,
+        volume: 0.075,
+        delay: idx * 0.1,
+        partials: [[2, 0.22]],
+        reverb: 0.55,
       });
     });
-    [523.25, 659.25, 783.99, 1046.5].forEach((f) => {
+    [523.25, 659.25, 783.99].forEach((f) => {
       this.voice({
         freq: f,
-        type: 'triangle',
-        duration: 0.65,
-        volume: 0.055,
-        delay: 0.36,
-        partials: [[2, 0.3]],
-        reverb: 0.55,
+        duration: 0.9,
+        volume: 0.05,
+        delay: 0.42,
+        partials: [[2, 0.2]],
+        reverb: 0.6,
       });
     });
   }
 
   playCoinClink(): void {
-    const base = 1568 * (0.98 + Math.random() * 0.04);
+    const base = 1318.5 * (0.98 + Math.random() * 0.04);
     this.voice({
       freq: base,
-      duration: 0.22,
-      volume: 0.06,
+      duration: 0.45,
+      volume: 0.055,
       partials: [
-        [1.5, 0.45],
-        [2.09, 0.3],
-        [2.94, 0.14],
+        [2, 0.25],
+        [3, 0.08],
       ],
-      reverb: 0.4,
+      reverb: 0.55,
     });
     this.voice({
-      freq: base * 1.335,
-      duration: 0.3,
-      volume: 0.045,
-      delay: 0.04,
-      partials: [[2, 0.25]],
-      reverb: 0.45,
+      freq: base * 1.25,
+      duration: 0.55,
+      volume: 0.04,
+      delay: 0.07,
+      partials: [[2, 0.2]],
+      reverb: 0.6,
     });
   }
 
@@ -527,11 +502,11 @@ export class WebAudioSink implements AudioSinkPort {
       if (!ctx || ctx.state !== 'running' || !this.master) return;
       const osc = ctx.createOscillator();
       const gain = ctx.createGain();
-      osc.type = 'triangle';
+      osc.type = 'sine';
       this.alarmHigh = true;
-      osc.frequency.value = 880;
+      osc.frequency.value = 740;
       gain.gain.setValueAtTime(0, ctx.currentTime);
-      gain.gain.linearRampToValueAtTime(0.05, ctx.currentTime + 0.04);
+      gain.gain.linearRampToValueAtTime(0.032, ctx.currentTime + 0.06);
       const filter = ctx.createBiquadFilter();
       filter.type = 'lowpass';
       filter.frequency.value = 2400;
@@ -555,9 +530,9 @@ export class WebAudioSink implements AudioSinkPort {
         this.alarmHigh = !this.alarmHigh;
         const t = this.ctx?.currentTime ?? 0;
         this.alarmOsc.frequency.cancelScheduledValues(t);
-        this.alarmOsc.frequency.setValueAtTime(this.alarmHigh ? 660 : 880, t);
+        this.alarmOsc.frequency.setValueAtTime(this.alarmHigh ? 587 : 740, t);
         this.alarmOsc.frequency.exponentialRampToValueAtTime(
-          this.alarmHigh ? 880 : 660,
+          this.alarmHigh ? 740 : 587,
           t + 0.09,
         );
       }, 450);

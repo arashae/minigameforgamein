@@ -91,7 +91,7 @@ interface WaveEndPopupState {
 }
 
 const BREAKDOWN_SEEN_KEY = 'tpf-breakdown-seen-v1';
-const TUTORIAL_DONE_KEY = 'tpf-tutorial-done-v1';
+const TUTORIAL_DONE_KEY = 'tpf-tutorial-done-v2';
 // Scripted tutorial-wave steps (see strings.tutorial.steps)
 const TUT_STEP = { watchDelivery: 2, placeOc: 5, removeOc: 6, freePlay: 7, repair: 8, finish: 10 } as const;
 
@@ -1191,15 +1191,11 @@ export default function App() {
             outputBonus={hud.outputBonus}
             overclockedStations={hud.overclockedStations}
             brokenStations={hud.brokenStations}
-            muted={muted}
             liveStatus={liveStatus}
             floatingFx={floatingFx}
             tutorialActive={tutorialInputBlocked || paused || alertPopup !== null || waveEndPopup !== null}
             onToggleStation={handleToggleStation}
-            onToggleMute={handleToggleMute}
             onTogglePause={handleTogglePause}
-            onOpenLeaderboard={() => handleOpenLeaderboard('game')}
-            onOpenTutorial={handleOpenTutorialInGame}
           />
           <TutorialOverlay
             strings={strings}
@@ -1232,6 +1228,26 @@ export default function App() {
                     {muted
                       ? 'وصل صدا'
                       : 'قطع صدا'}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setPaused(false);
+                      handleOpenTutorialInGame();
+                    }}
+                    className="w-full min-h-[42px] rounded-full border border-[#E3C7CE] bg-white font-bold text-[#72001D]"
+                  >
+                    آموزش بازی
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setPaused(false);
+                      handleOpenLeaderboard('game');
+                    }}
+                    className="w-full min-h-[42px] rounded-full border border-[#E3C7CE] bg-white font-bold text-[#72001D]"
+                  >
+                    جدول امتیازات
                   </button>
                   <button
                     type="button"
