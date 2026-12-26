@@ -63,6 +63,7 @@ import {
 import { LeaderboardScreen } from './ui/LeaderboardScreen';
 import { ShopScreen } from './ui/ShopScreen';
 import { StartScreen } from './ui/StartScreen';
+import { SignupScreen } from './ui/SignupScreen';
 import { TutorialOverlay } from './ui/TutorialOverlay';
 
 interface GameHudSnapshot {
@@ -1140,8 +1141,8 @@ export default function App() {
     resetInputTelemetry();
     setOrigin('start');
     rngRef.current = createSessionRng();
-    // No credentials up front: they are collected after the playthrough
-    // for saving the score. A saved profile just keeps its referral code.
+    // Credentials were collected on the sign-up page; keep the
+    // referral code derived from the saved phone.
     const savedProfile = validatePlayerProfile(
       playerProfileRef.current.name,
       playerProfileRef.current.phone,
@@ -1169,6 +1170,7 @@ export default function App() {
   const handleSubmitProfile = useCallback(
     (profile: PlayerProfile) => {
       const saved = savePlayerProfile(profile);
+      playerProfileRef.current = saved;
       setPlayerProfile(saved);
 
       // First playthrough without saved credentials: submitting the form
@@ -1439,12 +1441,24 @@ export default function App() {
           strings={strings}
           playerName={playerProfile.name}
           playerPhone={playerProfile.phone}
-          playerUniversity={playerProfile.university ?? ''}
-          playerMajor={playerProfile.major ?? ''}
-          onSubmitProfile={handleSubmitProfile}
-          onPlay={handlePlay}
+          onPlay={() => navigateTo('signup')}
           onLeaderboard={() => handleOpenLeaderboard('start')}
           botResetWarning={botResetWarning}
+        />
+      )}
+
+      {screen === 'signup' && (
+        <SignupScreen
+          strings={strings}
+          playerName={playerProfile.name}
+          playerPhone={playerProfile.phone}
+          playerUniversity={playerProfile.university ?? ''}
+          playerMajor={playerProfile.major ?? ''}
+          onSubmit={(profile) => {
+            handleSubmitProfile(profile);
+            handlePlay();
+          }}
+          onBack={() => navigateTo('start')}
         />
       )}
 

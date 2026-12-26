@@ -2,7 +2,7 @@ import type { RarityConfig } from '../config/gameConfig';
 
 export type StationIndex = 0 | 1 | 2 | 3;
 
-export type ScreenId = 'start' | 'game' | 'shop' | 'leaderboard' | 'gameover';
+export type ScreenId = 'start' | 'signup' | 'game' | 'shop' | 'leaderboard' | 'gameover';
 export type LeaderboardPeriod = 'all' | 'week' | 'today';
 
 export interface RngPort {
