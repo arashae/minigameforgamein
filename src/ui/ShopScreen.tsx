@@ -270,14 +270,14 @@ export function ShopScreen({
                           با ۳ توکن یک دستگاه را انتخاب کن تا هر چرخه +۱ تولید کند.
                         </span>
                       </span>
-                      <span key={String(selected)} className="shrink-0">
+                      <span key={String(selected)} className="flex h-[30px] shrink-0 items-center">
                         {selected ? (
-                          <span className="tpf-tag-pop inline-flex items-center gap-1 rounded-full bg-[#4CAF50] px-2.5 py-1 text-[11px] font-extrabold text-white">
+                          <span className="tpf-tag-pop inline-flex h-[30px] items-center gap-1 rounded-full bg-[#4CAF50] px-2.5 text-[11px] font-extrabold leading-none text-white">
                             <CheckIcon className="h-3.5 w-3.5" />
                             <span>{strings.shop.selected}</span>
                           </span>
                         ) : (
-                          <span dir="ltr" className="inline-flex items-center gap-1.5 rounded-full bg-[#FFF6D6] px-2.5 py-1">
+                          <span dir="ltr" className="inline-flex h-[30px] items-center gap-1.5 rounded-full bg-[#FFF6D6] px-2.5 leading-none">
                             <CoinIcon className="h-4 w-4" />
                             <b translate="no" className="tpf-num text-[14px] font-extrabold text-[#72001D]">
                               {formatMoney(offer.price)}
@@ -336,18 +336,18 @@ export function ShopScreen({
                         </span>
                       </span>
                       <span className="mt-1 block text-[16px] font-black leading-tight text-[#72001D] tabular-nums">
-                        {formatDecimal(cycleTime(offer.stationIndex, currentLv, config))} ثانیه در واحد ← {formatDecimal(cycleTime(offer.stationIndex, targetLv, config))} ثانیه در واحد
+                        {formatDecimal(cycleTime(offer.stationIndex, currentLv, config))} ثانیه ← {formatDecimal(cycleTime(offer.stationIndex, targetLv, config))} ثانیه
                       </span>
                     </span>
 
-                    <span key={String(selected)} className="shrink-0">
+                    <span key={String(selected)} className="flex h-[30px] shrink-0 items-center">
                         {selected ? (
-                        <span className="tpf-tag-pop inline-flex items-center gap-1 rounded-full bg-[#4CAF50] px-2.5 py-1 text-[11px] font-extrabold text-white">
+                        <span className="tpf-tag-pop inline-flex h-[30px] items-center gap-1 rounded-full bg-[#4CAF50] px-2.5 text-[11px] font-extrabold leading-none text-white">
                             <CheckIcon className="h-3.5 w-3.5" />
                           <span>{strings.shop.selected}</span>
                           </span>
                         ) : (
-                        <span dir="ltr" className="inline-flex items-center gap-1.5 rounded-full bg-[#FFF6D6] px-2.5 py-1">
+                        <span dir="ltr" className="inline-flex h-[30px] items-center gap-1.5 rounded-full bg-[#FFF6D6] px-2.5 leading-none">
                             <CoinIcon className="h-4 w-4" />
                             <b translate="no" className="tpf-num text-[14px] font-extrabold text-[#72001D]">
                               {formatMoney(offer.price)}
@@ -369,7 +369,7 @@ export function ShopScreen({
             <svg key={shop.seconds} aria-hidden="true" viewBox="0 0 24 36" className="tpf-hourglass-flip h-[30px] w-[20px] shrink-0">
               <path d="M2 3h20l-8 15 8 15H2l8-15Z" fill="rgba(232,169,12,0.18)" stroke="#72001D" strokeWidth="1.7" strokeLinejoin="round" />
             </svg>
-            <span dir="ltr" className="inline-flex items-center gap-1.5 rounded-full bg-[#FFF6D6] px-2.5 py-1">
+            <span dir="ltr" className="inline-flex h-[30px] items-center gap-1.5 rounded-full bg-[#FFF6D6] px-2.5 leading-none">
               <CoinIcon className="h-4 w-4" />
               <b translate="no" className="tpf-num text-[14px] font-extrabold text-[#72001D]">
                 {formatMoney(nextSecPrice)}
