@@ -326,7 +326,7 @@ function WaveEndPopup({
           onClick={onContinue}
           className={`${counted && popup.passed ? 'tpf-win-btn-ready' : ''} mt-4 w-full min-h-[44px] rounded-full bg-[#C50032] font-extrabold text-white shadow-[0_8px_20px_rgba(197,0,50,.35)] transition-transform active:scale-[.98] disabled:opacity-60 disabled:shadow-none`}
         >
-          {!counted ? 'در حال شمارش…' : popup.passed ? 'بعدی (فروشگاه)' : 'مشاهده نتیجه'}
+          {!counted ? 'در حال شمارش…' : popup.passed ? 'ورود به فروشگاه' : 'مشاهده نتیجه'}
         </button>
       </div>
     </div>
