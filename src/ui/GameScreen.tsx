@@ -389,11 +389,11 @@ export const GameScreen = forwardRef<GameScreenHandle, GameScreenProps>(function
       {/* HUD — two columns: day+money on the right, time+orders on the left */}
       <div
         dir="rtl"
-        className="tpf-rise-in relative z-[1] mt-3 grid grid-cols-2 overflow-hidden rounded-[18px] border border-[#E8D5DB] bg-white/85 text-right shadow-[0_10px_30px_rgba(114,0,29,0.10)] backdrop-blur-md"
+        className="tpf-rise-in relative z-[1] mt-3 grid grid-cols-2 gap-2.5 text-right"
       >
         {/* Right column: day, money */}
-        <div className="min-w-0 divide-y divide-[#F0E2E6]">
-          <div className="flex items-center gap-2.5 px-3.5 py-2 max-[360px]:px-2.5">
+        <div className="grid min-w-0 content-start gap-2.5">
+          <div className="flex items-center gap-2.5 rounded-[16px] border border-[#E8D5DB] bg-white/85 shadow-[0_8px_24px_rgba(114,0,29,0.10)] backdrop-blur-md px-3.5 py-2 max-[360px]:px-2.5">
             <span className="grid h-9 w-9 shrink-0 place-items-center rounded-[11px] bg-[#FBEBEF] text-[#E8A90C]">
               <SunIcon className="h-5 w-5" />
             </span>
@@ -404,7 +404,7 @@ export const GameScreen = forwardRef<GameScreenHandle, GameScreenProps>(function
               </b>
             </span>
           </div>
-          <div id="hud-money-card" className="flex items-center gap-2.5 px-3.5 py-2 max-[360px]:px-2.5">
+          <div id="hud-money-card" className="flex items-center gap-2.5 rounded-[16px] border border-[#E8D5DB] bg-white/85 shadow-[0_8px_24px_rgba(114,0,29,0.10)] backdrop-blur-md px-3.5 py-2 max-[360px]:px-2.5">
             <span className="grid h-9 w-9 shrink-0 place-items-center rounded-[11px] bg-[#FFF6D6]">
               <CoinIcon className="h-5 w-5" />
             </span>
@@ -418,8 +418,8 @@ export const GameScreen = forwardRef<GameScreenHandle, GameScreenProps>(function
         </div>
 
         {/* Left column: time, orders */}
-        <div className="min-w-0 divide-y divide-[#F0E2E6] border-s border-[#F0E2E6]">
-          <div ref={timeCardRef} className="flex items-center gap-2.5 px-3.5 py-2 max-[360px]:px-2.5">
+        <div className="grid min-w-0 content-start gap-2.5">
+          <div ref={timeCardRef} className="flex items-center gap-2.5 rounded-[16px] border border-[#E8D5DB] bg-white/85 shadow-[0_8px_24px_rgba(114,0,29,0.10)] backdrop-blur-md px-3.5 py-2 max-[360px]:px-2.5">
             <span dir="ltr" className="flex shrink-0 items-center">
               <svg aria-hidden="true" viewBox="0 0 24 36" className="h-[30px] w-[20px]">
                 <defs>
@@ -445,7 +445,7 @@ export const GameScreen = forwardRef<GameScreenHandle, GameScreenProps>(function
           </div>
           <div
             id="hud-orders-card"
-            className={`flex items-center gap-2.5 px-3.5 py-2 transition-colors duration-300 max-[360px]:px-2.5 ${
+            className={`flex items-center gap-2.5 rounded-[16px] border border-[#E8D5DB] bg-white/85 shadow-[0_8px_24px_rgba(114,0,29,0.10)] backdrop-blur-md px-3.5 py-2 transition-colors duration-300 max-[360px]:px-2.5 ${
               goalMet ? 'tpf-goal-pop bg-[#E7F6E9] text-[#14532D]' : 'text-[#292929]'
             }`}
           >
