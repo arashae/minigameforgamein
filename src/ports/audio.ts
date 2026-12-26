@@ -36,6 +36,7 @@ interface Rig {
   steam: ToneTypes.NoiseSynth;
   steamFilter: ToneTypes.Filter;
   humOsc: ToneTypes.Oscillator;
+  humSub: ToneTypes.Oscillator;
   humNoise: ToneTypes.Noise;
   humGain: ToneTypes.Gain;
   alarmSynth: ToneTypes.Synth;
@@ -171,22 +172,27 @@ export class WebAudioSink implements AudioSinkPort {
       steam.volume.value = -24;
       steam.connect(steamFilter);
 
-      // Booster hum: a constant soft machine drone (low saw through a
-      // lowpass + faint pink-noise airflow, gentle tremolo) that runs
-      // whenever any booster is active. Gain starts at 0.
+      // Booster generator: a constant diesel-generator chug that runs
+      // whenever any booster is active — low saw + sub sine through a
+      // lowpass, exhaust noise, and a strong ~11Hz amplitude pulse so
+      // it putters like an engine instead of humming. Gain starts at 0.
       const humTremolo = new Tone.Gain(0).connect(master);
       const humGain = new Tone.Gain(0).connect(humTremolo);
-      const humFilter = new Tone.Filter(260, 'lowpass').connect(humGain);
-      const humOsc = new Tone.Oscillator(54, 'sawtooth').connect(humFilter);
-      humOsc.volume.value = -16;
-      const humNoiseFilter = new Tone.Filter(1000, 'bandpass');
-      humNoiseFilter.Q.value = 0.6;
-      const humNoiseGain = new Tone.Gain(0.12).connect(humGain);
+      const humFilter = new Tone.Filter(430, 'lowpass').connect(humGain);
+      const humOsc = new Tone.Oscillator(47, 'sawtooth').connect(humFilter);
+      humOsc.volume.value = -9;
+      const humSub = new Tone.Oscillator(23.5, 'sine').connect(humGain);
+      humSub.volume.value = -11;
+      const humNoiseFilter = new Tone.Filter(520, 'bandpass');
+      humNoiseFilter.Q.value = 0.8;
+      const humNoiseGain = new Tone.Gain(0.32).connect(humGain);
       humNoiseFilter.connect(humNoiseGain);
       const humNoise = new Tone.Noise('pink').connect(humNoiseFilter);
-      humNoise.volume.value = -22;
-      const humLfo = new Tone.LFO(5.5, 0.82, 1).connect(humTremolo.gain);
+      humNoise.volume.value = -17;
+      const humLfo = new Tone.LFO(11, 0.32, 1).connect(humTremolo.gain);
+      humLfo.type = 'triangle';
       humOsc.start();
+      humSub.start();
       humNoise.start();
       humLfo.start();
 
@@ -198,7 +204,7 @@ export class WebAudioSink implements AudioSinkPort {
       alarmSynth.volume.value = -24;
       alarmSynth.connect(alarmFilter);
 
-      this.rig = { pluck, pad, membrane, metal, noise, noiseFilter, steam, steamFilter, humOsc, humNoise, humGain, alarmSynth, master };
+      this.rig = { pluck, pad, membrane, metal, noise, noiseFilter, steam, steamFilter, humOsc, humSub, humNoise, humGain, alarmSynth, master };
       return this.rig;
     } catch {
       return null;
@@ -400,8 +406,10 @@ export class WebAudioSink implements AudioSinkPort {
       return;
     }
     this.play((rig, now) => {
-      rig.humOsc.frequency.rampTo(52 + count * 9, 0.4, now);
-      rig.humGain.gain.rampTo(Math.min(0.16, 0.07 + count * 0.03), 0.45, now);
+      const base = 44 + count * 6;
+      rig.humOsc.frequency.rampTo(base, 0.4, now);
+      rig.humSub.frequency.rampTo(base / 2, 0.4, now);
+      rig.humGain.gain.rampTo(Math.min(0.27, 0.15 + count * 0.04), 0.45, now);
     });
   }
 
