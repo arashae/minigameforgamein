@@ -1439,6 +1439,9 @@ export default function App() {
           strings={strings}
           playerName={playerProfile.name}
           playerPhone={playerProfile.phone}
+          playerUniversity={playerProfile.university ?? ''}
+          playerMajor={playerProfile.major ?? ''}
+          onSubmitProfile={handleSubmitProfile}
           onPlay={handlePlay}
           onLeaderboard={() => handleOpenLeaderboard('start')}
           botResetWarning={botResetWarning}
@@ -1699,13 +1702,8 @@ export default function App() {
           totalOrders={gameOverSummary.totalOrders}
           rank={gameOverSummary.rank}
           lossReason={gameOverSummary.lossReason}
-          playerName={playerProfile.name}
-          playerPhone={playerProfile.phone}
-          playerUniversity={playerProfile.university ?? ''}
-          playerMajor={playerProfile.major ?? ''}
           saveStatus={saveStatus}
           onRetrySubmit={handleRetrySubmit}
-          onSubmitProfile={handleSubmitProfile}
           onPlayAgain={handlePlay}
           onLeaderboard={() => handleOpenLeaderboard('gameover')}
           onHome={() => navigateTo('start')}
