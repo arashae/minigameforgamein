@@ -5,8 +5,7 @@ export interface AudioSinkPort {
   setMuted(muted: boolean): void;
   toggleMute(): boolean;
   playDelivery(): void;
-  playOverclockPlaced(): void;
-  playOverclockRemoved(): void;
+  playStationProduce(stationIndex: number): void;
   playRejected(): void;
   playQuotaMet(): void;
   playRunFailed(): void;
@@ -16,7 +15,6 @@ export interface AudioSinkPort {
   playRepairDone(): void;
   playFanfare(): void;
   playCoinClink(): void;
-  setBoosterActive(count: number): void;
   startAlarm(): void;
   stopAlarm(): void;
   dispose(): void;
@@ -35,11 +33,6 @@ interface Rig {
   noiseFilter: ToneTypes.Filter;
   steam: ToneTypes.NoiseSynth;
   steamFilter: ToneTypes.Filter;
-  humOsc: ToneTypes.Oscillator;
-  humSub: ToneTypes.Oscillator;
-  chargeSynth: ToneTypes.Synth;
-  humNoise: ToneTypes.Noise;
-  humGain: ToneTypes.Gain;
   alarmSynth: ToneTypes.Synth;
   master: ToneTypes.Gain;
 }
@@ -173,39 +166,6 @@ export class WebAudioSink implements AudioSinkPort {
       steam.volume.value = -24;
       steam.connect(steamFilter);
 
-      // Booster charge: like a chargeable gun in other games. While a
-      // booster is active it holds a charged-energy shimmer — a high
-      // sine tone + octave sparkle + faint crackle, gently pulsing.
-      const humTremolo = new Tone.Gain(0).connect(master);
-      const humGain = new Tone.Gain(0).connect(humTremolo);
-      const humFilter = new Tone.Filter(5600, 'lowpass').connect(humGain);
-      const humOsc = new Tone.Oscillator(740, 'sine').connect(humFilter);
-      humOsc.volume.value = -15;
-      const humSub = new Tone.Oscillator(1480, 'sine').connect(humFilter);
-      humSub.volume.value = -23;
-      const humNoiseFilter = new Tone.Filter(3900, 'bandpass');
-      humNoiseFilter.Q.value = 1.4;
-      const humNoiseGain = new Tone.Gain(0.1).connect(humGain);
-      humNoiseFilter.connect(humNoiseGain);
-      const humNoise = new Tone.Noise('pink').connect(humNoiseFilter);
-      humNoise.volume.value = -24;
-      const humLfo = new Tone.LFO(7, 0.68, 1).connect(humTremolo.gain);
-      humLfo.type = 'sine';
-      humOsc.start();
-      humSub.start();
-      humNoise.start();
-      humLfo.start();
-
-      // One-shot charge/discharge voice: sine with long portamento so
-      // pitch sweeps up while charging and falls on discharge.
-      const chargeSynth = new Tone.Synth({
-        oscillator: { type: 'sine' },
-        envelope: { attack: 0.03, decay: 0.25, sustain: 0.6, release: 0.35 },
-        portamento: 0.28,
-      });
-      chargeSynth.volume.value = -17;
-      chargeSynth.connect(warmth);
-
       const alarmFilter = new Tone.Filter(1100, 'lowpass').connect(reverb);
       const alarmSynth = new Tone.Synth({
         oscillator: { type: 'triangle' },
@@ -214,7 +174,7 @@ export class WebAudioSink implements AudioSinkPort {
       alarmSynth.volume.value = -24;
       alarmSynth.connect(alarmFilter);
 
-      this.rig = { pluck, pad, membrane, metal, noise, noiseFilter, steam, steamFilter, humOsc, humSub, chargeSynth, humNoise, humGain, alarmSynth, master };
+      this.rig = { pluck, pad, membrane, metal, noise, noiseFilter, steam, steamFilter, alarmSynth, master };
       return this.rig;
     } catch {
       return null;
@@ -282,28 +242,27 @@ export class WebAudioSink implements AudioSinkPort {
     });
   }
 
-  playOverclockPlaced(): void {
-    // Chargeable-gun charge-up: pitch sweeps up with crackling energy,
-    // then a bright zap as it reaches full charge.
+  playStationProduce(stationIndex: number): void {
+    // Each station has its own quiet factory voice when it finishes a job:
+    // گلخانه tomato pop, هم‌زن bubbling stir, بسته‌بندی can sealer.
+    // (ارسال is the delivery clink.) Kept very soft — these fire often.
     this.play((rig, now) => {
-      rig.chargeSynth.triggerAttackRelease('C5', '2n', now, 0.55);
-      rig.chargeSynth.frequency.rampTo('C7', 0.42, now + 0.02);
-      rig.steamFilter.frequency.setValueAtTime(900, now);
-      rig.steamFilter.frequency.exponentialRampToValueAtTime(4200, now + 0.42);
-      rig.steam.triggerAttackRelease('4n', now, 0.32);
-      rig.metal.triggerAttackRelease('E7', '16n', now + 0.44, 0.4);
-      rig.membrane.triggerAttackRelease('G2', '8n', now + 0.44, 0.4);
-    });
-  }
-
-  playOverclockRemoved(): void {
-    // Discharge: charge pitch falls away with a soft energy sigh.
-    this.play((rig, now) => {
-      rig.chargeSynth.triggerAttackRelease('C7', '4n', now, 0.45);
-      rig.chargeSynth.frequency.rampTo('C5', 0.34, now + 0.02);
-      rig.steamFilter.frequency.setValueAtTime(3600, now);
-      rig.steamFilter.frequency.exponentialRampToValueAtTime(900, now + 0.34);
-      rig.steam.triggerAttackRelease('8n', now, 0.3);
+      if (stationIndex === 0) {
+        rig.membrane.triggerAttackRelease('E4', '32n', now, 0.32);
+        rig.noiseFilter.frequency.setValueAtTime(2400, now);
+        rig.noise.triggerAttackRelease('32n', now, 0.18);
+      } else if (stationIndex === 1) {
+        rig.noiseFilter.frequency.setValueAtTime(520, now);
+        rig.noiseFilter.frequency.exponentialRampToValueAtTime(880, now + 0.14);
+        rig.noise.triggerAttackRelease('16n', now, 0.3);
+        rig.membrane.triggerAttackRelease('G3', '16n', now + 0.03, 0.28);
+        rig.pluck.triggerAttackRelease('C5', '32n', now + 0.09, 0.16);
+      } else if (stationIndex === 2) {
+        rig.metal.triggerAttackRelease('A6', '32n', now, 0.3);
+        rig.noiseFilter.frequency.setValueAtTime(3200, now);
+        rig.noise.triggerAttackRelease('32n', now, 0.22);
+        rig.membrane.triggerAttackRelease('C4', '32n', now + 0.02, 0.25);
+      }
     });
   }
 
@@ -400,25 +359,6 @@ export class WebAudioSink implements AudioSinkPort {
       rig.metal.triggerAttackRelease('B6', '32n', now, 0.4);
       rig.metal.triggerAttackRelease('E7', '16n', now + 0.05, 0.38);
       rig.membrane.triggerAttackRelease('E3', '32n', now + 0.05, 0.25);
-    });
-  }
-
-  setBoosterActive(count: number): void {
-    if (count <= 0) {
-      if (this.rig && this.tone) {
-        try {
-          this.rig.humGain.gain.rampTo(0, 0.35, this.tone.now());
-        } catch {
-          // ignore
-        }
-      }
-      return;
-    }
-    this.play((rig, now) => {
-      const base = 680 + count * 90;
-      rig.humOsc.frequency.rampTo(base, 0.45, now);
-      rig.humSub.frequency.rampTo(base * 2, 0.45, now);
-      rig.humGain.gain.rampTo(Math.min(0.11, 0.055 + count * 0.018), 0.5, now);
     });
   }
 

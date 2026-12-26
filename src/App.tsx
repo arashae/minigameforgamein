@@ -530,6 +530,7 @@ export default function App() {
   const [countdown, setCountdown] = useState<number | null>(null);
   const pendingCountdownRef = useRef(false);
   const tutorialProduceCountRef = useRef(0);
+  const prevStationProgressRef = useRef<number[]>([0, 0, 0, 0]);
   const prevSourceProgressRef = useRef(0);
   const [tutorialStep, setTutorialStep] = useState(0);
   const tutorialStepKind = strings.tutorial.steps[tutorialStep]?.kind;
@@ -872,15 +873,6 @@ export default function App() {
     if (pending) finalizeWaveEnd(pending.run, pending.wave);
   }, [finalizeWaveEnd]);
 
-  // Constant booster hum while any booster is active during play.
-  useEffect(() => {
-    const active =
-      screen === 'game' && !paused && waveEndPopup === null && countdown === null
-        ? hud.overclockedStations.size
-        : 0;
-    audioRef.current?.setBoosterActive(active);
-  }, [screen, paused, waveEndPopup, countdown, hud.overclockedStations]);
-
   // Day-start countdown: 3, 2, 1, برو! — glowing numbers, clock held.
   useEffect(() => {
     if (countdown === null) return;
@@ -943,6 +935,16 @@ export default function App() {
           const vol = 0.35 + ((5 - sec) / 4) * 0.45;
           audioRef.current?.playClockTick(sec % 2 === 1, vol);
         }
+      }
+
+      // Per-station production sounds (گلخانه/هم‌زن/بسته‌بندی).
+      for (let i = 0; i < 3; i++) {
+        const progress = activeWave.stations[i].progress;
+        const prev = prevStationProgressRef.current[i];
+        if (prev > 0.5 && progress < prev) {
+          audioRef.current?.playStationProduce(i);
+        }
+        prevStationProgressRef.current[i] = progress;
       }
 
       if (result.deliveries.length > 0) {
@@ -1251,7 +1253,6 @@ export default function App() {
       const res = toggleOverclock(run, index);
 
       if (res.status === 'added' || res.status === 'swapped') {
-        audioRef.current?.playOverclockPlaced();
         browserHaptics.tap();
         setLiveStatus(
           res.status === 'swapped'
@@ -1259,7 +1260,6 @@ export default function App() {
             : s.game.statusOverclockAdded(stationName),
         );
       } else if (res.status === 'removed') {
-        audioRef.current?.playOverclockRemoved();
         setLiveStatus(s.game.statusOverclockRemoved(stationName));
       } else {
         audioRef.current?.playRejected();
