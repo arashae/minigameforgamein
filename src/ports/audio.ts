@@ -344,6 +344,38 @@ export class WebAudioSink implements AudioSinkPort {
     }
   }
 
+  /** Raw tone, exactly as in the v0.5.1 player build. */
+  private tone(freq: number, dur = 0.12, type: OscillatorType = 'sine', vol = 0.09, delay = 0): void {
+    if (this.muted) return;
+    try {
+      const ctx = this.ensureContext();
+      if (!ctx || !this.master) return;
+      if (ctx.state !== 'running') void ctx.resume().catch(() => {});
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      const t = ctx.currentTime + delay;
+      osc.type = type;
+      osc.frequency.value = freq;
+      gain.gain.setValueAtTime(vol, t);
+      gain.gain.exponentialRampToValueAtTime(0.001, t + dur);
+      osc.connect(gain);
+      gain.connect(this.master);
+      osc.start(t);
+      osc.stop(t + dur + 0.02);
+    } catch {
+      // Ignore audio errors
+    }
+  }
+
+  private chord(freqs: readonly number[], gapMs: number, dur: number): void {
+    freqs.forEach((f, k) => this.tone(f, dur, 'triangle', 0.12, (k * gapMs) / 1000));
+  }
+
+  private ding(): void {
+    this.tone(660, 0.1, 'sine', 0.1);
+    this.tone(880, 0.14, 'sine', 0.09);
+  }
+
   /** ASMR water droplet: fast pitch drop with a soft resonant body. */
   private droplet(freq: number, delay = 0, volume = 0.09): void {
     this.voice({
@@ -398,75 +430,128 @@ export class WebAudioSink implements AudioSinkPort {
   }
 
   playDelivery(): void {
-    if (!this.tap(1 + Math.random() * 0.15, 0.9)) this.droplet(660, 0, 0.1);
+    this.ding();
   }
 
   playOverclockPlaced(): void {
-    if (!this.tap(1.35, 0.95)) this.droplet(1046.5, 0, 0.09);
+    this.tone(510, 0.1, 'square', 0.07);
   }
 
   playOverclockRemoved(): void {
-    if (!this.tap(0.8, 0.9)) this.droplet(587.33, 0, 0.09);
+    this.tone(390, 0.08, 'square', 0.06);
   }
 
   playRejected(): void {
-    // Deep, dark, slowed tap.
-    if (!this.tap(0.55, 1, 0, 900)) {
-      this.voice({ freq: 190, freqEnd: 120, duration: 0.3, volume: 0.085, cutoff: 700 });
-    }
+    this.tone(180, 0.14, 'triangle', 0.11);
   }
 
   playQuotaMet(): void {
-    if (!this.tap(1.5, 0.95)) this.droplet(1174.66, 0, 0.1);
+    this.chord([523, 659, 784, 1047], 110, 0.28);
   }
 
   playRunFailed(): void {
-    if (!this.tap(0.6, 1, 0, 1100)) this.droplet(392, 0, 0.1);
+    this.chord([392, 330, 262, 196], 160, 0.3);
   }
 
   playShopOpened(): void {
-    if (!this.tap(1.25, 0.85)) this.droplet(1046.5, 0, 0.08);
+    this.ding();
   }
 
   playClockTick(isTick: boolean, volume: number): void {
-    const vol = Math.max(0.05, Math.min(0.85, volume));
-    if (!this.tap(isTick ? 1.4 : 1.15, vol * 0.35, 0, 3800)) {
-      this.droplet(isTick ? 980 : 740, 0, vol * 0.16);
+    if (this.muted) return;
+    try {
+      const ctx = this.ensureContext();
+      if (!ctx || !this.master) return;
+      if (ctx.state !== 'running') void ctx.resume().catch(() => {});
+      const t = ctx.currentTime;
+      const vol = Math.max(0.05, Math.min(0.85, volume));
+      const jitter = 0.97 + Math.random() * 0.06;
+      // Filtered noise burst: the sharp mechanical click.
+      const len = Math.floor(ctx.sampleRate * 0.06);
+      const buf = ctx.createBuffer(1, len, ctx.sampleRate);
+      const data = buf.getChannelData(0);
+      for (let i = 0; i < len; i++) data[i] = Math.random() * 2 - 1;
+      const src = ctx.createBufferSource();
+      src.buffer = buf;
+      src.playbackRate.value = (isTick ? 1.3 : 0.85) * jitter;
+      const bp = ctx.createBiquadFilter();
+      bp.type = 'bandpass';
+      bp.frequency.value = (isTick ? 2600 : 1700) * jitter;
+      bp.Q.value = 7;
+      const g = ctx.createGain();
+      g.gain.setValueAtTime(vol, t);
+      g.gain.exponentialRampToValueAtTime(0.001, t + (isTick ? 0.045 : 0.055));
+      src.connect(bp);
+      bp.connect(g);
+      g.connect(this.master);
+      src.start(t);
+      src.stop(t + 0.07);
+      // Low sine thock underneath: the body of the clock case.
+      const osc = ctx.createOscillator();
+      const g2 = ctx.createGain();
+      const f0 = isTick ? 240 : 180;
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(f0 * jitter, t);
+      osc.frequency.exponentialRampToValueAtTime(f0 * 0.6 * jitter, t + 0.04);
+      g2.gain.setValueAtTime(vol * 0.35, t);
+      g2.gain.exponentialRampToValueAtTime(0.001, t + 0.05);
+      osc.connect(g2);
+      g2.connect(this.master);
+      osc.start(t);
+      osc.stop(t + 0.06);
+    } catch {
+      // Ignore audio errors
     }
   }
 
   playRepairTap(pct: number): void {
-    const t = Math.min(100, Math.max(0, pct)) / 100;
-    if (!this.tap(0.75 + t * 0.65, 0.9)) this.droplet(520 + t * 520, 0, 0.08);
+    this.tone(300 + Math.round(3 * Math.min(100, Math.max(0, pct))), 0.08, 'square', 0.07);
   }
 
   playRepairDone(): void {
-    if (!this.tap(1.6, 0.95)) this.droplet(1318.5, 0, 0.1);
+    this.ding();
   }
 
   playFanfare(): void {
-    if (!this.tap(1.85, 1)) this.droplet(1568, 0, 0.11);
+    this.chord([523, 659, 784, 1047], 110, 0.28);
   }
 
   playCoinClink(): void {
-    if (!this.tap(1.9, 0.8)) this.droplet(1396.9, 0, 0.09);
+    this.tone(1568, 0.07, 'sine', 0.09);
+    this.tone(2093, 0.16, 'sine', 0.07, 0.055);
   }
 
   startAlarm(): void {
     if (this.muted || this.alarmTimer !== null) return;
-    this.alarmHigh = true;
-    const ring = () => {
-      if (this.muted) {
-        this.stopAlarm();
-        return;
-      }
-      this.alarmHigh = !this.alarmHigh;
-      if (!this.tap(this.alarmHigh ? 1.3 : 1.05, 0.7)) {
-        this.droplet(this.alarmHigh ? 880 : 740, 0, 0.07);
-      }
-    };
-    ring();
-    this.alarmTimer = setInterval(ring, 450);
+    try {
+      const ctx = this.ensureContext();
+      if (!ctx || !this.master) return;
+      if (ctx.state !== 'running') void ctx.resume().catch(() => {});
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = 'square';
+      this.alarmHigh = true;
+      osc.frequency.value = 880;
+      gain.gain.value = 0.05;
+      osc.connect(gain);
+      gain.connect(this.master);
+      osc.start();
+      this.alarmOsc = osc;
+      this.alarmGain = gain;
+      this.alarmTimer = setInterval(() => {
+        if (!this.alarmOsc || this.muted) {
+          this.stopAlarm();
+          return;
+        }
+        this.alarmHigh = !this.alarmHigh;
+        this.alarmOsc.frequency.setValueAtTime(
+          this.alarmHigh ? 880 : 220,
+          this.ctx?.currentTime ?? 0,
+        );
+      }, 450);
+    } catch {
+      this.stopAlarm();
+    }
   }
 
   stopAlarm(): void {

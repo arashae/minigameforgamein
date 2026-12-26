@@ -128,6 +128,150 @@ interface LastRunSubmission {
   dateEpochMs: number;
 }
 
+/**
+ * Win/lose day-end popup, ported from the v0.5.1 player build: on a win,
+ * chips fly from the orders box to the earnings box while the money counts
+ * up (coin sound as each chip lands); on a loss the bottleneck is shown.
+ */
+function WaveEndPopup({
+  popup,
+  onContinue,
+  onCoin,
+}: {
+  popup: WaveEndPopupState;
+  onContinue: () => void;
+  onCoin: () => void;
+}) {
+  const cardRef = useRef<HTMLDivElement>(null);
+  const fromRef = useRef<HTMLDivElement>(null);
+  const toRef = useRef<HTMLDivElement>(null);
+  const chipsRef = useRef<HTMLDivElement>(null);
+  const [counted, setCounted] = useState(!popup.passed);
+  const [fromCount, setFromCount] = useState(popup.delivered);
+  const [moneyCount, setMoneyCount] = useState(0);
+  const onCoinRef = useRef(onCoin);
+  onCoinRef.current = onCoin;
+
+  useEffect(() => {
+    if (!popup.passed) return;
+    const reduced =
+      typeof window !== 'undefined' &&
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const chipN = reduced ? 0 : Math.min(12, popup.delivered);
+    const timers: ReturnType<typeof setTimeout>[] = [];
+    if (chipN && cardRef.current && fromRef.current && toRef.current && chipsRef.current) {
+      const cardBox = cardRef.current.getBoundingClientRect();
+      const fromBox = fromRef.current.getBoundingClientRect();
+      const toBox = toRef.current.getBoundingClientRect();
+      const sx = fromBox.left + fromBox.width / 2 - cardBox.left;
+      const sy = fromBox.top + fromBox.height / 2 - cardBox.top;
+      const dx = toBox.left + toBox.width / 2 - (fromBox.left + fromBox.width / 2);
+      const dy = toBox.top + toBox.height / 2 - (fromBox.top + fromBox.height / 2);
+      for (let i = 0; i < chipN; i++) {
+        const chip = document.createElement('span');
+        chip.style.cssText =
+          'position:absolute;width:18px;height:18px;border-radius:50%;background:#C50032;border:2px solid #fff;box-shadow:0 2px 6px rgba(0,0,0,.25);pointer-events:none';
+        chip.style.left = `${sx}px`;
+        chip.style.top = `${sy}px`;
+        chipsRef.current.appendChild(chip);
+        chip.animate(
+          [
+            { transform: 'translate(-50%,-50%) scale(1)', opacity: 1, backgroundColor: '#C50032' },
+            {
+              transform: `translate(calc(-50% + ${dx}px), calc(-50% + ${dy}px)) scale(.45) rotate(180deg)`,
+              opacity: 0,
+              backgroundColor: '#FFD75E',
+            },
+          ],
+          { duration: 850, delay: i * 180, easing: 'ease-in', fill: 'forwards' },
+        );
+        timers.push(setTimeout(() => onCoinRef.current(), i * 180 + 850));
+      }
+    }
+    const dur = reduced ? 0 : 1200 + chipN * 180;
+    const start = performance.now();
+    let raf = 0;
+    const step = (now: number) => {
+      const progress = dur === 0 ? 1 : Math.min(1, (now - start) / dur);
+      const eased = 1 - Math.pow(1 - progress, 3);
+      setFromCount(Math.round(popup.delivered * (1 - eased)));
+      setMoneyCount(Math.round(popup.earned * eased));
+      if (progress < 1) {
+        raf = requestAnimationFrame(step);
+      } else {
+        setFromCount(0);
+        setMoneyCount(popup.earned);
+        setCounted(true);
+      }
+    };
+    raf = requestAnimationFrame(step);
+    return () => {
+      cancelAnimationFrame(raf);
+      timers.forEach(clearTimeout);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [popup.passed, popup.delivered, popup.earned]);
+
+  return (
+    <div className="fixed inset-0 z-50 grid place-items-center bg-black/65 p-4" dir="rtl">
+      <div
+        ref={cardRef}
+        className="relative w-full max-w-[340px] overflow-hidden rounded-[20px] bg-[#FDFDFD] p-5 text-center text-[#292929] shadow-2xl"
+      >
+        <h2
+          className={`tpf-display text-[22px] ${popup.passed ? 'text-[#72001D]' : 'text-[#C50032]'}`}
+        >
+          {popup.passed
+            ? `روز ${popup.wave.toLocaleString('fa-IR')} تکمیل شد`
+            : `روز ${popup.wave.toLocaleString('fa-IR')} تکمیل نشد`}
+        </h2>
+        <p className="mt-2 text-[14px] font-bold text-[#292929] tabular-nums">
+          {`${popup.delivered.toLocaleString('fa-IR')} از ${popup.quota.toLocaleString('fa-IR')} سفارش تحویل شد`}
+        </p>
+        {popup.passed ? (
+          <div className="mt-4 flex items-center justify-center gap-3.5" dir="ltr">
+            <div
+              ref={fromRef}
+              className="min-w-[96px] rounded-[14px] border-[1.5px] border-[#E3C7CE] bg-[#FBF4F6] px-3.5 py-2.5"
+            >
+              <b className="tpf-num block text-[22px] text-[#72001D]">{fromCount}</b>
+              <span className="text-[11px] font-bold text-[#5C5C5C]">سفارش‌ها</span>
+            </div>
+            <span aria-hidden="true" className="text-[20px] font-black text-[#C50032]">
+              ←
+            </span>
+            <div
+              ref={toRef}
+              className="min-w-[96px] rounded-[14px] border-[1.5px] border-[#E3C7CE] bg-[#FBF4F6] px-3.5 py-2.5"
+            >
+              <b className="tpf-num block text-[22px] text-[#166534]">
+                {formatMoney(moneyCount)}
+              </b>
+              <span className="text-[11px] font-bold text-[#5C5C5C]">درآمد</span>
+            </div>
+          </div>
+        ) : (
+          popup.bottleneckText && (
+            <p className="mt-3 rounded-xl bg-[#FBEBEF] px-3 py-2 text-[12.5px] font-semibold text-[#72001D]">
+              {popup.bottleneckText}
+            </p>
+          )
+        )}
+        <div ref={chipsRef} aria-hidden="true" className="pointer-events-none absolute inset-0" />
+        <button
+          type="button"
+          autoFocus
+          disabled={!counted}
+          onClick={onContinue}
+          className="mt-4 w-full min-h-[44px] rounded-full bg-[#C50032] font-extrabold text-white disabled:opacity-60"
+        >
+          {!counted ? 'در حال شمارش…' : popup.passed ? 'بعدی (فروشگاه)' : 'مشاهده نتیجه'}
+        </button>
+      </div>
+    </div>
+  );
+}
+
 export default function App() {
   const config = DEFAULT_CONFIG;
 
@@ -313,7 +457,7 @@ export default function App() {
   const [alertPopup, setAlertPopup] = useState<AlertPopupState>(null);
   const [waveEndPopup, setWaveEndPopup] = useState<WaveEndPopupState | null>(null);
   const [outputChoiceOpen, setOutputChoiceOpen] = useState(false);
-  const lastClockTickSecRef = useRef<number>(6);
+  const lastClockTickSecRef = useRef<number>(Number.POSITIVE_INFINITY);
   const pendingWaveEndRef = useRef<{ run: RunState; wave: WaveState } | null>(null);
   const [shop, setShop] = useState<ShopState | null>(null);
   const [shopLocked, setShopLocked] = useState(false);
@@ -590,7 +734,6 @@ export default function App() {
           setSaveStatus('needs_profile');
         }
 
-        audioRef.current?.playRunFailed();
         navigateTo('gameover');
         return;
       }
@@ -636,9 +779,9 @@ export default function App() {
         }
         const stName = stringsRef.current.stations[bottleneckIdx];
         bottleneckText = `گلوگاه: ${stName} — ${slowestEff.toFixed(1)}s برای هر واحد`;
-      } else {
-        audioRef.current?.playCoinClink();
       }
+      if (passed) audioRef.current?.playFanfare();
+      else audioRef.current?.playRunFailed();
       const paidQuota = Math.min(wave.delivered, wave.quota);
       const extra = Math.max(0, wave.delivered - wave.quota);
       const earned = config.reward * paidQuota + config.extraReward * extra;
@@ -695,12 +838,12 @@ export default function App() {
       );
       accumulatorRef.current = result.accumulator;
 
-      // Final 5s mechanical clock tick-toc (5, 4, 3, 2, 1)
-      if (activeWave.timeLeft > 0 && activeWave.timeLeft <= 5) {
+      // Mechanical clock tick-toc every second, louder in the final 5.
+      if (activeWave.timeLeft > 0) {
         const sec = Math.ceil(activeWave.timeLeft - 1e-9);
-        if (sec >= 1 && sec <= 5 && sec < lastClockTickSecRef.current) {
+        if (sec >= 1 && sec < lastClockTickSecRef.current) {
           lastClockTickSecRef.current = sec;
-          const vol = 0.35 + ((5 - sec) / 4) * 0.45;
+          const vol = 0.35 + 0.45 * Math.max(0, 1 - sec / 5);
           audioRef.current?.playClockTick(sec % 2 === 1, vol);
         }
       }
@@ -787,7 +930,7 @@ export default function App() {
       runRef.current = run;
       waveRef.current = wave;
       accumulatorRef.current = 0;
-      lastClockTickSecRef.current = 6;
+      lastClockTickSecRef.current = Number.POSITIVE_INFINITY;
       audioRef.current?.stopAlarm();
       setPaused(false);
       setWaveEndPopup(null);
@@ -835,7 +978,7 @@ export default function App() {
     runRef.current = run;
     waveRef.current = wave;
     accumulatorRef.current = 0;
-    lastClockTickSecRef.current = 6;
+    lastClockTickSecRef.current = Number.POSITIVE_INFINITY;
     audioRef.current?.stopAlarm();
     setPaused(false);
     setAlertPopup(null);
@@ -1317,39 +1460,11 @@ export default function App() {
 
           {/* Wave End Popup */}
           {waveEndPopup && (
-            <div className="fixed inset-0 z-50 grid place-items-center bg-black/65 p-4" dir="rtl">
-              <div className="w-full max-w-[340px] rounded-[20px] bg-[#FDFDFD] p-5 text-center text-[#292929] shadow-2xl">
-                <h2 className={`tpf-display text-[22px] ${waveEndPopup.passed ? 'text-[#166534]' : 'text-[#C50032]'}`}>
-                  {waveEndPopup.passed
-                    ? `دور ${waveEndPopup.wave} کامل شد!`
-                    : `دور ${waveEndPopup.wave} متوقف شد!`}
-                </h2>
-                <p className="mt-2 text-[14px] font-bold text-[#292929] tabular-nums">
-                  {`${waveEndPopup.delivered} از ${waveEndPopup.quota} سفارش تحویل شد`}
-                </p>
-                {waveEndPopup.passed ? (
-                  <p dir="ltr" className="tpf-num mt-1.5 text-[20px] font-extrabold text-[#72001D]">
-                    +{formatMoney(waveEndPopup.earned)}
-                  </p>
-                ) : (
-                  waveEndPopup.bottleneckText && (
-                    <p className="mt-2 rounded-xl bg-[#FBEBEF] px-3 py-2 text-[12.5px] font-semibold text-[#72001D]">
-                      {waveEndPopup.bottleneckText}
-                    </p>
-                  )
-                )}
-                <button
-                  type="button"
-                  autoFocus
-                  onClick={handleWaveEndContinue}
-                  className="mt-4 w-full min-h-[44px] rounded-full bg-[#C50032] font-extrabold text-white"
-                >
-                  {waveEndPopup.passed
-                    ? 'بعدی (فروشگاه)'
-                    : 'مشاهده نتیجه'}
-                </button>
-              </div>
-            </div>
+            <WaveEndPopup
+              popup={waveEndPopup}
+              onContinue={handleWaveEndContinue}
+              onCoin={() => audioRef.current?.playCoinClink()}
+            />
           )}
         </>
       )}
