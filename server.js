@@ -335,6 +335,19 @@ var SCORES_FILE = path.resolve(DATA_DIR, "scores.json");
 var PREREG_FILE = path.resolve(DATA_DIR, "preregisters.json");
 var USED_RUNS_FILE = path.resolve(DATA_DIR, "used-runs.json");
 var UTM_FILE = path.resolve(DATA_DIR, "utm-sources.json");
+var BOARD_META_FILE = path.resolve(DATA_DIR, "board-meta.json");
+var boardResetAt = 0;
+async function loadBoardMetaFromDisk() {
+  try {
+    const raw = await fs.readFile(BOARD_META_FILE, "utf8");
+    const parsed = JSON.parse(raw);
+    if (typeof parsed.boardResetAt === "number" && Number.isFinite(parsed.boardResetAt)) {
+      boardResetAt = parsed.boardResetAt;
+    }
+  } catch {
+    boardResetAt = 0;
+  }
+}
 var DEFAULT_UTM_SOURCE = "career_fair";
 var SEEDED_UTM_SOURCES = [
   { slug: "sms_1", label: "\u067E\u06CC\u0627\u0645\u06A9 \u06F1", createdAt: Date.now() },
@@ -645,6 +658,7 @@ async function startServer() {
   await loadPreregistersFromDisk();
   await loadUsedRunsFromDisk();
   await loadUtmSourcesFromDisk();
+  await loadBoardMetaFromDisk();
   const app = express();
   app.disable("x-powered-by");
   app.set("trust proxy", 1);
@@ -743,7 +757,7 @@ async function startServer() {
       return;
     }
     res.setHeader("Cache-Control", "no-store");
-    res.json({ scores: toPublicScores(scores) });
+    res.json({ scores: toPublicScores(scores), ...boardResetAt > 0 ? { boardResetAt } : {} });
   });
   app.post("/api/scores", (req, res) => {
     if (!requireBrowserRequest(req, res)) return;

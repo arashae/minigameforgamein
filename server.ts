@@ -47,6 +47,19 @@ const SCORES_FILE = path.resolve(DATA_DIR, 'scores.json');
 const PREREG_FILE = path.resolve(DATA_DIR, 'preregisters.json');
 const USED_RUNS_FILE = path.resolve(DATA_DIR, 'used-runs.json');
 const UTM_FILE = path.resolve(DATA_DIR, 'utm-sources.json');
+const BOARD_META_FILE = path.resolve(DATA_DIR, 'board-meta.json');
+let boardResetAt = 0;
+async function loadBoardMetaFromDisk(): Promise<void> {
+  try {
+    const raw = await fs.readFile(BOARD_META_FILE, 'utf8');
+    const parsed = JSON.parse(raw) as { boardResetAt?: unknown };
+    if (typeof parsed.boardResetAt === 'number' && Number.isFinite(parsed.boardResetAt)) {
+      boardResetAt = parsed.boardResetAt;
+    }
+  } catch {
+    boardResetAt = 0;
+  }
+}
 const DEFAULT_UTM_SOURCE = 'career_fair';
 interface UtmSourceConfig {
   slug: string;
@@ -468,6 +481,7 @@ async function startServer(): Promise<void> {
   await loadPreregistersFromDisk();
   await loadUsedRunsFromDisk();
   await loadUtmSourcesFromDisk();
+  await loadBoardMetaFromDisk();
 
   const app = express();
   app.disable('x-powered-by');
@@ -583,7 +597,7 @@ async function startServer(): Promise<void> {
       return;
     }
     res.setHeader('Cache-Control', 'no-store');
-    res.json({ scores: toPublicScores(scores) });
+    res.json({ scores: toPublicScores(scores), ...(boardResetAt > 0 ? { boardResetAt } : {}) });
   });
 
   // Submit a completed run score

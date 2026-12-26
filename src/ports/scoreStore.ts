@@ -394,9 +394,16 @@ export function createLocalStorageScoreStore(
         timeoutMs,
       );
       if (!res.ok) return { scores: local, isShared: false };
-      const data = (await res.json()) as { scores?: unknown };
+      const data = (await res.json()) as { scores?: unknown; boardResetAt?: unknown };
       if (!data || !Array.isArray(data.scores)) {
         return { scores: local, isShared: false };
+      }
+      if (typeof data.boardResetAt === 'number' && Number.isFinite(data.boardResetAt) && data.boardResetAt > 0) {
+        const cutoff = data.boardResetAt;
+        const fresh = loadLocal().filter((r) => r.dateEpochMs >= cutoff);
+        if (fresh.length !== local.length) {
+          saveLocal(fresh);
+        }
       }
       return {
         scores: mergeSharedWithLocal(data.scores),
