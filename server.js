@@ -74,6 +74,9 @@ var DEFAULT_CONFIG = {
 };
 
 // src/core/economy.ts
+var WAVE_SCORE_POINTS = 1e3;
+var REFERRER_BONUS_POINTS = 2 * WAVE_SCORE_POINTS;
+var REFERRED_BONUS_POINTS = WAVE_SCORE_POINTS;
 function roundHalfUp(x) {
   return Math.round(x);
 }
@@ -93,7 +96,7 @@ function extraSecondPrice(ownedBonusTime, offset = 0, config = DEFAULT_CONFIG) {
 function computeCompositeScore(waves, orders, money, invested = 0, referralBonus = 0, startMoney = DEFAULT_CONFIG.startMoney) {
   const base = Math.max(
     0,
-    Math.round(1e3 * waves + 10 * orders + 0.5 * (money + invested - startMoney))
+    Math.round(WAVE_SCORE_POINTS * waves + 10 * orders + 0.5 * (money + invested - startMoney))
   );
   return base + Math.max(0, Math.trunc(referralBonus));
 }
@@ -328,10 +331,10 @@ var demandModel = createDemandModel(DEFAULT_CONFIG);
 var USED_RUNS_TTL_MS = 24 * 60 * 60 * 1e3;
 var usedRunIds = /* @__PURE__ */ new Map();
 var adminAuthBuckets = /* @__PURE__ */ new Map();
-var REFERRAL_BONUS_POINTS = 100;
 var IS_PROD = process.env.NODE_ENV === "production";
 var DATA_DIR = path.resolve(process.cwd(), "data");
 var SCORES_FILE = path.resolve(DATA_DIR, "scores.json");
+var REFERRAL_IDENTITIES_FILE = path.resolve(DATA_DIR, "referral-identities.json");
 var PREREG_FILE = path.resolve(DATA_DIR, "preregisters.json");
 var USED_RUNS_FILE = path.resolve(DATA_DIR, "used-runs.json");
 var UTM_FILE = path.resolve(DATA_DIR, "utm-sources.json");
@@ -415,6 +418,81 @@ async function loadPreregistersFromDisk() {
   } catch {
     preregisters = [];
   }
+}
+var MAX_REFERRAL_IDENTITIES = 5e3;
+var referralIdentities = [];
+var referralIdentityFlushQueue = Promise.resolve();
+function deriveReferralCode(phone) {
+  if (!/^09[0-9]{9}$/.test(phone)) return null;
+  let hash = 2166136261;
+  for (let i = 0; i < phone.length; i++) {
+    hash ^= phone.charCodeAt(i);
+    hash = Math.imul(hash, 16777619);
+  }
+  hash ^= hash >>> 16;
+  hash = Math.imul(hash, 2246822507);
+  hash ^= hash >>> 13;
+  hash = Math.imul(hash, 3266489909);
+  hash ^= hash >>> 16;
+  return "G8" + ((hash >>> 0) % 36 ** 6).toString(36).toUpperCase().padStart(6, "0");
+}
+function deriveLegacyReferralCode(phone) {
+  if (!/^09[0-9]{9}$/.test(phone)) return null;
+  let hash = 0;
+  for (let i = 0; i < phone.length; i++) {
+    hash = hash * 31 + phone.charCodeAt(i) >>> 0;
+  }
+  return "G8" + hash.toString(36).toUpperCase().padStart(5, "0").slice(0, 5);
+}
+function isOwnReferralCode(code, phone) {
+  return code === deriveReferralCode(phone) || code === deriveLegacyReferralCode(phone);
+}
+function scheduleReferralIdentityFlush() {
+  referralIdentityFlushQueue = referralIdentityFlushQueue.then(async () => {
+    if (!REFERRAL_IDENTITIES_FILE.startsWith(DATA_DIR + path.sep)) {
+      throw new Error("Invalid referral identities file path");
+    }
+    await fs.mkdir(DATA_DIR, { recursive: true, mode: 448 });
+    const tmpPath = `${REFERRAL_IDENTITIES_FILE}.${process.pid}.${Date.now()}.tmp`;
+    await fs.writeFile(tmpPath, JSON.stringify(referralIdentities), { encoding: "utf8", mode: 384 });
+    await fs.rename(tmpPath, REFERRAL_IDENTITIES_FILE);
+  }).catch((err) => {
+    console.error("[referral] failed to flush identities:", err instanceof Error ? err.message : err);
+  });
+  return referralIdentityFlushQueue;
+}
+async function loadReferralIdentitiesFromDisk() {
+  try {
+    const raw = await fs.readFile(REFERRAL_IDENTITIES_FILE, "utf8");
+    const parsed = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return;
+    referralIdentities = parsed.filter(
+      (r) => !!r && typeof r === "object" && typeof r.code === "string" && typeof r.name === "string" && typeof r.phone === "string" && typeof r.dateEpochMs === "number"
+    ).slice(-MAX_REFERRAL_IDENTITIES);
+  } catch {
+    referralIdentities = [];
+  }
+}
+function upsertReferralIdentity(code, name, phone) {
+  const byPhone = referralIdentities.find((r) => r.phone === phone);
+  if (byPhone) {
+    if (byPhone.code === code && byPhone.name === name) return;
+    byPhone.code = code;
+    byPhone.name = name;
+    byPhone.dateEpochMs = Date.now();
+    void scheduleReferralIdentityFlush();
+    return;
+  }
+  const existing = referralIdentities.find((r) => r.code === code);
+  if (existing) {
+    return;
+  } else {
+    referralIdentities.push({ code, name, phone, dateEpochMs: Date.now() });
+    if (referralIdentities.length > MAX_REFERRAL_IDENTITIES) {
+      referralIdentities = referralIdentities.slice(-MAX_REFERRAL_IDENTITIES);
+    }
+  }
+  void scheduleReferralIdentityFlush();
 }
 var usedRunsFlushQueue = Promise.resolve();
 function pruneUsedRuns(now = Date.now()) {
@@ -589,6 +667,71 @@ function pruneScores(list) {
   }
   return sortScores([...kept.values()]);
 }
+var MAX_COUNTED_REFERRALS = 3;
+var MIN_REFERRED_WAVES = 2;
+function firstReferredByByPhone() {
+  const first = /* @__PURE__ */ new Map();
+  for (const s of scores) {
+    if (!s.phone || !s.referredBy) continue;
+    const cur = first.get(s.phone);
+    if (!cur || s.dateEpochMs < cur.dateEpochMs) {
+      first.set(s.phone, { code: s.referredBy, dateEpochMs: s.dateEpochMs });
+    }
+  }
+  return new Map([...first.entries()].map(([phone, v]) => [phone, v.code]));
+}
+function phonesMeetingReferralMinWave() {
+  const qualified = /* @__PURE__ */ new Set();
+  for (const s of scores) {
+    if (s.phone && s.waves >= MIN_REFERRED_WAVES) qualified.add(s.phone);
+  }
+  return qualified;
+}
+function referralUseCount(code) {
+  const qualified = phonesMeetingReferralMinWave();
+  let uses = 0;
+  for (const [phone, referredBy] of firstReferredByByPhone()) {
+    if (referredBy === code && !isOwnReferralCode(code, phone) && qualified.has(phone)) uses += 1;
+  }
+  return uses;
+}
+function referralUseCountForPhone(phone) {
+  const current = deriveReferralCode(phone);
+  const legacy = deriveLegacyReferralCode(phone);
+  return (current ? referralUseCount(current) : 0) + (legacy && legacy !== current ? referralUseCount(legacy) : 0);
+}
+function identityForCode(code) {
+  return referralIdentities.find((r) => r.code === code || isOwnReferralCode(code, r.phone));
+}
+function referrerNameForCode(code) {
+  const identity = identityForCode(code);
+  if (identity) return identity.name;
+  let latest = null;
+  for (const s of scores) {
+    if (s.referralCode !== code && !(s.phone && isOwnReferralCode(code, s.phone))) continue;
+    if (!latest || s.dateEpochMs > latest.dateEpochMs) latest = s;
+  }
+  return latest?.name ?? null;
+}
+function isKnownReferrer(code, excludePhone) {
+  if (referralIdentities.some((r) => r.phone !== excludePhone && (r.code === code || isOwnReferralCode(code, r.phone)))) return true;
+  return scores.some(
+    (s) => s.phone !== excludePhone && (s.referralCode === code || (s.phone ? isOwnReferralCode(code, s.phone) : false))
+  );
+}
+function referralStatus(code) {
+  const identity = identityForCode(code);
+  const uses = identity ? referralUseCountForPhone(identity.phone) : referralUseCount(code);
+  const referrerName = referrerNameForCode(code);
+  return {
+    code,
+    known: referrerName !== null,
+    referrerName,
+    uses,
+    referrerBonusPoints: uses * REFERRER_BONUS_POINTS,
+    referredBonusPoints: REFERRED_BONUS_POINTS
+  };
+}
 var flushQueue = Promise.resolve();
 function scheduleFlush() {
   flushQueue = flushQueue.then(async () => {
@@ -655,6 +798,7 @@ async function loadScoresFromDisk() {
 }
 async function startServer() {
   await loadScoresFromDisk();
+  await loadReferralIdentitiesFromDisk();
   await loadPreregistersFromDisk();
   await loadUsedRunsFromDisk();
   await loadUtmSourcesFromDisk();
@@ -758,6 +902,40 @@ async function startServer() {
     }
     res.setHeader("Cache-Control", "no-store");
     res.json({ scores: toPublicScores(scores), ...boardResetAt > 0 ? { boardResetAt } : {} });
+  });
+  app.get("/api/referral/:code", (req, res) => {
+    if (isRateLimited(readBuckets, getClientIp(req), 120, 6e4)) {
+      res.status(429).json({ error: "Too many requests" });
+      return;
+    }
+    const code = sanitizeRefCode(req.params.code);
+    if (!code) {
+      res.status(400).json({ error: "Invalid referral code" });
+      return;
+    }
+    res.setHeader("Cache-Control", "no-store");
+    res.json(referralStatus(code));
+  });
+  app.post("/api/referral/register", (req, res) => {
+    if (!requireBrowserRequest(req, res)) return;
+    if (isRateLimited(writeBuckets, getClientIp(req), 20, 6e4)) {
+      res.status(429).json({ error: "Too many requests" });
+      return;
+    }
+    const body = req.body;
+    if (!body || typeof body !== "object") {
+      res.status(400).json({ error: "Invalid payload" });
+      return;
+    }
+    const name = sanitizeName(body.name);
+    const phone = sanitizePhone(body.phone);
+    const code = sanitizeRefCode(body.code);
+    if (!name || !phone || !code || !isOwnReferralCode(code, phone)) {
+      res.status(400).json({ error: "Invalid referral identity" });
+      return;
+    }
+    upsertReferralIdentity(code, name, phone);
+    res.json(referralStatus(code));
   });
   app.post("/api/scores", (req, res) => {
     if (!requireBrowserRequest(req, res)) return;
@@ -866,32 +1044,13 @@ async function startServer() {
       return;
     }
     const referralCode = sanitizeRefCode(body.referralCode);
-    const referredBy = sanitizeRefCode(body.referredBy);
+    const submittedReferredBy = sanitizeRefCode(body.referredBy);
     const utmSource = sanitizeUtmSource(body.utmSource) || DEFAULT_UTM_SOURCE;
-    if (referredBy && referredBy !== referralCode) {
-      const alreadyCredited = scores.some(
-        (s) => s.phone === phone && s.referredBy === referredBy
-      );
-      if (!alreadyCredited) {
-        const referrerIdx = scores.findIndex((s) => s.referralCode === referredBy && s.phone !== phone);
-        if (referrerIdx !== -1) {
-          const refScore = scores[referrerIdx];
-          const nextBonus = (refScore.referralBonus ?? 0) + REFERRAL_BONUS_POINTS;
-          scores[referrerIdx] = {
-            ...refScore,
-            referralBonus: nextBonus,
-            referralCount: (refScore.referralCount ?? 0) + 1,
-            score: computeCompositeScore(
-              refScore.waves,
-              refScore.orders,
-              refScore.money,
-              refScore.invested ?? 0,
-              nextBonus
-            )
-          };
-        }
-      }
-    }
+    const priorReferredBy = firstReferredByByPhone().get(phone);
+    const referredBy = priorReferredBy ?? (submittedReferredBy && submittedReferredBy !== referralCode && !isOwnReferralCode(submittedReferredBy, phone) ? submittedReferredBy : void 0);
+    const referredBonus = referredBy && isKnownReferrer(referredBy, phone) ? REFERRED_BONUS_POINTS : 0;
+    const referralCount = referralCode ? referralUseCountForPhone(phone) : 0;
+    const referralBonus = Math.min(referralCount, MAX_COUNTED_REFERRALS) * REFERRER_BONUS_POINTS + referredBonus;
     const record = {
       id,
       name,
@@ -899,7 +1058,9 @@ async function startServer() {
       ...university ? { university } : {},
       ...major ? { major } : {},
       ...referralCode ? { referralCode } : {},
-      ...referredBy && referredBy !== referralCode ? { referredBy } : {},
+      ...referredBy ? { referredBy } : {},
+      ...referralBonus > 0 ? { referralBonus } : {},
+      ...referralCount > 0 ? { referralCount } : {},
       utmSource,
       ...req._runDurationMs !== void 0 ? { runDurationMs: req._runDurationMs } : {},
       ...req._botMeta ? {
@@ -907,7 +1068,7 @@ async function startServer() {
         ...req._botMeta.flagReason ? { flagReason: req._botMeta.flagReason } : {}
       } : waves >= 30 ? { flagReason: "high_wave" } : {},
       invested,
-      score: computeCompositeScore(waves, orders, money, invested, 0),
+      score: computeCompositeScore(waves, orders, money, invested, referralBonus),
       money,
       waves,
       orders,
@@ -919,6 +1080,9 @@ async function startServer() {
         const firstKey = editHashes.keys().next().value;
         if (firstKey) editHashes.delete(firstKey);
       }
+    }
+    if (referralCode && isOwnReferralCode(referralCode, phone)) {
+      upsertReferralIdentity(referralCode, name, phone);
     }
     scores = pruneScores([...scores, record]);
     void scheduleFlush();
@@ -1081,7 +1245,7 @@ async function startServer() {
     const allSorted = sortScores(scores);
     const bestPlayers = deduplicateBestPlayers(allSorted);
     const uniquePhones = new Set(scores.map((s) => s.phone).filter(Boolean));
-    const totalReferrals = scores.reduce((acc, s) => acc + (s.referralCount ?? 0), 0);
+    const totalReferrals = firstReferredByByPhone().size;
     res.json({
       scores: bestPlayers,
       allScores: allSorted,

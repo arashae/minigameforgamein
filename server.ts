@@ -500,6 +500,9 @@ function pruneScores(list: StoredScore[]): StoredScore[] {
 // progress or to existing records: the referrer earns REFERRER_BONUS_POINTS
 // (2 waves) per use and the referred player earns REFERRED_BONUS_POINTS
 // (1 wave), both added to every new score submission they make.
+const MAX_COUNTED_REFERRALS = 3;
+const MIN_REFERRED_WAVES = 2;
+
 function firstReferredByByPhone(): Map<string, string> {
   const first = new Map<string, { code: string; dateEpochMs: number }>();
   for (const s of scores) {
@@ -512,10 +515,19 @@ function firstReferredByByPhone(): Map<string, string> {
   return new Map([...first.entries()].map(([phone, v]) => [phone, v.code]));
 }
 
+function phonesMeetingReferralMinWave(): Set<string> {
+  const qualified = new Set<string>();
+  for (const s of scores) {
+    if (s.phone && s.waves >= MIN_REFERRED_WAVES) qualified.add(s.phone);
+  }
+  return qualified;
+}
+
 function referralUseCount(code: string): number {
+  const qualified = phonesMeetingReferralMinWave();
   let uses = 0;
   for (const [phone, referredBy] of firstReferredByByPhone()) {
-    if (referredBy === code && !isOwnReferralCode(code, phone)) uses += 1;
+    if (referredBy === code && !isOwnReferralCode(code, phone) && qualified.has(phone)) uses += 1;
   }
   return uses;
 }
@@ -990,7 +1002,7 @@ async function startServer(): Promise<void> {
     // Referrer: +2 waves per referred player who has submitted a score,
     // counting uses of both their current and legacy invite codes.
     const referralCount = referralCode ? referralUseCountForPhone(phone) : 0;
-    const referralBonus = referralCount * REFERRER_BONUS_POINTS + referredBonus;
+    const referralBonus = Math.min(referralCount, MAX_COUNTED_REFERRALS) * REFERRER_BONUS_POINTS + referredBonus;
 
     const record: StoredScore = {
       id,
