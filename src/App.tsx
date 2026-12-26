@@ -33,13 +33,7 @@ import type {
 import { WebAudioSink } from './ports/audio';
 import { BrowserClock } from './ports/clock';
 import { browserHaptics } from './ports/haptics';
-import {
-  formatMoney,
-  getStrings,
-  loadSavedLocale,
-  saveLocale,
-  type Locale,
-} from './ports/locale';
+import { formatMoney, STRINGS } from './ports/locale';
 import { createSessionRng } from './ports/rng';
 import {
   captureReferredByFromUrl,
@@ -120,11 +114,9 @@ interface LastRunSubmission {
 export default function App() {
   const config = DEFAULT_CONFIG;
 
-  // Bilingual locale persisted in localStorage
-  const [locale, setLocale] = useState<Locale>(() => loadSavedLocale());
-  const strings = useMemo(() => getStrings(locale), [locale]);
+  // Persian-only UI
+  const strings = STRINGS;
   const stringsRef = useRef(strings);
-  stringsRef.current = strings;
 
   // Player registration profile ({ name, phone }) persisted in localStorage
   const [playerProfile, setPlayerProfile] = useState<PlayerProfile>(() =>
@@ -133,17 +125,12 @@ export default function App() {
   const playerProfileRef = useRef<PlayerProfile>(playerProfile);
   playerProfileRef.current = playerProfile;
 
-  // Sync <html lang="en|fa" dir="ltr|rtl"> whenever locale changes
   useEffect(() => {
     if (typeof document !== 'undefined') {
-      document.documentElement.lang = locale;
+      document.documentElement.lang = 'fa';
+      // The shell keeps LTR coordinates; screens set dir="rtl" themselves.
       document.documentElement.dir = 'ltr';
     }
-    saveLocale(locale);
-  }, [locale]);
-
-  const handleLocaleChange = useCallback((nextLocale: Locale) => {
-    setLocale(nextLocale);
   }, []);
 
   const [botResetWarning, setBotResetWarning] = useState(false);
@@ -506,9 +493,7 @@ export default function App() {
         const shortBy = Math.max(1, wave.quota - wave.delivered);
         const stName = stringsRef.current.stations[bottleneckIdx];
         const stLvl = run.levels[bottleneckIdx];
-        const lossReason = stringsRef.current.isRtl
-          ? `${shortBy} قوطی کم آوردید (${wave.delivered} از ${wave.quota}) · گلوگاه: ${stName} (سطح ${stLvl})`
-          : `Short by ${shortBy} cans (${wave.delivered}/${wave.quota}) · Bottleneck: ${stName} (Lv.${stLvl})`;
+        const lossReason = `${shortBy} قوطی کم آوردید (${wave.delivered} از ${wave.quota}) · گلوگاه: ${stName} (سطح ${stLvl})`;
         const optimisticRank = computeRankForScore([...scores, record], scoreId, record.money, nowMs);
         setGameOverSummary({
           finalScore: record.score ?? 0,
@@ -603,9 +588,7 @@ export default function App() {
           }
         }
         const stName = stringsRef.current.stations[bottleneckIdx];
-        bottleneckText = stringsRef.current.isRtl
-          ? `گلوگاه: ${stName} — ${slowestEff.toFixed(1)}s برای هر واحد`
-          : `Bottleneck: ${stName} — ${slowestEff.toFixed(1)}s per unit`;
+        bottleneckText = `گلوگاه: ${stName} — ${slowestEff.toFixed(1)}s برای هر واحد`;
       } else {
         audioRef.current?.playCoinClink();
       }
@@ -717,12 +700,6 @@ export default function App() {
     };
   }, [alertPopup, config, handleWaveEnd, paused, screen, spawnFx, syncHudSnapshot, tutorialActive, waveEndPopup]);
 
-  // Repaint game screen frame immediately when locale changes during active wave
-  useEffect(() => {
-    if (screen === 'game' && runRef.current && waveRef.current) {
-      gameScreenRef.current?.syncFrame(runRef.current, waveRef.current);
-    }
-  }, [locale, screen]);
 
   const startWaveForRun = useCallback(
     (run: RunState, openTutorial: boolean) => {
@@ -900,11 +877,9 @@ export default function App() {
           browserHaptics.tap();
           const anyLeft = wave.breakdowns.some((b) => b.active);
           if (!anyLeft) audioRef.current?.stopAlarm();
-          spawnFx(index, stringsRef.current.isRtl ? 'تعمیر شد!' : 'Repaired!', 'pay');
+          spawnFx(index, 'تعمیر شد!', 'pay');
           setLiveStatus(
-            stringsRef.current.isRtl
-              ? `${stringsRef.current.stations[index]} تعمیر شد و دوباره فعال است.`
-              : `${stringsRef.current.stations[index]} repaired and back online.`,
+            `${stringsRef.current.stations[index]} تعمیر شد و دوباره فعال است.`,
           );
         } else {
           audioRef.current?.playRepairTap(rep.repairPct);
@@ -1068,7 +1043,7 @@ export default function App() {
 
   if (isAdminRoute) {
     return (
-      <main className="tpf-app-shell" dir="ltr" lang={locale}>
+      <main className="tpf-app-shell" dir="ltr" lang="fa">
         <AdminScreen
           onBack={() => {
             if (typeof window !== 'undefined') window.location.hash = '';
@@ -1080,11 +1055,10 @@ export default function App() {
   }
 
   return (
-    <main className="tpf-app-shell" dir="ltr" lang={locale}>
+    <main className="tpf-app-shell" dir="ltr" lang="fa">
       {screen === 'start' && (
         <StartScreen
           strings={strings}
-          locale={locale}
           playerName={playerProfile.name}
           playerPhone={playerProfile.phone}
           playerUniversity={playerProfile.university ?? ''}
@@ -1093,7 +1067,6 @@ export default function App() {
           onPlayerPhoneChange={handlePlayerPhoneChange}
           onPlayerUniversityChange={handlePlayerUniversityChange}
           onPlayerMajorChange={handlePlayerMajorChange}
-          onLocaleChange={handleLocaleChange}
           onPlay={handlePlay}
           onLeaderboard={() => handleOpenLeaderboard('start')}
           onHowToPlay={handleHowToPlayFromStart}
@@ -1107,7 +1080,6 @@ export default function App() {
             ref={gameScreenRef}
             config={config}
             strings={strings}
-            locale={locale}
             waveNumber={hud.waveNumber}
             money={hud.money}
             delivered={hud.delivered}
@@ -1121,7 +1093,6 @@ export default function App() {
             liveStatus={liveStatus}
             floatingFx={floatingFx}
             tutorialActive={tutorialActive || paused || alertPopup !== null || waveEndPopup !== null}
-            onLocaleChange={handleLocaleChange}
             onToggleStation={handleToggleStation}
             onToggleMute={handleToggleMute}
             onTogglePause={handleTogglePause}
@@ -1137,10 +1108,10 @@ export default function App() {
 
           {/* Pause Menu (Classic Maroon Theme) */}
           {paused && (
-            <div className="fixed inset-0 z-50 grid place-items-center bg-black/60 p-4" dir={strings.isRtl ? 'rtl' : 'ltr'}>
+            <div className="fixed inset-0 z-50 grid place-items-center bg-black/60 p-4" dir="rtl">
               <div className="w-full max-w-[320px] rounded-[20px] bg-[#FDFDFD] p-5 text-[#292929] shadow-2xl">
                 <h2 className="tpf-display text-center text-[22px] text-[#72001D]">
-                  {strings.isRtl ? 'توقف بازی' : 'Paused'}
+                  توقف بازی
                 </h2>
                 <div className="mt-4 grid gap-2.5">
                   <button
@@ -1148,7 +1119,7 @@ export default function App() {
                     onClick={() => setPaused(false)}
                     className="w-full min-h-[44px] rounded-full bg-[#C50032] font-extrabold text-white"
                   >
-                    {strings.isRtl ? 'ادامه بازی' : 'Continue'}
+                    ادامه بازی
                   </button>
                   <button
                     type="button"
@@ -1156,8 +1127,8 @@ export default function App() {
                     className="w-full min-h-[42px] rounded-full border border-[#E3C7CE] bg-[#FBF4F6] font-bold text-[#72001D]"
                   >
                     {muted
-                      ? strings.isRtl ? 'وصل صدا' : 'Unmute sound'
-                      : strings.isRtl ? 'قطع صدا' : 'Mute sound'}
+                      ? 'وصل صدا'
+                      : 'قطع صدا'}
                   </button>
                   <button
                     type="button"
@@ -1168,14 +1139,14 @@ export default function App() {
                     }}
                     className="w-full min-h-[42px] rounded-full border border-[#E3C7CE] bg-white font-bold text-[#72001D]"
                   >
-                    {strings.isRtl ? 'شروع مجدد' : 'Reset run'}
+                    شروع مجدد
                   </button>
                   <button
                     type="button"
                     onClick={handleLeaveToHome}
                     className="w-full min-h-[42px] rounded-full border border-[#E3C7CE] bg-white font-bold text-[#5C5C5C]"
                   >
-                    {strings.isRtl ? 'بازگشت به خانه' : 'Leave to home'}
+                    بازگشت به خانه
                   </button>
                 </div>
               </div>
@@ -1184,7 +1155,7 @@ export default function App() {
 
           {/* Breakdown / Overclock Unlock Alert Popup */}
           {alertPopup && (
-            <div className="fixed inset-0 z-50 grid place-items-center bg-black/65 p-4" dir={strings.isRtl ? 'rtl' : 'ltr'}>
+            <div className="fixed inset-0 z-50 grid place-items-center bg-black/65 p-4" dir="rtl">
               <div className="w-full max-w-[340px] rounded-[20px] bg-[#FDFDFD] p-5 text-center text-[#292929] shadow-2xl">
                 <div className="mx-auto mb-2.5 grid h-12 w-12 place-items-center rounded-full bg-[#FFD75E] text-[24px] font-black text-[#72001D]">
                   {alertPopup.kind === 'unlock' ? '⚡' : '!'}
@@ -1192,32 +1163,24 @@ export default function App() {
                 {alertPopup.kind === 'unlock' ? (
                   <>
                     <h2 className="tpf-display text-[20px] text-[#72001D]">
-                      {strings.isRtl
-                        ? `شارژ اورکلاک جدید باز شد! (${alertPopup.slots})`
-                        : `New overclock charge unlocked! (${alertPopup.slots})`}
+                      {`شارژ اورکلاک جدید باز شد! (${alertPopup.slots})`}
                     </h2>
                     <p className="mt-2 text-[13px] leading-relaxed text-[#5C5C5C]">
-                      {strings.isRtl
-                        ? `در موج ${alertPopup.wave} اکنون می‌توانید همزمان ${alertPopup.slots} دستگاه را اورکلاک کنید.`
-                        : `At wave ${alertPopup.wave}, you can now overclock ${alertPopup.slots} stations at once.`}
+                      {`در موج ${alertPopup.wave} اکنون می‌توانید همزمان ${alertPopup.slots} دستگاه را اورکلاک کنید.`}
                     </p>
                   </>
                 ) : (
                   <>
                     <h2 className="tpf-display text-[20px] text-[#B91C1C]">
-                      {strings.isRtl ? 'خرابی دستگاه!' : 'Station breakdown!'}
+                      خرابی دستگاه!
                     </h2>
                     <p className="mt-2 text-[13px] font-bold text-[#292929]">
                       {alertPopup.stations.map((i) => strings.stations[i]).join('، ')}
                     </p>
                     <p className="mt-1.5 text-[12.5px] leading-relaxed text-[#5C5C5C]">
                       {alertPopup.firstTime
-                        ? strings.isRtl
-                          ? 'دستگاه متوقف شده! ۷ بار روی آن بزنید تا تعمیر شود (هر ضربه ~۱۵٪). تا تعمیر نشود کار نمی‌کند.'
-                          : 'Station frozen! Tap it 7 times to repair (~15% per tap). It stays offline until fully repaired.'
-                        : strings.isRtl
-                          ? 'برای تعمیر و راه‌اندازی مجدد، ۷ بار روی دستگاه ضربه بزنید.'
-                          : 'Tap the broken station 7 times to repair and resume.'}
+                        ? 'دستگاه متوقف شده! ۷ بار روی آن بزنید تا تعمیر شود (هر ضربه ~۱۵٪). تا تعمیر نشود کار نمی‌کند.'
+                        : 'برای تعمیر و راه‌اندازی مجدد، ۷ بار روی دستگاه ضربه بزنید.'}
                     </p>
                   </>
                 )}
@@ -1227,7 +1190,7 @@ export default function App() {
                   onClick={() => setAlertPopup(null)}
                   className="mt-4 w-full min-h-[44px] rounded-full bg-[#C50032] font-extrabold text-white"
                 >
-                  {strings.isRtl ? 'متوجه شدم' : 'Got it'}
+                  متوجه شدم
                 </button>
               </div>
             </div>
@@ -1235,17 +1198,15 @@ export default function App() {
 
           {/* Wave End Popup */}
           {waveEndPopup && (
-            <div className="fixed inset-0 z-50 grid place-items-center bg-black/65 p-4" dir={strings.isRtl ? 'rtl' : 'ltr'}>
+            <div className="fixed inset-0 z-50 grid place-items-center bg-black/65 p-4" dir="rtl">
               <div className="w-full max-w-[340px] rounded-[20px] bg-[#FDFDFD] p-5 text-center text-[#292929] shadow-2xl">
                 <h2 className={`tpf-display text-[22px] ${waveEndPopup.passed ? 'text-[#166534]' : 'text-[#C50032]'}`}>
                   {waveEndPopup.passed
-                    ? strings.isRtl ? `دور ${waveEndPopup.wave} کامل شد!` : `Wave ${waveEndPopup.wave} complete!`
-                    : strings.isRtl ? `دور ${waveEndPopup.wave} متوقف شد!` : `Wave ${waveEndPopup.wave} failed!`}
+                    ? `دور ${waveEndPopup.wave} کامل شد!`
+                    : `دور ${waveEndPopup.wave} متوقف شد!`}
                 </h2>
                 <p className="mt-2 text-[14px] font-bold text-[#292929] tabular-nums">
-                  {strings.isRtl
-                    ? `${waveEndPopup.delivered} از ${waveEndPopup.quota} سفارش تحویل شد`
-                    : `${waveEndPopup.delivered} / ${waveEndPopup.quota} orders delivered`}
+                  {`${waveEndPopup.delivered} از ${waveEndPopup.quota} سفارش تحویل شد`}
                 </p>
                 {waveEndPopup.passed ? (
                   <p dir="ltr" className="tpf-num mt-1.5 text-[20px] font-extrabold text-[#72001D]">
@@ -1265,8 +1226,8 @@ export default function App() {
                   className="mt-4 w-full min-h-[44px] rounded-full bg-[#C50032] font-extrabold text-white"
                 >
                   {waveEndPopup.passed
-                    ? strings.isRtl ? 'بعدی (فروشگاه)' : 'Next'
-                    : strings.isRtl ? 'مشاهده نتیجه' : 'See results'}
+                    ? 'بعدی (فروشگاه)'
+                    : 'مشاهده نتیجه'}
                 </button>
               </div>
             </div>
@@ -1295,15 +1256,13 @@ export default function App() {
 
           {/* Output Token Upgrade Choice Popup */}
           {outputChoiceOpen && (
-            <div className="fixed inset-0 z-50 grid place-items-center bg-black/70 p-4" dir={strings.isRtl ? 'rtl' : 'ltr'}>
+            <div className="fixed inset-0 z-50 grid place-items-center bg-black/70 p-4" dir="rtl">
               <div className="w-full max-w-[360px] rounded-[20px] bg-[#FDFDFD] p-5 text-[#292929] shadow-2xl">
                 <h2 className="tpf-display text-center text-[20px] text-[#72001D]">
-                  {strings.isRtl ? 'ارتقای خروجی (+۱ تولید/چرخه)' : 'Choose Output Upgrade'}
+                  ارتقای خروجی (+۱ تولید/چرخه)
                 </h2>
                 <p className="mt-1 text-center text-[12.5px] text-[#5C5C5C]">
-                  {strings.isRtl
-                    ? '۳ توکن مصرف می‌شود. یکی از دستگاه‌ها را انتخاب کنید:'
-                    : 'Spend 3 tokens to boost one station by +1 item per cycle:'}
+                  ۳ توکن مصرف می‌شود. یکی از دستگاه‌ها را انتخاب کنید:
                 </p>
                 <div className="mt-3.5 grid gap-2">
                   {([0, 1, 2, 3] as StationIndex[]).map((stIdx) => {

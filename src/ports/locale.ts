@@ -1,41 +1,12 @@
 import type { RarityId } from '../config/gameConfig';
 import type { StationIndex } from '../core/types';
 
-export type Locale = 'en' | 'fa';
-
-const LOCALE_STORAGE_KEY = 'tomato-paste-factory-locale-v1';
-
-export function loadSavedLocale(): Locale {
-  try {
-    if (typeof localStorage !== 'undefined') {
-      const saved = localStorage.getItem(LOCALE_STORAGE_KEY);
-      if (saved === 'fa' || saved === 'en') return saved;
-    }
-  } catch {
-    // Ignore storage access errors
-  }
-  return 'en';
-}
-
-export function saveLocale(locale: Locale): void {
-  try {
-    if (typeof localStorage !== 'undefined') {
-      localStorage.setItem(LOCALE_STORAGE_KEY, locale);
-    }
-  } catch {
-    // Ignore storage access errors
-  }
-}
-
 export interface TutorialStepCopy {
   readonly targetId: 'hud-orders-card' | 'factory-board' | 'buffer-row-0' | 'station-0';
   readonly text: string;
 }
 
-export interface LocaleStrings {
-  readonly locale: Locale;
-  readonly isRtl: boolean;
-  readonly languageToggleAria: string;
+export interface GameStrings {
   readonly brand: {
     readonly name: string;
     readonly year: string;
@@ -47,8 +18,6 @@ export interface LocaleStrings {
   readonly start: {
     readonly titleLines: readonly string[];
     readonly tagline: string;
-    readonly secondarySubtitle: string;
-    readonly secondaryLang: 'fa' | 'en';
     readonly teamNameLabel: string;
     readonly teamNamePlaceholder: string;
     readonly teamNameError: string;
@@ -104,7 +73,7 @@ export interface LocaleStrings {
   readonly shop: {
     readonly waveComplete: (wave: number) => string;
     readonly summary: (delivered: number, quota: number, earned: string) => string;
-    readonly secondarySubtitle: string;
+    readonly subtitle: string;
     readonly yourMoney: string;
     readonly leftAfterBuying: string;
     readonly pickUpgrades: string;
@@ -128,7 +97,6 @@ export interface LocaleStrings {
   };
   readonly leaderboard: {
     readonly title: string;
-    readonly secondarySubtitle: string;
     readonly backAria: string;
     readonly filterAria: string;
     readonly allTime: string;
@@ -153,7 +121,6 @@ export interface LocaleStrings {
   };
   readonly gameOver: {
     readonly title: string;
-    readonly secondarySubtitle: string;
     readonly finalScore: string;
     readonly cashLabel: string;
     readonly investedLabel: string;
@@ -171,178 +138,7 @@ export interface LocaleStrings {
   };
 }
 
-const EN_STRINGS: LocaleStrings = {
-  locale: 'en',
-  isRtl: false,
-  languageToggleAria: 'Language selector',
-  brand: {
-    name: 'Gamein 8',
-    year: '2027',
-    gameHeaderTitle: 'Factory Simulation',
-    gameHeaderSub: 'Tomato paste',
-  },
-  stations: ['Source', 'Processing', 'Packaging', 'Delivery'],
-  rarities: {
-    common: 'Common',
-    rare: 'Rare',
-    epic: 'Epic',
-  },
-  start: {
-    titleLines: ['Tomato', 'Paste', 'Factory'],
-    tagline: 'Play · Compete · Connect',
-    secondarySubtitle: 'شبیه‌سازی کارخانهٔ رب گوجه‌فرنگی',
-    secondaryLang: 'fa',
-    teamNameLabel: 'Full Name / Team Name',
-    teamNamePlaceholder: 'e.g. Ali Rezaei / Team Gamein',
-    teamNameError: 'Please enter your name or team name.',
-    phoneLabel: 'Phone Number',
-    phonePlaceholder: '09123456789',
-    phoneError: 'Enter an 11-digit mobile number starting with 09 (e.g. 09123456789).',
-    universityLabel: 'University (Optional)',
-    universityPlaceholder: 'e.g. Sharif - Industrial Eng.',
-    referralBadge: 'Invite friends: +2000 pts (2 waves) for you per friend who submits a score, +1000 pts (1 wave) for them — added to score submissions, not gameplay.',
-    referralCopied: 'Invite link copied!',
-    copyReferral: 'Copy Invite Link',
-    referredByNotice: (name) =>
-      `You were referred by ${name} — +1000 pts (1 wave) will be added to your score submissions.`,
-    referredByUnknownNotice: (code) =>
-      `You were referred via invite code ${code} — your +1000 pts (1 wave) bonus will be added to your score submissions once your referrer is registered.`,
-    referralUsage: (uses, bonusPoints) =>
-      uses === 0
-        ? 'Your invite link has not been used yet — uses count once a friend submits a score.'
-        : `Your invite link has been used ${uses} ${uses === 1 ? 'time' : 'times'} — +${bonusPoints} pts will be added to your new score submissions.`,
-    majorLabel: 'Major (Optional)',
-    selectOptional: 'Select (Optional)',
-    otherOption: 'Other...',
-    universityOtherPlaceholder: 'Enter your university...',
-    majorOtherPlaceholder: 'Enter your major...',
-    botResetWarning: 'Run stopped and reset: automated or AI-assisted input was detected. Please play manually without scripts or bots.',
-    play: 'Play',
-    leaderboard: 'Leaderboard',
-    howToPlay: 'How to play',
-  },
-  game: {
-    regionLabel: 'Factory simulation',
-    mute: 'Mute',
-    unmute: 'Unmute',
-    leaderboard: 'Leaderboard',
-    tutorial: 'Tutorial',
-    wave: 'Wave',
-    money: 'Money',
-    orders: 'Orders',
-    goalMet: 'Goal met',
-    time: 'Time',
-    timeUnit: 's',
-    formatRate: (sec: string) => `${sec}s / unit`,
-    overclockLabel: (free: number, total: number) => `Overclock · ${free} / ${total}`,
-    overclockAria: (stationName: string) => `Overclock ${stationName}`,
-    noFreeCharge: 'No free charge',
-    statusOverclockAdded: (stationName: string) => `${stationName} speed doubled.`,
-    statusOverclockRemoved: (stationName: string) =>
-      `Overclock removed from ${stationName}. The charge is free again.`,
-    statusOverclockSwapped: (name) => `Overclock moved to ${name}.`,
-    statusNoCharge: 'No free charge. Tap a boosted station to free its charge.',
-    statusQuotaMet: (extraPay: string) => `Quota met. Extra orders pay ${extraPay} each.`,
-  },
-  tutorial: {
-    stepCounter: (current: number, total: number) => `Step ${current} / ${total}`,
-    next: 'Next',
-    startPlaying: 'Start Playing',
-    steps: [
-      {
-        targetId: 'hud-orders-card',
-        text: 'This is your orders goal. Deliver this many cans before time runs out.',
-      },
-      {
-        targetId: 'factory-board',
-        text: 'Stations process cans in a line: Source → Process → Package → Deliver.',
-      },
-      {
-        targetId: 'buffer-row-0',
-        text: 'The dots between stations are buffers. They hold up to 5 items, so a fast station can keep working while a slower one catches up.',
-      },
-      {
-        targetId: 'station-0',
-        text: 'Tap a station to double its speed and use one overclock charge ⚡.',
-      },
-      {
-        targetId: 'station-0',
-        text: 'Tap the same station again to remove the overclock and free its charge.',
-      },
-    ],
-  },
-  shop: {
-    waveComplete: (wave: number) => `Wave ${wave} complete`,
-    summary: (delivered: number, quota: number, earned: string) =>
-      `Orders delivered ${delivered}/${quota} · Earned ${earned}`,
-    secondarySubtitle: 'ارتقای خود را انتخاب کنید',
-    yourMoney: 'Your money',
-    leftAfterBuying: 'Left after buying',
-    pickUpgrades: 'Available upgrades',
-    allMaxed: 'Every station is already at max level.',
-    selected: 'Selected',
-    levelPrefix: 'Lv',
-    permanentTime: 'Permanent time',
-    nextSecondLabel: 'Next second:',
-    removeSecondAria: 'Remove one second',
-    addSecondAria: 'Add one second',
-    timeSelectedFormat: (selected: number, totalBonus: number) =>
-      `+${selected}s (total +${totalBonus}s)`,
-    unlockNotice: 'Buttons unlock in a moment…',
-    nextWavePreview: (nextWave: number, quota: number, durationSec: number, extraPay: string) =>
-      `Next up — wave ${nextWave}: ${quota} orders in ${durationSec}s. Extra orders pay ${extraPay} each.`,
-    buyFor: (total: string) => `Buy for ${total}`,
-    skip: 'Skip',
-  },
-  leaderboard: {
-    title: 'Leaderboard',
-    secondarySubtitle: 'جدول امتیازات',
-    backAria: 'Back',
-    filterAria: 'Score range',
-    allTime: 'All time',
-    thisWeek: 'This week',
-    today: 'Today',
-    waveTag: (waves: number) => `W${waves}`,
-    ordersTag: (orders: number) => `${orders} orders`,
-    youTag: 'You',
-    rivalTag: 'Rival',
-    yourBestLabel: 'Your best score',
-    yourCurrentRank: (rank) => (rank ? `Your current rank: #${rank}` : 'Your current rank: Not ranked yet'),
-    formatPts: (pts) => `${pts.toLocaleString()} pts`,
-    filterAllGroups: 'All Players',
-    filterByUni: 'University',
-    filterByMajor: 'Major',
-    groupRank: (group, rank, total) => `Rank in ${group}: #${rank} of ${total}`,
-    sharedNote: 'Live shared leaderboard · Best score per player.',
-    rivalsNote: 'Your best scores are saved on this device.',
-    emptyNote: 'No scores in this range yet.',
-    playAgain: 'Play again',
-    playerDefaultName: 'Team Gamein',
-  },
-  gameOver: {
-    title: 'Game Over',
-    secondarySubtitle: 'پایان بازی',
-    finalScore: 'Final score',
-    cashLabel: 'Cash',
-    investedLabel: 'Invested',
-    lossReasonTitle: 'Why the line stopped',
-    waves: 'Waves',
-    orders: 'Orders',
-    rank: 'Rank',
-    teamNameLabel: 'Full Name / Team Name',
-    phoneLabel: 'Phone Number',
-    saveName: 'Save',
-    savedName: 'Saved',
-    playAgain: 'Play again',
-    viewLeaderboard: 'View leaderboard',
-    home: 'Home',
-  },
-};
-
-const FA_STRINGS: LocaleStrings = {
-  locale: 'fa',
-  isRtl: true,
-  languageToggleAria: 'انتخاب زبان',
+export const STRINGS: GameStrings = {
   brand: {
     name: 'گیمین ۸',
     year: '2027',
@@ -358,8 +154,6 @@ const FA_STRINGS: LocaleStrings = {
   start: {
     titleLines: ['کارخانهٔ رب', 'گوجه‌فرنگی'],
     tagline: 'بازی · رقابت · ارتباط',
-    secondarySubtitle: 'Tomato Paste Factory',
-    secondaryLang: 'en',
     teamNameLabel: 'نام و نام خانوادگی / نام تیم',
     teamNamePlaceholder: 'مثلاً علی رضایی / تیم گیمین',
     teamNameError: 'لطفاً نام خود یا نام تیم را وارد کنید.',
@@ -444,7 +238,7 @@ const FA_STRINGS: LocaleStrings = {
     waveComplete: (wave: number) => `موج ${wave} تکمیل شد`,
     summary: (delivered: number, quota: number, earned: string) =>
       `سفارش تحویلی ${delivered}/${quota} · کل درآمد ${earned}`,
-    secondarySubtitle: 'ارتقاهای موج بعدی را انتخاب کنید',
+    subtitle: 'ارتقاهای موج بعدی را انتخاب کنید',
     yourMoney: 'سرمایه شما',
     leftAfterBuying: 'باقیمانده پس از خرید',
     pickUpgrades: 'ارتقاهای موجود',
@@ -465,7 +259,6 @@ const FA_STRINGS: LocaleStrings = {
   },
   leaderboard: {
     title: 'جدول امتیازات',
-    secondarySubtitle: 'Leaderboard',
     backAria: 'بازگشت',
     filterAria: 'بازه زمانی امتیازات',
     allTime: 'همه زمان‌ها',
@@ -490,7 +283,6 @@ const FA_STRINGS: LocaleStrings = {
   },
   gameOver: {
     title: 'پایان بازی',
-    secondarySubtitle: 'Game Over',
     finalScore: 'امتیاز نهایی',
     cashLabel: 'پول باقی‌مانده',
     investedLabel: 'هزینه ارتقاها',
@@ -508,15 +300,9 @@ const FA_STRINGS: LocaleStrings = {
   },
 };
 
-export function getStrings(locale: Locale): LocaleStrings {
-  return locale === 'fa' ? FA_STRINGS : EN_STRINGS;
+export function getStationName(index: StationIndex): string {
+  return STRINGS.stations[index];
 }
-
-export function getStationName(locale: Locale, index: StationIndex): string {
-  return getStrings(locale).stations[index];
-}
-
-export const STRINGS = EN_STRINGS;
 
 const decimalFormatter = new Intl.NumberFormat('en-US', {
   maximumFractionDigits: 1,

@@ -11,7 +11,7 @@ import {
 import type { GameConfig } from '../config/gameConfig';
 import { cycleTime, overclockSlots } from '../core/economy';
 import type { RunState, StationIndex, WaveState } from '../core/types';
-import { formatDecimal, formatMoney, type Locale, type LocaleStrings } from '../ports/locale';
+import { formatDecimal, formatMoney, type GameStrings } from '../ports/locale';
 import {
   BoltIcon,
   BrandMark,
@@ -25,7 +25,6 @@ import {
 } from './icons';
 import { Factory3DLayer, type Factory3DHandle } from './Factory3DLayer';
 import { FactoryBackdrop } from './FactoryBackdrop';
-import { LanguageToggle } from './LanguageToggle';
 
 export interface FloatingFeedback {
   readonly id: number;
@@ -40,8 +39,7 @@ export interface GameScreenHandle {
 
 interface GameScreenProps {
   config: GameConfig;
-  strings: LocaleStrings;
-  locale: Locale;
+  strings: GameStrings;
   waveNumber: number;
   money: number;
   delivered: number;
@@ -55,7 +53,6 @@ interface GameScreenProps {
   liveStatus: string;
   floatingFx: readonly FloatingFeedback[];
   tutorialActive: boolean;
-  onLocaleChange: (locale: Locale) => void;
   onToggleStation: (index: StationIndex, isTrusted: boolean) => void;
   onToggleMute: () => void;
   onTogglePause: () => void;
@@ -159,7 +156,6 @@ export const GameScreen = forwardRef<GameScreenHandle, GameScreenProps>(function
   {
     config,
     strings,
-    locale,
     waveNumber,
     money,
     delivered,
@@ -173,7 +169,6 @@ export const GameScreen = forwardRef<GameScreenHandle, GameScreenProps>(function
     liveStatus,
     floatingFx,
     tutorialActive,
-    onLocaleChange,
     onToggleStation,
     onToggleMute,
     onTogglePause,
@@ -226,7 +221,7 @@ export const GameScreen = forwardRef<GameScreenHandle, GameScreenProps>(function
     return () => window.removeEventListener('resize', measure);
   }, []);
 
-  // Reset cached values on wave or locale change so next frame repaints cleanly
+  // Reset cached values on wave change so next frame repaints cleanly
   useEffect(() => {
     cacheRef.current = {
       timeText: '',
@@ -238,7 +233,7 @@ export const GameScreen = forwardRef<GameScreenHandle, GameScreenProps>(function
     if (timeCardRef.current) {
       timeCardRef.current.classList.remove('tpf-time-urgent');
     }
-  }, [waveNumber, locale]);
+  }, [waveNumber]);
 
   useImperativeHandle(
     ref,
@@ -375,17 +370,10 @@ export const GameScreen = forwardRef<GameScreenHandle, GameScreenProps>(function
           </div>
         </div>
 
-        <LanguageToggle
-          locale={locale}
-          ariaLabel={strings.languageToggleAria}
-          variant="light"
-          onChange={onLocaleChange}
-        />
-
         <button
           type="button"
           onClick={onTogglePause}
-          aria-label={strings.isRtl ? 'توقف بازی' : 'Pause'}
+          aria-label="توقف بازی"
           className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-[#EFE5E7] text-[#72001D] text-[13px] font-black transition-transform active:scale-95 max-[360px]:h-9 max-[360px]:w-9"
         >
           ⏸
@@ -593,9 +581,7 @@ export const GameScreen = forwardRef<GameScreenHandle, GameScreenProps>(function
               type="button"
               aria-label={
                 isBroken
-                  ? strings.isRtl
-                    ? `${stationName} خراب شده، ${repairPct}% تعمیر شده، برای تعمیر بزنید`
-                    : `${stationName} broken, ${repairPct}% repaired, tap to repair`
+                  ? `${stationName} خراب شده، ${repairPct}% تعمیر شده، برای تعمیر بزنید`
                   : strings.game.overclockAria(stationName)
               }
               aria-pressed={isOverclocked}
@@ -673,19 +659,17 @@ export const GameScreen = forwardRef<GameScreenHandle, GameScreenProps>(function
 
               {/* Station Caption (auto/rtl safe for Persian text) */}
               <span
-                dir={strings.isRtl ? 'rtl' : 'auto'}
+                dir="rtl"
                 className="text-center text-[12px] font-bold leading-[1.3] text-[#292929]"
               >
                 {stationName}
                 <small
-                  dir={strings.isRtl ? 'rtl' : 'ltr'}
+                  dir="rtl"
                   translate="no"
                   className="block whitespace-nowrap text-[10.5px] font-semibold text-[#5C5C5C] tabular-nums"
                 >
                   {isBroken
-                    ? strings.isRtl
-                      ? `تعمیر ${repairPct}%`
-                      : `Repair ${repairPct}%`
+                    ? `تعمیر ${repairPct}%`
                     : strings.game.formatRate(formatDecimal(effectiveCycle))}
                 </small>
               </span>
@@ -694,7 +678,7 @@ export const GameScreen = forwardRef<GameScreenHandle, GameScreenProps>(function
               {stationFx.map((fx) => (
                 <span
                   key={fx.id}
-                  dir={fx.variant === 'pay' ? 'ltr' : strings.isRtl ? 'rtl' : 'ltr'}
+                  dir={fx.variant === 'pay' ? 'ltr' : 'rtl'}
                   translate={fx.variant === 'pay' ? 'no' : undefined}
                   aria-hidden="true"
                   className={`tpf-fx-float pointer-events-none absolute -top-1 left-1/2 z-[3] whitespace-nowrap rounded-full border-[1.5px] px-2.5 py-0.5 text-[12px] font-extrabold shadow-sm ${

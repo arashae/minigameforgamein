@@ -2,12 +2,12 @@ import { useEffect, useRef } from 'react';
 import type { GameConfig, RarityId } from '../config/gameConfig';
 import { computeShopTotal, cycleTime, extraSecondPrice, getAdaptiveDemandInfo } from '../core/economy';
 import type { RunState, ShopState } from '../core/types';
-import { formatDecimal, formatMoney, type LocaleStrings } from '../ports/locale';
+import { formatDecimal, formatMoney, type GameStrings } from '../ports/locale';
 import { BoltIcon, CheckIcon, MachineGlyph, MinusIcon, PlusIcon } from './icons';
 
 interface ShopScreenProps {
   config: GameConfig;
-  strings: LocaleStrings;
+  strings: GameStrings;
   run: RunState;
   shop: ShopState;
   delivered: number;
@@ -79,7 +79,7 @@ export function ShopScreen({
 
   return (
     <section
-      dir={strings.isRtl ? 'rtl' : 'ltr'}
+      dir="rtl"
       className="flex h-[100dvh] max-h-[100dvh] flex-col overflow-hidden bg-[#72001D] pt-[calc(env(safe-area-inset-top,0px)+14px)] text-[#FDFDFD]"
       aria-labelledby="shop-title"
     >
@@ -97,12 +97,8 @@ export function ShopScreen({
           <p className="mt-1 text-[12px] text-[#E4CBD2] tabular-nums">
             {strings.shop.summary(delivered, quota, formatMoney(run.totalEarned))}
           </p>
-          <span
-            dir={strings.isRtl ? 'ltr' : 'rtl'}
-            lang="fa"
-            className="tpf-fa mt-0.5 block w-fit text-[12px] text-[#E4CBD2]"
-          >
-            {strings.shop.secondarySubtitle}
+          <span className="mt-0.5 block w-fit text-[12px] text-[#E4CBD2]">
+            {strings.shop.subtitle}
           </span>
         </header>
 
@@ -156,8 +152,8 @@ export function ShopScreen({
                   aria-pressed={isOfferLocked}
                   aria-label={
                     isOfferLocked
-                      ? strings.isRtl ? 'باز کردن قفل کارت' : 'Unlock offer'
-                      : strings.isRtl ? 'قفل کردن کارت برای دور بعد' : 'Lock offer for next shop'
+                      ? 'باز کردن قفل کارت'
+                      : 'قفل کردن کارت برای دور بعد'
                   }
                   disabled={locked}
                   onClick={(e) => {
@@ -202,19 +198,17 @@ export function ShopScreen({
                       <span className="min-w-0 flex-1">
                         <span className="flex flex-wrap items-center gap-1.5">
                           <strong className="text-[13.5px] font-extrabold text-[#72001D]">
-                            {strings.isRtl ? 'توکن خروجی (+۱ تولید)' : 'Output Token'}
+                            توکن خروجی (+۱ تولید)
                           </strong>
                           <span
                             dir="ltr"
                             className="rounded-full bg-[#FFFBEB] px-2 py-0.5 text-[10px] font-bold text-[#B45309]"
                           >
-                            {strings.isRtl ? `توکن ${previewTokens}/3` : `Tokens ${previewTokens}/3`}
+                            {`توکن ${previewTokens}/3`}
                           </span>
                         </span>
                         <span className="mt-0.5 block text-[11px] text-[#5C5C5C]">
-                          {strings.isRtl
-                            ? 'با ۳ توکن یک دستگاه را انتخاب کن تا هر چرخه +۱ تولید کند.'
-                            : 'Collect 3 tokens to boost any station output (+1/cycle).'}
+                          با ۳ توکن یک دستگاه را انتخاب کن تا هر چرخه +۱ تولید کند.
                         </span>
                       </span>
                       <span className="shrink-0 text-end">

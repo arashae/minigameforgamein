@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
-import { formatMoney, type LocaleStrings } from '../ports/locale';
+import { formatMoney, type GameStrings } from '../ports/locale';
 import {
   normalizePhoneNumber,
   sanitizeTeamName,
@@ -9,7 +9,7 @@ import {
 import { CheckIcon } from './icons';
 
 interface GameOverScreenProps {
-  strings: LocaleStrings;
+  strings: GameStrings;
   finalScore: number;
   finalMoney: number;
   totalInvested: number;
@@ -83,7 +83,7 @@ export function GameOverScreen({
 
   return (
     <section
-      dir={strings.isRtl ? 'rtl' : 'ltr'}
+      dir="rtl"
       className="tpf-screen bg-[#292929] pt-[calc(env(safe-area-inset-top,0px)+28px)] text-[#FDFDFD]"
       aria-labelledby="gameover-title"
     >
@@ -96,13 +96,6 @@ export function GameOverScreen({
         >
           {strings.gameOver.title}
         </h1>
-        <span
-          dir={strings.isRtl ? 'ltr' : 'rtl'}
-          lang={strings.isRtl ? 'en' : 'fa'}
-          className={`mt-1 block w-fit text-[13.5px] text-[#E4CBD2] ${strings.isRtl ? '' : 'tpf-fa'}`}
-        >
-          {strings.gameOver.secondarySubtitle}
-        </span>
       </header>
 
       <div className="mt-4 rounded-[20px] bg-[#FDFDFD] p-4.5 text-[#292929] shadow-[0_12px_32px_rgba(0,0,0,0.28)]">
@@ -122,24 +115,22 @@ export function GameOverScreen({
           <span className="inline-flex items-center gap-1">{strings.gameOver.investedLabel}: <b dir="ltr" translate="no" className="tpf-num text-[#292929]">{formatMoney(totalInvested)}</b></span>
         </div>
         {saveStatus === 'blocked_bot' && (
-          <div role="alert" dir={strings.isRtl ? 'rtl' : 'ltr'} className="mb-2.5 rounded-xl border border-[#C50032]/50 bg-[#FFF1F3] px-3 py-2.5 text-start text-[11.5px] font-bold leading-relaxed text-[#72001D]">
-            {strings.isRtl
-              ? 'استفاده از هوش مصنوعی، بات یا ابزارهای خودکار در این مسابقه مجاز نیست. این امتیاز ثبت نشد — رفتار بازی ذخیره و بررسی می‌شود؛ لطفاً یک دست جدید بدون ابزار کمکی بازی کنید.'
-              : 'AI agents, bots, or automated tools are not allowed. This score was not submitted — please play a new run manually.'}
+          <div role="alert" dir="rtl" className="mb-2.5 rounded-xl border border-[#C50032]/50 bg-[#FFF1F3] px-3 py-2.5 text-start text-[11.5px] font-bold leading-relaxed text-[#72001D]">
+            استفاده از هوش مصنوعی، بات یا ابزارهای خودکار در این مسابقه مجاز نیست. این امتیاز ثبت نشد — رفتار بازی ذخیره و بررسی می‌شود؛ لطفاً یک دست جدید بدون ابزار کمکی بازی کنید.
           </div>
         )}
         {saveStatus === 'failed' && (
           <div role="alert" className="mb-2.5 flex items-center justify-between gap-2 rounded-xl border border-[#C50032]/40 bg-[#FFF1F3] px-3 py-2 text-[11.5px] font-semibold text-[#72001D]">
-            <span>{strings.isRtl ? 'ثبت امتیاز در سرور ناموفق بود. لطفاً دوباره تلاش کنید.' : 'Could not sync score to server. Please retry.'}</span>
+            <span>ثبت امتیاز در سرور ناموفق بود. لطفاً دوباره تلاش کنید.</span>
             {onRetrySubmit && (
               <button type="button" onClick={onRetrySubmit} className="shrink-0 rounded-lg bg-[#72001D] px-2.5 py-1 text-[11px] font-bold text-white">
-                {strings.isRtl ? 'تلاش مجدد' : 'Retry'}
+                تلاش مجدد
               </button>
             )}
           </div>
         )}
         {lossReason && (
-          <div dir={strings.isRtl ? 'rtl' : 'ltr'} className="mb-2.5 rounded-xl border border-[#E3C7CE] bg-[#F7E7EB]/70 px-3 py-2 text-start text-[11.5px] font-semibold text-[#72001D]">
+          <div dir="rtl" className="mb-2.5 rounded-xl border border-[#E3C7CE] bg-[#F7E7EB]/70 px-3 py-2 text-start text-[11.5px] font-semibold text-[#72001D]">
             <span className="block text-[10px] font-extrabold uppercase tracking-[0.06em] text-[#A66275]">
               {strings.gameOver.lossReasonTitle}
             </span>

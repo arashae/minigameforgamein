@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { MAJOR_OPTIONS, UNIVERSITY_OPTIONS, type ScoreRecord } from '../config/gameConfig';
 import type { LeaderboardPeriod } from '../core/types';
-import { formatMoney, type LocaleStrings } from '../ports/locale';
+import { formatMoney, type GameStrings } from '../ports/locale';
 import {
   buildLeaderboardView,
   getEntryScore,
@@ -12,7 +12,7 @@ import {
 import { BackIcon } from './icons';
 
 interface LeaderboardScreenProps {
-  strings: LocaleStrings;
+  strings: GameStrings;
   scores: readonly ScoreRecord[];
   rivals: readonly ScoreRecord[];
   playerPhone?: string;
@@ -189,7 +189,7 @@ export function LeaderboardScreen({
 
   return (
     <section
-      dir={strings.isRtl ? 'rtl' : 'ltr'}
+      dir="rtl"
       className="tpf-screen bg-[#F5F3F7] text-[#292929]"
       aria-labelledby="board-title"
     >
@@ -200,7 +200,7 @@ export function LeaderboardScreen({
           aria-label={strings.leaderboard.backAria}
           className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-[#EFE5E7] text-[#72001D] transition-transform active:scale-95"
         >
-          <BackIcon className={`h-[18px] w-[18px] ${strings.isRtl ? 'rotate-180' : ''}`} />
+          <BackIcon className={`h-[18px] w-[18px] ${'rotate-180'}`} />
         </button>
         <div>
           <h1
@@ -211,18 +211,11 @@ export function LeaderboardScreen({
           >
             {strings.leaderboard.title}
           </h1>
-          <span
-            dir={strings.isRtl ? 'ltr' : 'rtl'}
-            lang={strings.isRtl ? 'en' : 'fa'}
-            className={`block w-fit text-[12px] text-[#5C5C5C] ${strings.isRtl ? '' : 'tpf-fa'}`}
-          >
-            {strings.leaderboard.secondarySubtitle}
-          </span>
         </div>
       </header>
 
       <div
-        dir={strings.isRtl ? 'rtl' : 'ltr'}
+        dir="rtl"
         className="mb-3 flex items-center justify-between rounded-xl border border-[#C50032]/30 bg-[#F7E7EB] px-3.5 py-2 text-[12.5px] font-extrabold text-[#72001D]"
       >
         <span>{strings.leaderboard.yourCurrentRank(myRank)}</span>
@@ -289,14 +282,14 @@ export function LeaderboardScreen({
           <select
             value={activeUni}
             onChange={(e) => setSelectedUni(e.target.value)}
-            dir={strings.isRtl ? 'rtl' : 'ltr'}
+            dir="rtl"
             className="min-h-[36px] w-full rounded-xl border border-[#E3C7CE] bg-white px-2.5 text-[12px] font-semibold text-[#292929] focus:border-[#72001D] focus:outline-none"
           >
             {uniChoices.map((u) => {
               const opt = UNIVERSITY_OPTIONS.find((o) => o.value === u);
               return (
                 <option key={u} value={u}>
-                  {opt ? (strings.isRtl ? opt.fa : opt.en) : u}
+                  {opt ? (opt.label) : u}
                 </option>
               );
             })}
@@ -307,14 +300,14 @@ export function LeaderboardScreen({
           <select
             value={activeMajor}
             onChange={(e) => setSelectedMajor(e.target.value)}
-            dir={strings.isRtl ? 'rtl' : 'ltr'}
+            dir="rtl"
             className="min-h-[36px] w-full rounded-xl border border-[#E3C7CE] bg-white px-2.5 text-[12px] font-semibold text-[#292929] focus:border-[#72001D] focus:outline-none"
           >
             {majorChoices.map((m) => {
               const opt = MAJOR_OPTIONS.find((o) => o.value === m);
               return (
                 <option key={m} value={m}>
-                  {opt ? (strings.isRtl ? opt.fa : opt.en) : m}
+                  {opt ? (opt.label) : m}
                 </option>
               );
             })}
@@ -322,7 +315,7 @@ export function LeaderboardScreen({
         )}
 
         {groupMode !== 'all' && myRank && (
-          <p dir={strings.isRtl ? 'rtl' : 'ltr'} className="text-center text-[11px] font-bold text-[#72001D]">
+          <p dir="rtl" className="text-center text-[11px] font-bold text-[#72001D]">
             {strings.leaderboard.groupRank(
               groupMode === 'uni' ? activeUni : activeMajor,
               myRank,

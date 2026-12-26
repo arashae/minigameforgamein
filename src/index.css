@@ -88,13 +88,6 @@ html[dir="rtl"] .tpf-display {
   line-height: 1.28;
 }
 
-.tpf-fa {
-  font-family: "Vazirmatn", system-ui, sans-serif;
-  direction: rtl;
-  unicode-bidi: isolate;
-  line-height: 1.65;
-}
-
 /* Isolated LTR numeric token safe against RTL flipping & translation plugins */
 .tpf-num {
   direction: ltr;

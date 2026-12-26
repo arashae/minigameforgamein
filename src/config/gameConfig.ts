@@ -144,32 +144,31 @@ export const DEFAULT_CONFIG: GameConfig = {
 
 export interface SelectOption {
   readonly value: string;
-  readonly fa: string;
-  readonly en: string;
+  readonly label: string;
 }
 
 export const UNIVERSITY_OPTIONS: readonly SelectOption[] = [
-  { value: 'دانشگاه صنعتی شریف', fa: 'دانشگاه صنعتی شریف', en: 'Sharif University of Technology' },
-  { value: 'دانشگاه تهران', fa: 'دانشگاه تهران', en: 'University of Tehran' },
-  { value: 'دانشگاه صنعتی امیرکبیر', fa: 'دانشگاه صنعتی امیرکبیر', en: 'Amirkabir University (AUT)' },
-  { value: 'دانشگاه علم و صنعت ایران', fa: 'دانشگاه علم و صنعت ایران', en: 'Iran Univ. of Science & Tech (IUST)' },
-  { value: 'دانشگاه شهید بهشتی', fa: 'دانشگاه شهید بهشتی', en: 'Shahid Beheshti University' },
-  { value: 'دانشگاه صنعتی خواجه نصیر', fa: 'دانشگاه صنعتی خواجه نصیر', en: 'K. N. Toosi University (KNTU)' },
-  { value: 'دانشگاه تربیت مدرس', fa: 'دانشگاه تربیت مدرس', en: 'Tarbiat Modares University' },
-  { value: 'دانشگاه فردوسی مشهد', fa: 'دانشگاه فردوسی مشهد', en: 'Ferdowsi University of Mashhad' },
-  { value: 'دانشگاه صنعتی اصفهان', fa: 'دانشگاه صنعتی اصفهان', en: 'Isfahan University of Technology' },
-  { value: 'دانشگاه آزاد اسلامی', fa: 'دانشگاه آزاد اسلامی', en: 'Islamic Azad University' },
+  { value: 'دانشگاه صنعتی شریف', label: 'دانشگاه صنعتی شریف' },
+  { value: 'دانشگاه تهران', label: 'دانشگاه تهران' },
+  { value: 'دانشگاه صنعتی امیرکبیر', label: 'دانشگاه صنعتی امیرکبیر' },
+  { value: 'دانشگاه علم و صنعت ایران', label: 'دانشگاه علم و صنعت ایران' },
+  { value: 'دانشگاه شهید بهشتی', label: 'دانشگاه شهید بهشتی' },
+  { value: 'دانشگاه صنعتی خواجه نصیر', label: 'دانشگاه صنعتی خواجه نصیر' },
+  { value: 'دانشگاه تربیت مدرس', label: 'دانشگاه تربیت مدرس' },
+  { value: 'دانشگاه فردوسی مشهد', label: 'دانشگاه فردوسی مشهد' },
+  { value: 'دانشگاه صنعتی اصفهان', label: 'دانشگاه صنعتی اصفهان' },
+  { value: 'دانشگاه آزاد اسلامی', label: 'دانشگاه آزاد اسلامی' },
 ];
 
 export const MAJOR_OPTIONS: readonly SelectOption[] = [
-  { value: 'مهندسی صنایع', fa: 'مهندسی صنایع', en: 'Industrial Engineering' },
-  { value: 'مهندسی کامپیوتر', fa: 'مهندسی کامپیوتر', en: 'Computer Engineering' },
-  { value: 'مهندسی برق', fa: 'مهندسی برق', en: 'Electrical Engineering' },
-  { value: 'مهندسی مکانیک', fa: 'مهندسی مکانیک', en: 'Mechanical Engineering' },
-  { value: 'مهندسی عمران', fa: 'مهندسی عمران', en: 'Civil Engineering' },
-  { value: 'مهندسی شیمی و نفت', fa: 'مهندسی شیمی و نفت', en: 'Chemical & Petroleum Eng.' },
-  { value: 'مهندسی مواد و متالورژی', fa: 'مهندسی مواد و متالورژی', en: 'Materials Engineering' },
-  { value: 'مهندسی هوافضا', fa: 'مهندسی هوافضا', en: 'Aerospace Engineering' },
-  { value: 'مدیریت و اقتصاد', fa: 'مدیریت و اقتصاد', en: 'Management & Economics' },
-  { value: 'علوم پایه (ریاضی / فیزیک)', fa: 'علوم پایه (ریاضی / فیزیک)', en: 'Math / Physics / Sciences' },
+  { value: 'مهندسی صنایع', label: 'مهندسی صنایع' },
+  { value: 'مهندسی کامپیوتر', label: 'مهندسی کامپیوتر' },
+  { value: 'مهندسی برق', label: 'مهندسی برق' },
+  { value: 'مهندسی مکانیک', label: 'مهندسی مکانیک' },
+  { value: 'مهندسی عمران', label: 'مهندسی عمران' },
+  { value: 'مهندسی شیمی و نفت', label: 'مهندسی شیمی و نفت' },
+  { value: 'مهندسی مواد و متالورژی', label: 'مهندسی مواد و متالورژی' },
+  { value: 'مهندسی هوافضا', label: 'مهندسی هوافضا' },
+  { value: 'مدیریت و اقتصاد', label: 'مدیریت و اقتصاد' },
+  { value: 'علوم پایه (ریاضی / فیزیک)', label: 'علوم پایه (ریاضی / فیزیک)' },
 ];

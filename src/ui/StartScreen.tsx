@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import type { Locale, LocaleStrings } from '../ports/locale';
+import type { GameStrings } from '../ports/locale';
 import { MAJOR_OPTIONS, UNIVERSITY_OPTIONS } from '../config/gameConfig';
 import {
   captureReferredByFromUrl,
@@ -10,11 +10,9 @@ import {
   type ReferralStatus,
 } from '../ports/scoreStore';
 import { BrandMark } from './icons';
-import { LanguageToggle } from './LanguageToggle';
 
 interface StartScreenProps {
-  strings: LocaleStrings;
-  locale: Locale;
+  strings: GameStrings;
   playerName: string;
   playerPhone: string;
   playerUniversity: string;
@@ -23,7 +21,6 @@ interface StartScreenProps {
   onPlayerPhoneChange: (phone: string) => void;
   onPlayerUniversityChange: (university: string) => void;
   onPlayerMajorChange: (major: string) => void;
-  onLocaleChange: (locale: Locale) => void;
   onPlay: () => void;
   onLeaderboard: () => void;
   onHowToPlay: () => void;
@@ -32,7 +29,6 @@ interface StartScreenProps {
 
 export function StartScreen({
   strings,
-  locale,
   playerName,
   playerPhone,
   playerUniversity,
@@ -41,7 +37,6 @@ export function StartScreen({
   onPlayerPhoneChange,
   onPlayerUniversityChange,
   onPlayerMajorChange,
-  onLocaleChange,
   onPlay,
   onLeaderboard,
   onHowToPlay,
@@ -142,11 +137,11 @@ export function StartScreen({
 
   return (
     <section
-      dir={strings.isRtl ? 'rtl' : 'ltr'}
+      dir="rtl"
       className="tpf-screen tpf-start-screen bg-[#72001D] text-[#FDFDFD]"
       aria-labelledby="start-title"
     >
-      {/* Top Bar: Gamein 8 · 2027 Badge + EN | فا Toggle */}
+      {/* Top Bar: Gamein 8 · 2027 Badge */}
       <div className="relative z-10 flex items-center justify-between gap-3">
         <div className="flex items-center gap-2.5 rounded-2xl border border-white/15 bg-white/[0.06] px-3 py-2 shadow-[0_2px_10px_rgba(0,0,0,0.14)]">
           <BrandMark className="h-[27px] w-[18px] text-[#FDFDFD]" />
@@ -163,13 +158,6 @@ export function StartScreen({
             </small>
           </div>
         </div>
-
-        <LanguageToggle
-          locale={locale}
-          ariaLabel={strings.languageToggleAria}
-          variant="wine"
-          onChange={onLocaleChange}
-        />
       </div>
 
       {/* Main Content */}
@@ -179,9 +167,7 @@ export function StartScreen({
           ref={headingRef}
           tabIndex={-1}
           className={`tpf-display text-[#FDFDFD] ${
-            strings.isRtl
-              ? 'text-[clamp(26px,7.6vw,34px)] leading-[1.26]'
-              : 'text-[clamp(26px,8.2vw,34px)]'
+            'text-[clamp(26px,7.6vw,34px)] leading-[1.26]'
           }`}
         >
           {strings.start.titleLines.map((line, idx) => (
@@ -193,28 +179,17 @@ export function StartScreen({
 
         <p
           className={`mt-2.5 mb-1 font-bold text-[#FDFDFD] ${
-            strings.isRtl
-              ? 'text-[12.5px] tracking-normal'
-              : 'text-[10.5px] tracking-[0.22em] uppercase'
+            'text-[12.5px] tracking-normal'
           }`}
         >
           {strings.start.tagline}
         </p>
 
-        <p
-          dir={strings.start.secondaryLang === 'fa' ? 'rtl' : 'ltr'}
-          lang={strings.start.secondaryLang}
-          className={`w-fit text-[13px] font-medium text-[#E4CBD2] ${
-            strings.start.secondaryLang === 'fa' ? 'tpf-fa' : ''
-          }`}
-        >
-          {strings.start.secondarySubtitle}
-        </p>
 
         {botResetWarning && (
           <div
             role="alert"
-            dir={strings.isRtl ? 'rtl' : 'ltr'}
+            dir="rtl"
             className="mt-3 rounded-2xl border border-[#FFD75E] bg-[#3A0010]/95 px-3.5 py-2.5 text-[12px] font-bold leading-relaxed text-[#FFD75E] shadow-md"
           >
             {strings.start.botResetWarning}
@@ -317,7 +292,7 @@ export function StartScreen({
             <div>
               <label
                 htmlFor="start-player-university"
-                dir={strings.isRtl ? 'rtl' : 'ltr'}
+                dir="rtl"
                 className="mb-1 flex items-center justify-between text-[11px] font-bold tracking-[0.04em] text-[#F4DFE4]"
               >
                 <span>{strings.start.universityLabel}</span>
@@ -337,13 +312,13 @@ export function StartScreen({
                     onPlayerUniversityChange(v);
                   }
                 }}
-                dir={strings.isRtl ? 'rtl' : 'ltr'}
+                dir="rtl"
                 className="min-h-[40px] w-full rounded-xl border border-white/25 bg-[#3A0010] px-2.5 text-[12.5px] font-medium text-[#FFFFFF] focus:border-[#FFD75E] focus:outline-none"
               >
                 <option value="">{strings.start.selectOptional}</option>
                 {UNIVERSITY_OPTIONS.map((opt) => (
                   <option key={opt.value} value={opt.value}>
-                    {strings.isRtl ? opt.fa : opt.en}
+                    {opt.label}
                   </option>
                 ))}
                 <option value="__other__">{strings.start.otherOption}</option>
@@ -364,7 +339,7 @@ export function StartScreen({
             <div>
               <label
                 htmlFor="start-player-major"
-                dir={strings.isRtl ? 'rtl' : 'ltr'}
+                dir="rtl"
                 className="mb-1 flex items-center justify-between text-[11px] font-bold tracking-[0.04em] text-[#F4DFE4]"
               >
                 <span>{strings.start.majorLabel}</span>
@@ -384,13 +359,13 @@ export function StartScreen({
                     onPlayerMajorChange(v);
                   }
                 }}
-                dir={strings.isRtl ? 'rtl' : 'ltr'}
+                dir="rtl"
                 className="min-h-[40px] w-full rounded-xl border border-white/25 bg-[#3A0010] px-2.5 text-[12.5px] font-medium text-[#FFFFFF] focus:border-[#FFD75E] focus:outline-none"
               >
                 <option value="">{strings.start.selectOptional}</option>
                 {MAJOR_OPTIONS.map((opt) => (
                   <option key={opt.value} value={opt.value}>
-                    {strings.isRtl ? opt.fa : opt.en}
+                    {opt.label}
                   </option>
                 ))}
                 <option value="__other__">{strings.start.otherOption}</option>
@@ -411,12 +386,10 @@ export function StartScreen({
 
           <div
             role="note"
-            dir={strings.isRtl ? 'rtl' : 'ltr'}
+            dir="rtl"
             className="rounded-xl border border-[#FFD75E]/60 bg-[#FFD75E]/15 px-3 py-2 text-center text-[11.5px] font-bold leading-snug text-[#FFF4CC]"
           >
-            {strings.isRtl
-              ? '⚠ استفاده از هوش مصنوعی، بات و ابزارهای خودکار مجاز نیست؛ رفتار بازی شما ذخیره و بررسی می‌شود.'
-              : '⚠ Do not use AI, bots, or automation — gameplay behavior is saved and reviewed.'}
+            ⚠ استفاده از هوش مصنوعی، بات و ابزارهای خودکار مجاز نیست؛ رفتار بازی شما ذخیره و بررسی می‌شود.
           </div>
 
           <button
@@ -447,7 +420,7 @@ export function StartScreen({
         {showReferredNotice && referredByCode && (
           <div
             role="note"
-            dir={strings.isRtl ? 'rtl' : 'ltr'}
+            dir="rtl"
             className="mt-2.5 rounded-2xl border border-[#FFD75E]/60 bg-[#FFD75E]/15 px-3 py-2 text-[11.5px] font-bold leading-snug text-[#FFF4CC]"
           >
             {referredInfo?.referrerName
@@ -457,7 +430,7 @@ export function StartScreen({
         )}
 
         <div
-          dir={strings.isRtl ? 'rtl' : 'ltr'}
+          dir="rtl"
           className="mt-2.5 rounded-2xl border border-white/15 bg-black/20 px-3 py-2 text-[11px] text-[#F4DFE4]"
         >
           <div className="flex items-center justify-between gap-2">

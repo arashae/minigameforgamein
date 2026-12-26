@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useState } from 'react';
-import type { LocaleStrings } from '../ports/locale';
+import type { GameStrings } from '../ports/locale';
 
 interface TutorialOverlayProps {
-  strings: LocaleStrings;
+  strings: GameStrings;
   active: boolean;
   stepIndex: number;
   onNext: () => void;
