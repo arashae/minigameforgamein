@@ -246,12 +246,12 @@ function WaveEndPopup({
         );
       }
     }
-    const dur = reduced ? 0 : 1500 + chipN * 140;
+    const dur = reduced ? 0 : 2300 + chipN * 160;
     const start = performance.now();
     let raf = 0;
     const step = (now: number) => {
       const progress = dur === 0 ? 1 : Math.min(1, (now - start) / dur);
-      const eased = 1 - Math.pow(1 - progress, 3);
+      const eased = Math.pow(progress, 2.2); // slow start, gradually speeds up
       setFromCount(Math.round(popup.delivered * (1 - eased)));
       setMoneyCount(Math.round(popup.earned * eased));
       if (progress < 1) {
@@ -292,9 +292,6 @@ function WaveEndPopup({
             ? `روز ${popup.wave.toLocaleString('fa-IR')} تکمیل شد`
             : `روز ${popup.wave.toLocaleString('fa-IR')} تکمیل نشد`}
         </h2>
-        <p className="tpf-win-subtitle mt-2 text-[14px] font-bold text-[#292929] tabular-nums">
-          {`${popup.delivered.toLocaleString('fa-IR')} از ${popup.quota.toLocaleString('fa-IR')} سفارش تحویل شد`}
-        </p>
         {popup.passed ? (
           <div className="tpf-win-flow mt-4 flex items-center justify-center gap-3.5" dir="ltr">
             <div
@@ -305,7 +302,7 @@ function WaveEndPopup({
               <span className="text-[11px] font-bold text-[#5C5C5C]">سفارش‌ها</span>
             </div>
             <span aria-hidden="true" className="text-[20px] font-black text-[#C50032]">
-              ←
+              →
             </span>
             <div
               ref={toRef}
