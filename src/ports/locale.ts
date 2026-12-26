@@ -189,14 +189,14 @@ export const STRINGS: GameStrings = {
     time: 'زمان',
     timeUnit: '',
     formatRate: (sec: string) => `${sec} ثانیه/واحد`,
-    overclockLabel: (free: number, total: number) => `اورکلاک · ${free} / ${total}`,
-    overclockAria: (stationName: string) => `اورکلاک ایستگاه ${stationName}`,
+    overclockLabel: (free: number, total: number) => `بوستر · ${free} / ${total}`,
+    overclockAria: (stationName: string) => `بوستر ایستگاه ${stationName}`,
     noFreeCharge: 'شارژ آزاد ندارید',
     statusOverclockAdded: (stationName: string) => `سرعت ایستگاه ${stationName} دو برابر شد.`,
     statusOverclockRemoved: (stationName: string) =>
-      `اورکلاک ایستگاه ${stationName} برداشته شد و شارژ آزاد گردید.`,
-    statusOverclockSwapped: (name) => `اورکلاک به ایستگاه ${name} منتقل شد.`,
-    statusNoCharge: 'شارژ آزاد ندارید. روی یک ایستگاه اورکلاک‌شده بزنید تا شارژش آزاد شود.',
+      `بوستر ایستگاه ${stationName} برداشته شد و شارژ آزاد گردید.`,
+    statusOverclockSwapped: (name) => `بوستر به ایستگاه ${name} منتقل شد.`,
+    statusNoCharge: 'بوستر آزاد ندارید. روی ایستگاهی که بوستر دارد بزنید تا آزاد شود.',
     statusQuotaMet: (extraPay: string) =>
       `هدف سفارش‌ها محقق شد. هر سفارش اضافه ${extraPay} درآمد دارد.`,
   },
@@ -234,7 +234,7 @@ export const STRINGS: GameStrings = {
       {
         targetId: 'station-0',
         kind: 'action',
-        text: 'حالا نوبت توست، مدیر! روی «گلخانه» بزن تا اورکلاک ⚡ شود و دوبرابر سریع‌تر گوجه بدهد.',
+        text: 'حالا نوبت توست، مدیر! روی «گلخانه» بزن تا بوستر ⚡ بگیرد و دوبرابر سریع‌تر گوجه بدهد.',
       },
       {
         targetId: 'station-0',
@@ -244,12 +244,12 @@ export const STRINGS: GameStrings = {
       {
         targetId: 'station-0',
         kind: 'action',
-        text: 'دیدی؟ حالا دوباره روی «گلخانه» بزن تا اورکلاک برداشته شود و شارژت برگردد.',
+        text: 'دیدی؟ حالا دوباره روی «گلخانه» بزن تا بوستر برداشته شود و شارژت برگردد.',
       },
       {
         targetId: 'oc-hub',
         kind: 'watch',
-        text: 'حالا خودت کارخانه را بچرخان: اورکلاک را بگذار روی کندترین ایستگاه و سفارش امروز را کامل کن.',
+        text: 'حالا خودت کارخانه را بچرخان: بوستر را بگذار روی کندترین ایستگاه و سفارش امروز را کامل کن.',
       },
       {
         targetId: 'station-2',

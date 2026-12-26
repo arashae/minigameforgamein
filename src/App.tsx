@@ -1547,10 +1547,10 @@ export default function App() {
                 {alertPopup.kind === 'unlock' ? (
                   <>
                     <h2 className="tpf-display text-[20px] text-[#72001D]">
-                      {`شارژ اورکلاک جدید باز شد! (${alertPopup.slots})`}
+                      {`بوستر جدید باز شد! (${alertPopup.slots})`}
                     </h2>
                     <p className="mt-2 text-[13px] leading-relaxed text-[#5C5C5C]">
-                      {`در روز ${alertPopup.wave} اکنون می‌توانید همزمان ${alertPopup.slots} دستگاه را اورکلاک کنید.`}
+                      {`در روز ${alertPopup.wave} اکنون می‌توانید همزمان روی ${alertPopup.slots} دستگاه بوستر بگذارید.`}
                     </p>
                   </>
                 ) : (
