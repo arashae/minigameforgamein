@@ -133,7 +133,7 @@ export function ShopScreen({
       <FactoryBackdrop variant="dark" />
       {/* Fixed Header + Balance Summary */}
       <div className="tpf-rise-in relative z-[1] shrink-0 px-4 max-[360px]:px-3">
-        <header>
+        <header className="flex items-start justify-between gap-3">
           <h1
             id="shop-title"
             ref={headingRef}
@@ -142,6 +142,13 @@ export function ShopScreen({
           >
             {strings.shop.waveComplete(run.wave)}
           </h1>
+          <button
+            type="button"
+            onClick={() => setTutStep(0)}
+            className="mt-1 shrink-0 rounded-full border border-white/35 bg-white/[0.07] px-3 py-1.5 text-[11.5px] font-extrabold text-white backdrop-blur-sm transition-transform active:scale-95"
+          >
+            آموزش فروشگاه
+          </button>
         </header>
 
         {/* Next day summary: time + orders */}
@@ -391,7 +398,7 @@ export function ShopScreen({
             >
               <MinusIcon />
             </button>
-            <b key={shop.seconds} dir="ltr" translate="no" className="tpf-num tpf-hud-bump min-w-[52px] text-center text-[15px] font-extrabold text-[#72001D]">
+            <b key={shop.seconds} dir="ltr" translate="no" className="tpf-hud-bump min-w-[84px] px-1 text-center text-[14px] font-extrabold whitespace-nowrap text-[#72001D]">
               +{shop.seconds} ثانیه
             </b>
             <button
