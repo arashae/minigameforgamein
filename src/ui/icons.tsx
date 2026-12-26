@@ -4,11 +4,16 @@ interface IconProps {
   className?: string;
 }
 
+// Gamein 2027 logo, rendered as a currentColor mask over the logo PNG so
+// it stays white on the start screen and maroon in the game header.
 export function BrandMark({ className = 'w-5 h-[30px]' }: IconProps) {
+  const mask = `url(${import.meta.env.BASE_URL}assets/gamein2027-logo.png) center / contain no-repeat`;
   return (
-    <svg viewBox="0 0 24 36" fill="currentColor" className={`shrink-0 ${className}`} aria-hidden="true">
-      <path d="M2 3h20l-8 15 8 15H2l8-15Z" />
-    </svg>
+    <span
+      aria-hidden="true"
+      className={`block shrink-0 bg-current ${className}`}
+      style={{ mask, WebkitMask: mask }}
+    />
   );
 }
 
