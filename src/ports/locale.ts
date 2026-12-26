@@ -148,8 +148,8 @@ export const STRINGS: GameStrings = {
   brand: {
     name: 'گیمین ۸',
     year: '2027',
-    gameHeaderTitle: 'شبیه‌سازی کارخانه',
-    gameHeaderSub: 'رب گوجه‌فرنگی',
+    gameHeaderTitle: 'گیمین ۸',
+    gameHeaderSub: 'کارخانه رب گوجه‌فرنگی',
   },
   stations: ['گلخانه', 'هم‌زن', 'بسته‌بندی', 'ارسال'],
   rarities: {
