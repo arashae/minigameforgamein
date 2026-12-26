@@ -8,6 +8,7 @@ import {
   validatePlayerProfile,
   type ReferralStatus,
 } from '../ports/scoreStore';
+import { FactoryBackdrop } from './FactoryBackdrop';
 import { BrandMark } from './icons';
 
 interface StartScreenProps {
@@ -106,6 +107,9 @@ export function StartScreen({
       className="tpf-screen tpf-start-screen bg-[#72001D] text-[#FDFDFD]"
       aria-labelledby="start-title"
     >
+      {/* Moving factory backdrop, same as the gameplay screen */}
+      <FactoryBackdrop variant="dark" />
+
       {/* Top Bar: Gamein 8 · 2027 Badge */}
       <div className="relative z-10 flex items-center justify-between gap-3">
         <div className="flex items-center gap-2.5 rounded-2xl border border-white/15 bg-white/[0.06] px-3 py-2 shadow-[0_2px_10px_rgba(0,0,0,0.14)]">
@@ -125,13 +129,13 @@ export function StartScreen({
         </div>
       </div>
 
-      {/* Main Content */}
-      <div className="relative z-10 mt-auto pt-5">
+      {/* Title, centered on both axes */}
+      <div className="relative z-10 grid flex-1 place-content-center py-6 text-center">
         <h1
           id="start-title"
           ref={headingRef}
           tabIndex={-1}
-          className="tpf-display text-[clamp(26px,7.6vw,34px)] leading-[1.26] text-[#FDFDFD]"
+          className="tpf-display text-[clamp(30px,9vw,40px)] leading-[1.3] text-[#FDFDFD]"
         >
           {strings.start.titleLines.map((line, idx) => (
             <span key={idx} className="block">
@@ -140,9 +144,13 @@ export function StartScreen({
           ))}
         </h1>
 
-        <p className="mt-2.5 mb-1 text-[12.5px] font-bold tracking-normal text-[#FDFDFD]">
+        <p className="mt-3 text-[13px] font-bold tracking-normal text-[#F4DFE4]">
           {strings.start.tagline}
         </p>
+      </div>
+
+      {/* Controls */}
+      <div className="relative z-10">
 
         {botResetWarning && (
           <div

@@ -1,10 +1,11 @@
-export function FactoryBackdrop() {
+export function FactoryBackdrop({ variant = 'light' }: { variant?: 'light' | 'dark' }) {
+  const ink = variant === 'dark' ? '#FFFFFF' : '#72001D';
   return (
     <svg
       aria-hidden="true"
       viewBox="0 0 800 1000"
       preserveAspectRatio="xMidYMax slice"
-      className="pointer-events-none fixed inset-0 z-0 h-full w-full opacity-[0.075]"
+      className={`pointer-events-none fixed inset-0 z-0 h-full w-full ${variant === 'dark' ? 'opacity-[0.14]' : 'opacity-[0.075]'}`}
     >
       <defs>
         <symbol id="tpf-hg" viewBox="0 0 24 36">
@@ -18,7 +19,7 @@ export function FactoryBackdrop() {
           <use href="#tpf-hg" x="68" y="61" width="26" height="39" transform="rotate(180 81 80.5)" />
         </pattern>
       </defs>
-      <g fill="#72001D" className="text-[#72001D]">
+      <g fill={ink}>
         <rect width="800" height="1000" fill="url(#tpf-hg-pat)" opacity="0.32" />
         <path d="M0 1000V800l100-55v55l100-55v55l100-55v55l100-55v255z" />
         <rect x="330" y="640" width="38" height="270" />
@@ -31,7 +32,7 @@ export function FactoryBackdrop() {
         <rect x="60" y="905" width="46" height="35" />
         <rect x="250" y="905" width="46" height="35" />
         <rect x="480" y="905" width="46" height="35" />
-        <g fill="none" stroke="#72001D">
+        <g fill="none" stroke={ink}>
           <circle
             className="tpf-gear-spin"
             cx="650"

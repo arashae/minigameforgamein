@@ -331,9 +331,9 @@ export const Factory3DLayer = forwardRef<Factory3DHandle, Factory3DLayerProps>(
           ctx.fillRect(0, 0, 256, 12);
           ctx.fillRect(0, 116, 256, 12);
           ctx.textAlign = 'center';
-          ctx.font = '900 34px "Estedad", Arial, sans-serif';
+          ctx.font = '900 34px "Plus Jakarta Sans", Arial, sans-serif';
           ctx.fillText('TOMATO', 128, 60);
-          ctx.font = '700 18px "Estedad", Arial, sans-serif';
+          ctx.font = '700 18px "Plus Jakarta Sans", Arial, sans-serif';
           ctx.fillText('PASTE · GAMEIN', 128, 90);
           tex.needsUpdate = true;
         }
