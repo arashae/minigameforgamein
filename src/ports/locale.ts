@@ -29,7 +29,6 @@ export interface GameStrings {
     readonly botResetWarning: string;
     readonly play: string;
     readonly leaderboard: string;
-    readonly howToPlay: string;
   };
   readonly game: {
     readonly regionLabel: string;
@@ -156,7 +155,7 @@ export const STRINGS: GameStrings = {
   start: {
     titleLines: ['کارخانهٔ رب', 'گوجه‌فرنگی'],
     tagline: 'بازی · رقابت · ارتباط',
-    referralBadge: 'دعوت از دوستان: به‌ازای هر دوستی که امتیاز ثبت کند +2000 امتیاز (۲ موج) برای شما و +1000 امتیاز (۱ موج) برای او — در ثبت امتیازها اضافه می‌شود، نه در خود بازی.',
+    referralBadge: 'دعوت از دوستان: به‌ازای هر دوستی که امتیاز ثبت کند +2000 امتیاز (۲ موج) برای شما و +1000 امتیاز (۱ موج) برای او.',
     referralCopied: 'لینک دعوت کپی شد!',
     copyReferral: 'کپی لینک دعوت',
     referredByNotice: (name) =>
@@ -172,7 +171,6 @@ export const STRINGS: GameStrings = {
     botResetWarning: 'بازی به دلیل تشخیص قطعی فعالیت ربات / هوش مصنوعی متوقف و ریست شد. لطفاً بدون اسکریپت یا ابزار خودکار بازی کنید.',
     play: 'شروع بازی',
     leaderboard: 'جدول امتیازات',
-    howToPlay: 'راهنمای بازی',
   },
   game: {
     regionLabel: 'شبیه‌سازی کارخانهٔ رب گوجه‌فرنگی',

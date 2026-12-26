@@ -803,26 +803,6 @@ export default function App() {
     startWaveForRun(run, true);
   }, [config, navigateTo, startWaveForRun]);
 
-  const handleHowToPlayFromStart = useCallback(() => {
-    setBotResetWarning(false);
-    resetInputTelemetry();
-    setOrigin('start');
-    rngRef.current = createSessionRng();
-    // No credentials up front: they are collected after the playthrough
-    // for saving the score. A saved profile just keeps its referral code.
-    const savedProfile = validatePlayerProfile(
-      playerProfileRef.current.name,
-      playerProfileRef.current.phone,
-    );
-    if (savedProfile.valid) getOrCreateReferralCode(savedProfile.sanitized.phone);
-    const run = createRunState(config);
-    runTokenRef.current = null;
-    const tokP = startServerRun();
-    runTokenPromiseRef.current = tokP;
-    void tokP.then((tok) => { if (runTokenPromiseRef.current === tokP) runTokenRef.current = tok; });
-    startWaveForRun(run, true);
-  }, [config, navigateTo, startWaveForRun]);
-
   const handleRetrySubmit = useCallback(() => {
     const last = lastSubmitRef.current;
     if (!last) return;
@@ -1086,7 +1066,6 @@ export default function App() {
           playerPhone={playerProfile.phone}
           onPlay={handlePlay}
           onLeaderboard={() => handleOpenLeaderboard('start')}
-          onHowToPlay={handleHowToPlayFromStart}
           botResetWarning={botResetWarning}
         />
       )}

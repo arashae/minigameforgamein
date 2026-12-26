@@ -19,7 +19,6 @@ interface StartScreenProps {
   playerPhone: string;
   onPlay: () => void;
   onLeaderboard: () => void;
-  onHowToPlay: () => void;
   botResetWarning?: boolean;
 }
 
@@ -29,7 +28,6 @@ export function StartScreen({
   playerPhone,
   onPlay,
   onLeaderboard,
-  onHowToPlay,
   botResetWarning,
 }: StartScreenProps) {
   const headingRef = useRef<HTMLHeadingElement>(null);
@@ -162,23 +160,13 @@ export function StartScreen({
           {strings.start.play}
         </button>
 
-        <div className="mt-2.5 grid grid-cols-2 gap-2.5">
-          <button
-            type="button"
-            onClick={onLeaderboard}
-            className="w-full min-h-[46px] rounded-full border-[1.5px] border-white/80 bg-white/[0.04] px-3 text-[#FFFFFF] text-[12.5px] font-extrabold tracking-[0.04em] uppercase transition-colors hover:bg-white/12 active:scale-[0.98]"
-          >
-            {strings.start.leaderboard}
-          </button>
-
-          <button
-            type="button"
-            onClick={onHowToPlay}
-            className="w-full min-h-[46px] rounded-full border-[1.5px] border-white/80 bg-white/[0.04] px-3 text-[#FFFFFF] text-[12.5px] font-extrabold tracking-[0.04em] uppercase transition-colors hover:bg-white/12 active:scale-[0.98]"
-          >
-            {strings.start.howToPlay}
-          </button>
-        </div>
+        <button
+          type="button"
+          onClick={onLeaderboard}
+          className="mt-2.5 w-full min-h-[46px] rounded-full border-[1.5px] border-white/80 bg-white/[0.04] px-3 text-[#FFFFFF] text-[12.5px] font-extrabold tracking-[0.04em] uppercase transition-colors hover:bg-white/12 active:scale-[0.98]"
+        >
+          {strings.start.leaderboard}
+        </button>
 
         {showReferredNotice && referredByCode && (
           <div
