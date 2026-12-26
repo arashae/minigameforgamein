@@ -238,15 +238,16 @@ export function StartScreen({
               {strings.start.referralBadge}
             </p>
 
-            {validation.valid && ownReferralInfo ? (
-              <p className="mt-3 rounded-xl bg-[#FFF8E1] px-3 py-2 text-[12px] font-bold leading-snug text-[#72001D]">
-                {strings.start.referralUsage(ownReferralInfo.uses, ownReferralInfo.referrerBonusPoints)}
-              </p>
-            ) : !validation.valid ? (
-              <p className="mt-3 rounded-xl bg-[#FFF8E1] px-3 py-2 text-[12px] font-bold leading-snug text-[#72001D]">
+            <p className="mt-3 rounded-xl bg-[#FFF8E1] px-3 py-2 text-[12px] font-bold leading-snug text-[#72001D]">
+              {strings.start.referralReceived(
+                validation.valid && ownReferralInfo ? ownReferralInfo.referrerBonusPoints : 0,
+              )}
+            </p>
+            {!validation.valid && (
+              <p className="mt-2 text-[11.5px] font-bold leading-snug text-[#5C5C5C]">
                 {strings.start.referralLockedHint}
               </p>
-            ) : null}
+            )}
 
             <button
               type="button"

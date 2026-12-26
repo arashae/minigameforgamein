@@ -25,7 +25,7 @@ export interface GameStrings {
     readonly copyReferral: string;
     readonly referredByNotice: (name: string) => string;
     readonly referredByUnknownNotice: (code: string) => string;
-    readonly referralUsage: (uses: number, bonusPoints: number) => string;
+    readonly referralReceived: (bonusPoints: number) => string;
     readonly referralLockedHint: string;
     readonly antiAiNotice: string;
     readonly botResetWarning: string;
@@ -158,7 +158,7 @@ export const STRINGS: GameStrings = {
     titleLines: ['کارخانهٔ رب', 'گوجه‌فرنگی'],
     tagline: 'بازی · رقابت · ارتباط',
     referralTitle: 'دعوت از دوستان',
-    referralBadge: 'به‌ازای هر دوستی که امتیاز ثبت کند +2000 امتیاز (۲ موج) برای شما و +1000 امتیاز (۱ موج) برای او.',
+    referralBadge: 'به‌ازای هر دوستی که امتیاز ثبت کند 2000+ امتیاز (۲ موج) برای شما و 1000+ امتیاز (۱ موج) برای او در آخر اضافه خواهد شد',
     referralCloseAria: 'بستن',
     referralCopied: 'لینک دعوت کپی شد!',
     copyReferral: 'کپی لینک دعوت',
@@ -166,10 +166,7 @@ export const STRINGS: GameStrings = {
       `شما توسط ${name} دعوت شده‌اید — +1000 امتیاز (۱ موج) به ثبت امتیازهای شما اضافه می‌شود.`,
     referredByUnknownNotice: (code) =>
       `شما با کد دعوت ${code} آمده‌اید — پاداش +1000 امتیاز (۱ موج) پس از ثبت‌نام دعوت‌کننده به ثبت امتیازهای شما اضافه می‌شود.`,
-    referralUsage: (uses, bonusPoints) =>
-      uses === 0
-        ? 'لینک دعوت شما هنوز استفاده نشده است — پس از ثبت امتیاز دوستتان شمارش می‌شود.'
-        : `لینک دعوت شما ${uses} بار استفاده شده است — +${bonusPoints} امتیاز به ثبت امتیازهای جدید شما اضافه می‌شود.`,
+    referralReceived: (bonusPoints) => `امتیاز گرفته شده: ${bonusPoints.toLocaleString('fa-IR')}`,
     referralLockedHint: 'لینک دعوت شما بعد از اولین ثبت امتیاز فعال می‌شود.',
     antiAiNotice: '⚠ استفاده از هوش مصنوعی، بات و ابزارهای خودکار مجاز نیست؛ رفتار بازی شما ذخیره و بررسی می‌شود.',
     botResetWarning: 'بازی به دلیل تشخیص قطعی فعالیت ربات / هوش مصنوعی متوقف و ریست شد. لطفاً بدون اسکریپت یا ابزار خودکار بازی کنید.',
