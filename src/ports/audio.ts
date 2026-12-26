@@ -79,6 +79,25 @@ export class WebAudioSink implements AudioSinkPort {
       initialMuted = false;
     }
     this.muted = initialMuted;
+    // Browsers only start audio inside a user gesture. Unlock (and preload
+    // the tap sample) on the first tap/keypress so later sounds can play.
+    if (typeof window !== 'undefined') {
+      const unlock = () => {
+        const ctx = this.ensureContext();
+        if (ctx) {
+          void ctx.resume().catch(() => {});
+          this.ensureTapSample(ctx);
+        }
+        if (ctx && ctx.state === 'running') {
+          window.removeEventListener('pointerdown', unlock);
+          window.removeEventListener('keydown', unlock);
+          window.removeEventListener('touchend', unlock);
+        }
+      };
+      window.addEventListener('pointerdown', unlock);
+      window.addEventListener('keydown', unlock);
+      window.addEventListener('touchend', unlock);
+    }
   }
 
   private ensureContext(): AudioContext | null {
@@ -91,6 +110,7 @@ export class WebAudioSink implements AudioSinkPort {
       if (!this.ctx || this.ctx.state === 'closed') {
         this.ctx = new Ctor();
         this.buildMasterChain(this.ctx);
+        this.ensureTapSample(this.ctx);
       }
       if (this.ctx.state === 'suspended') {
         void this.ctx.resume().catch(() => {});
