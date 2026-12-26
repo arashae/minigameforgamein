@@ -1,10 +1,11 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { GameConfig, RarityId } from '../config/gameConfig';
 import { computeShopTotal, cycleTime, extraSecondPrice, getAdaptiveDemandInfo } from '../core/economy';
 import type { RunState, ShopState } from '../core/types';
 import { formatDecimal, formatMoney, type GameStrings } from '../ports/locale';
 import { BoltIcon, CanIcon, CheckIcon, CoinIcon, LockIcon, MachineGlyph, MinusIcon, PlusIcon, UnlockIcon } from './icons';
 import { FactoryBackdrop } from './FactoryBackdrop';
+import { ShopTutorial, type ShopTutorialStep } from './ShopTutorial';
 
 interface ShopScreenProps {
   config: GameConfig;
@@ -46,6 +47,21 @@ export function ShopScreen({
   onShopInput,
 }: ShopScreenProps) {
   const headingRef = useRef<HTMLHeadingElement>(null);
+  const [tutStep, setTutStep] = useState<number | null>(() => {
+    try {
+      return localStorage.getItem('tpf-shop-tutorial-done-v1') ? null : 0;
+    } catch {
+      return 0;
+    }
+  });
+  const finishShopTutorial = () => {
+    try {
+      localStorage.setItem('tpf-shop-tutorial-done-v1', '1');
+    } catch {
+      // ignore
+    }
+    setTutStep(null);
+  };
 
   useEffect(() => {
     headingRef.current?.focus({ preventScroll: true });
@@ -78,6 +94,36 @@ export function ShopScreen({
       config,
     ).quota || nextWaveQuota;
 
+  const hasTokenOffer = shop.offers.some((o) => o.type === 'output');
+  const shopTutorialSteps: ShopTutorialStep[] = [
+    {
+      targetId: 'shop-summary',
+      text: 'مدیر، روز تمام شد و رسیدیم فروشگاه! این بالا می‌بینی فردا چقدر وقت داری و چند سفارش باید تحویل بدهی؛ بر اساس همین خرید کن.',
+    },
+    {
+      targetId: 'shop-money',
+      text: 'این پول توست. نکتهٔ مهم: فقط یک ارتقا نخر! تا جایی که پولت اجازه می‌دهد، چند ارتقا را با هم انتخاب کن و یکجا بخر. پولِ خرج‌نشده کارخانه را قوی نمی‌کند.',
+    },
+    {
+      targetId: 'shop-offer-first',
+      text: 'هر کارت یک دستگاه را سریع‌تر می‌کند؛ عدد بزرگ یعنی زمان تولید از چقدر به چقدر می‌رسد. کمیابی کارت قدرت آن را تعیین می‌کند: معمولی +۱ سطح، کمیاب +۲ سطح و افسانه‌ای +۳ سطح. اول کندترین دستگاه را قوی کن!',
+    },
+    ...[
+          {
+            targetId: hasTokenOffer ? 'shop-token' : 'shop-offer-first',
+            text: 'این توکن خروجی است، کمیاب‌ترین خرید فروشگاه! هر توکن به‌تنهایی کاری نمی‌کند؛ اما وقتی ۳ توکن جمع کنی، یک دستگاه را انتخاب می‌کنی تا در هر چرخه به‌جای ۱ محصول، ۲ محصول تولید کند — برای همیشه. یعنی ظرفیت آن دستگاه دو برابر می‌شود، بدون اینکه سریع‌تر شود. اگر دیدی‌اش، از دستش نده!',
+          },
+        ],
+    {
+      targetId: 'shop-time',
+      text: 'با این هم می‌توانی برای همیشه به هر روزت ثانیه اضافه کنی؛ وقت بیشتر یعنی سفارش بیشتر. قیمت هر ثانیهٔ بعدی کمی بیشتر می‌شود.',
+    },
+    {
+      targetId: 'shop-footer',
+      text: 'هرچه خواستی انتخاب کن، بعد دکمهٔ خرید را بزن. اگر کارتی را امروز نمی‌خواهی ولی فردا لازمش داری، با قفل نگهش دار تا در فروشگاه بعدی هم بماند. موفق باشی، مدیر!',
+    },
+  ];
+
   return (
     <section
       dir="rtl"
@@ -99,7 +145,7 @@ export function ShopScreen({
         </header>
 
         {/* Next day summary: time + orders */}
-        <div className="mt-3 grid grid-cols-2 gap-2.5">
+        <div id="shop-summary" className="mt-3 grid grid-cols-2 gap-2.5">
           <div className="flex items-center gap-2.5 rounded-[16px] border border-white/15 bg-white/[0.07] px-3.5 py-2.5 backdrop-blur-sm">
             <svg aria-hidden="true" viewBox="0 0 24 36" className="h-[30px] w-[20px] shrink-0">
               <path d="M2 3h20l-8 15 8 15H2l8-15Z" fill="rgba(255,215,94,0.25)" stroke="#FFD75E" strokeWidth="1.7" strokeLinejoin="round" />
@@ -125,7 +171,7 @@ export function ShopScreen({
         </div>
 
         {/* Player money */}
-        <div className="mt-2.5 flex items-center justify-between gap-3 rounded-[16px] bg-[#FDFDFD] px-4 py-2.5 text-[#292929] shadow-[0_10px_28px_rgba(0,0,0,0.22)]">
+        <div id="shop-money" className="mt-2.5 flex items-center justify-between gap-3 rounded-[16px] bg-[#FDFDFD] px-4 py-2.5 text-[#292929] shadow-[0_10px_28px_rgba(0,0,0,0.22)]">
           <span className="flex items-center gap-2.5">
             <CoinIcon className="h-6 w-6" />
             <span className="text-[11px] font-bold text-[#5C5C5C]">{strings.shop.yourMoney}</span>
@@ -187,6 +233,7 @@ export function ShopScreen({
                 return (
                   <div
                     key={`output-${resolvedSlot}`}
+                    id="shop-token"
                     style={{ animationDelay: `${idx * 0.09}s` }}
                     className={`tpf-shop-card-in flex items-stretch gap-1.5 rounded-[16px] transition-opacity ${
                       selected ? 'opacity-55' : ''
@@ -204,7 +251,7 @@ export function ShopScreen({
                         'border border-transparent'
                       }`}
                     >
-                      <span className="grid h-11 w-11 shrink-0 place-items-center rounded-[12px] bg-[#FFD75E] text-[#573B00]">
+                      <span className="grid h-11 w-11 shrink-0 place-items-center text-[#E8A90C]">
                         <BoltIcon className="h-5 w-5" />
                       </span>
                       <span className="min-w-0 flex-1">
@@ -254,6 +301,7 @@ export function ShopScreen({
               return (
                 <div
                   key={`lvl-${resolvedSlot}-${offer.stationIndex}`}
+                  id={idx === 0 ? 'shop-offer-first' : undefined}
                   style={{ animationDelay: `${idx * 0.09}s` }}
                   className={`tpf-shop-card-in flex items-stretch gap-1.5 rounded-[16px] transition-opacity ${
                     selected ? 'opacity-55' : ''
@@ -271,10 +319,7 @@ export function ShopScreen({
                       'border border-transparent'
                     }`}
                   >
-                    <span
-                      className="grid h-11 w-11 shrink-0 place-items-center rounded-[12px] text-white"
-                      style={{ backgroundColor: station.color }}
-                    >
+                    <span className="grid h-11 w-11 shrink-0 place-items-center" style={{ color: station.color }}>
                       <MachineGlyph art={station.art} className="h-7 w-7" />
                     </span>
 
@@ -292,7 +337,7 @@ export function ShopScreen({
                       </span>
                       <span
                         dir="ltr"
-                        className="mt-0.5 block text-[11px] font-semibold text-[#5C5C5C] tabular-nums"
+                        className="tpf-num mt-1 block text-left text-[19px] font-black leading-none text-[#72001D] tabular-nums"
                       >
                         {formatDecimal(cycleTime(offer.stationIndex, currentLv, config))}s → {formatDecimal(cycleTime(offer.stationIndex, targetLv, config))}s
                       </span>
@@ -322,7 +367,7 @@ export function ShopScreen({
         </div>
 
         {/* Buy time: hourglass + price tag + stepper, minimal text */}
-        <section className="mt-2.5 flex items-center justify-between gap-3 rounded-[16px] bg-[#FDFDFD] px-3.5 py-2.5 text-[#292929] shadow-[0_2px_8px_rgba(0,0,0,0.1)]">
+        <section id="shop-time" className="mt-2.5 flex items-center justify-between gap-3 rounded-[16px] bg-[#FDFDFD] px-3.5 py-2.5 text-[#292929] shadow-[0_2px_8px_rgba(0,0,0,0.1)]">
           <span className="flex items-center gap-2.5">
             <svg key={shop.seconds} aria-hidden="true" viewBox="0 0 24 36" className="tpf-hourglass-flip h-[30px] w-[20px] shrink-0">
               <path d="M2 3h20l-8 15 8 15H2l8-15Z" fill="rgba(232,169,12,0.18)" stroke="#72001D" strokeWidth="1.7" strokeLinejoin="round" />
@@ -382,7 +427,7 @@ export function ShopScreen({
       </div>
 
       {/* Anchored Non-Overlapping Footer */}
-      <footer className="relative z-[1] shrink-0 border-t border-white/15 bg-[#72001D]/90 px-4 pt-3 pb-[calc(env(safe-area-inset-bottom,0px)+14px)] backdrop-blur-md max-[360px]:px-3">
+      <footer id="shop-footer" className="relative z-[1] shrink-0 border-t border-white/15 bg-[#72001D]/90 px-4 pt-3 pb-[calc(env(safe-area-inset-bottom,0px)+14px)] backdrop-blur-md max-[360px]:px-3">
         <div className="grid gap-2">
           <button
             type="button"
@@ -409,6 +454,16 @@ export function ShopScreen({
           </button>
         </div>
       </footer>
+      {tutStep !== null && (
+        <ShopTutorial
+          steps={shopTutorialSteps}
+          stepIndex={tutStep}
+          onNext={() =>
+            tutStep >= shopTutorialSteps.length - 1 ? finishShopTutorial() : setTutStep(tutStep + 1)
+          }
+          onSkip={finishShopTutorial}
+        />
+      )}
     </section>
   );
 }
