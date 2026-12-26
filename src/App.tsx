@@ -245,12 +245,12 @@ function WaveEndPopup({
         );
       }
     }
-    const dur = reduced ? 0 : 2300 + chipN * 160;
+    const dur = reduced ? 0 : 1500 + chipN * 140;
     const start = performance.now();
     let raf = 0;
     const step = (now: number) => {
       const progress = dur === 0 ? 1 : Math.min(1, (now - start) / dur);
-      const eased = Math.pow(progress, 2.2); // slow start, gradually speeds up
+      const eased = 1 - Math.pow(1 - progress, 3);
             setMoneyCount(Math.round(popup.earned * eased));
       if (progress < 1) {
         raf = requestAnimationFrame(step);
