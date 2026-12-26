@@ -34,6 +34,7 @@ import { WebAudioSink } from './ports/audio';
 import { BrowserClock } from './ports/clock';
 import { browserHaptics } from './ports/haptics';
 import { formatMoney, STRINGS } from './ports/locale';
+import { BoltIcon } from './ui/icons';
 import { createSessionRng } from './ports/rng';
 import {
   captureReferredByFromUrl,
@@ -1564,7 +1565,7 @@ export default function App() {
             <div className="fixed inset-0 z-50 grid place-items-center bg-black/65 p-4" dir="rtl">
               <div className="w-full max-w-[340px] rounded-[20px] bg-[#FDFDFD] p-5 text-center text-[#292929] shadow-2xl">
                 <div className="mx-auto mb-2.5 grid h-12 w-12 place-items-center rounded-full bg-[#FFD75E] text-[24px] font-black text-[#72001D]">
-                  {alertPopup.kind === 'unlock' ? '⚡' : '!'}
+                  {alertPopup.kind === 'unlock' ? <BoltIcon className="h-6 w-6" /> : '!'}
                 </div>
                 {alertPopup.kind === 'unlock' ? (
                   <>

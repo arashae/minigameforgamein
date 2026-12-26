@@ -3,7 +3,7 @@ import type { GameConfig, RarityId } from '../config/gameConfig';
 import { computeShopTotal, cycleTime, extraSecondPrice, getAdaptiveDemandInfo } from '../core/economy';
 import type { RunState, ShopState } from '../core/types';
 import { formatDecimal, formatMoney, type GameStrings } from '../ports/locale';
-import { BoltIcon, CheckIcon, MachineGlyph, MinusIcon, PlusIcon } from './icons';
+import { BoltIcon, CheckIcon, LockIcon, MachineGlyph, MinusIcon, PlusIcon, UnlockIcon } from './icons';
 
 interface ShopScreenProps {
   config: GameConfig;
@@ -168,7 +168,7 @@ export function ShopScreen({
                       : 'border-[#E3C7CE] bg-[#FDFDFD] text-[#72001D]'
                   }`}
                 >
-                  {isOfferLocked ? '🔒' : '🔓'}
+                  {isOfferLocked ? <LockIcon className="h-5 w-5" /> : <UnlockIcon className="h-5 w-5" />}
                 </button>
               );
 

@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import type { StationArtId } from '../config/gameConfig';
 
 interface IconProps {
@@ -21,6 +22,85 @@ export function BoltIcon({ className = 'w-[18px] h-[18px]' }: IconProps) {
   return (
     <svg viewBox="0 0 24 24" fill="currentColor" className={`shrink-0 ${className}`} aria-hidden="true">
       <path d="M13 2 3 14h8l-1 8 11-13h-8Z" />
+    </svg>
+  );
+}
+
+
+// Theme-matched SVG icons (replace device-dependent emoji glyphs).
+function strokeIcon(className: string, children: ReactNode) {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={2}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      className={`shrink-0 ${className}`}
+      aria-hidden="true"
+    >
+      {children}
+    </svg>
+  );
+}
+
+export function PauseIcon({ className = 'w-[18px] h-[18px]' }: IconProps) {
+  return (
+    <svg viewBox="0 0 24 24" fill="currentColor" className={`shrink-0 ${className}`} aria-hidden="true">
+      <rect x="6" y="4" width="4" height="16" rx="1.2" />
+      <rect x="14" y="4" width="4" height="16" rx="1.2" />
+    </svg>
+  );
+}
+
+export function LockIcon({ className = 'w-[18px] h-[18px]' }: IconProps) {
+  return strokeIcon(className, (
+    <>
+      <rect x="5" y="11" width="14" height="9" rx="2" fill="currentColor" stroke="none" />
+      <path d="M8 11V8a4 4 0 0 1 8 0v3" />
+      <circle cx="12" cy="15.5" r="1.6" fill="#FDFDFD" stroke="none" />
+    </>
+  ));
+}
+
+export function UnlockIcon({ className = 'w-[18px] h-[18px]' }: IconProps) {
+  return strokeIcon(className, (
+    <>
+      <rect x="5" y="11" width="14" height="9" rx="2" />
+      <path d="M8 11V8a4 4 0 0 1 7.7-1.4" />
+      <circle cx="12" cy="15.5" r="1.6" fill="currentColor" stroke="none" />
+    </>
+  ));
+}
+
+export function SunIcon({ className = 'w-[18px] h-[18px]' }: IconProps) {
+  return strokeIcon(className, (
+    <>
+      <circle cx="12" cy="12" r="4" fill="currentColor" stroke="none" />
+      <path d="M12 2.5v2.4M12 19.1v2.4M2.5 12h2.4M19.1 12h2.4M5 5l1.7 1.7M17.3 17.3 19 19M19 5l-1.7 1.7M6.7 17.3 5 19" />
+    </>
+  ));
+}
+
+export function CoinIcon({ className = 'w-[18px] h-[18px]' }: IconProps) {
+  return (
+    <svg viewBox="0 0 24 24" className={`shrink-0 ${className}`} aria-hidden="true">
+      <circle cx="12" cy="12" r="9" fill="#FFD75E" stroke="#E8A90C" strokeWidth="1.6" />
+      <circle cx="12" cy="12" r="5.6" fill="none" stroke="#E8A90C" strokeWidth="1.4" />
+      <path d="M12 8.6v6.8M9.8 10.2c.5-.7 3.9-.7 4.4.2.4.8-.3 1.4-2.2 1.6-1.9.2-2.6.8-2.2 1.6.5.9 3.9.9 4.4.2" fill="none" stroke="#B45309" strokeWidth="1.4" strokeLinecap="round" />
+    </svg>
+  );
+}
+
+export function CanIcon({ className = 'w-[18px] h-[18px]' }: IconProps) {
+  return (
+    <svg viewBox="0 0 24 24" className={`shrink-0 ${className}`} aria-hidden="true">
+      <rect x="6" y="3.5" width="12" height="17" rx="2" fill="#C50032" />
+      <rect x="6" y="3.5" width="12" height="3" rx="1.5" fill="#E4CBD2" />
+      <rect x="6" y="17.5" width="12" height="3" rx="1.5" fill="#8F0023" />
+      <circle cx="12" cy="12" r="3" fill="#FDFDFD" />
+      <path d="M12 9.4c.2-.8 1-1.3 1.8-1.3-.1.9-.7 1.5-1.8 1.3Z" fill="#2E7D32" />
     </svg>
   );
 }
