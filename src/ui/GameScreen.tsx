@@ -422,7 +422,7 @@ export const GameScreen = forwardRef<GameScreenHandle, GameScreenProps>(function
           </b>
         </div>
 
-        <div className="min-w-0 rounded-[13px] border border-[#E3C7CE] bg-[#FDFDFD] px-2.5 py-1.5 shadow-[0_1px_4px_rgba(114,0,29,0.06)] max-[360px]:px-1.5">
+        <div id="hud-money-card" className="min-w-0 rounded-[13px] border border-[#E3C7CE] bg-[#FDFDFD] px-2.5 py-1.5 shadow-[0_1px_4px_rgba(114,0,29,0.06)] max-[360px]:px-1.5">
           <span className="block truncate text-[9px] font-bold uppercase text-[#5C5C5C]">
             {strings.game.money}
           </span>
@@ -696,7 +696,7 @@ export const GameScreen = forwardRef<GameScreenHandle, GameScreenProps>(function
       </div>
 
       {/* Display-Only Charge Hub */}
-      <div className="relative z-[1] mt-1 grid justify-items-center">
+      <div id="oc-hub" className="relative z-[1] mt-1 grid justify-items-center">
         <div
           aria-hidden="true"
           className="grid h-[124px] w-[124px] place-items-center rounded-full border-2 border-dashed border-[#E3C7CE] bg-white/40"

@@ -6,6 +6,7 @@ interface TutorialOverlayProps {
   active: boolean;
   stepIndex: number;
   onNext: () => void;
+  onSkip: () => void;
 }
 
 interface HighlightBox {
@@ -15,11 +16,18 @@ interface HighlightBox {
   height: number;
 }
 
+/**
+ * Spotlight tutorial for the interactive tutorial wave.
+ * - `next` / `finish` steps pause the game behind a dimmed popup.
+ * - `watch` / `action` steps keep the game running and clickable; the
+ *   card floats at the bottom and only the spotlight marks the target.
+ */
 export function TutorialOverlay({
   strings,
   active,
   stepIndex,
   onNext,
+  onSkip,
 }: TutorialOverlayProps) {
   const [box, setBox] = useState<HighlightBox | null>(null);
   const steps = strings.tutorial.steps;
@@ -51,10 +59,12 @@ export function TutorialOverlay({
   useEffect(() => {
     if (!active) return;
     const rafId = requestAnimationFrame(measureTarget);
+    const intervalId = window.setInterval(measureTarget, 500);
     window.addEventListener('resize', measureTarget);
     window.addEventListener('scroll', measureTarget, true);
     return () => {
       cancelAnimationFrame(rafId);
+      window.clearInterval(intervalId);
       window.removeEventListener('resize', measureTarget);
       window.removeEventListener('scroll', measureTarget, true);
     };
@@ -65,18 +75,24 @@ export function TutorialOverlay({
   }
 
   const isLast = stepIndex === steps.length - 1;
+  const interactive = step.kind === 'watch' || step.kind === 'action';
 
   return (
     <div
       role="dialog"
-      aria-modal="true"
+      aria-modal={!interactive}
       aria-label={strings.tutorial.stepCounter(stepIndex + 1, steps.length)}
-      className="fixed inset-0 z-50 flex flex-col items-center justify-end bg-[rgba(10,6,10,0.72)] px-4 pt-4 pb-[max(16px,env(safe-area-inset-bottom))] transition-opacity duration-200"
+      dir="rtl"
+      className={`fixed inset-0 z-50 flex flex-col items-center justify-end px-4 pt-4 pb-[max(16px,env(safe-area-inset-bottom))] transition-opacity duration-200 ${
+        interactive ? 'pointer-events-none' : 'bg-[rgba(10,6,10,0.72)]'
+      }`}
     >
       {box && (
         <div
           aria-hidden="true"
-          className="pointer-events-none fixed z-[51] rounded-[12px] border-[3px] border-[#FFD75E] bg-white/[0.06]"
+          className={`pointer-events-none fixed z-[51] rounded-[12px] border-[3px] border-[#FFD75E] bg-white/[0.06] ${
+            step.kind === 'action' ? 'animate-pulse' : ''
+          }`}
           style={{
             left: `${box.left}px`,
             top: `${box.top}px`,
@@ -87,8 +103,7 @@ export function TutorialOverlay({
         />
       )}
 
-      <div className="relative z-[52] w-full max-w-[330px] rounded-2xl border-[1.5px] border-[#72001D] bg-[#FDFDFD] px-5 py-4 text-center text-[#292929] shadow-[0_12px_36px_rgba(0,0,0,0.42)]">
-        {/* Visual step indicator dots (1-5) */}
+      <div className="pointer-events-auto relative z-[52] w-full max-w-[330px] rounded-2xl border-[1.5px] border-[#72001D] bg-[#FDFDFD] px-5 py-4 text-center text-[#292929] shadow-[0_12px_36px_rgba(0,0,0,0.42)]">
         <div className="mb-2.5 flex items-center justify-center gap-1.5" aria-hidden="true">
           {steps.map((_, idx) => {
             const isCurrent = idx === stepIndex;
@@ -112,13 +127,26 @@ export function TutorialOverlay({
           {strings.tutorial.stepCounter(stepIndex + 1, steps.length)}
         </h3>
         <p className="mb-4 text-[13px] leading-relaxed text-[#292929]">{step.text}</p>
-        <button
-          type="button"
-          onClick={onNext}
-          className="w-full min-h-[46px] rounded-full bg-[#C50032] text-[#FFFFFF] text-[14px] font-extrabold uppercase shadow-[0_4px_12px_rgba(197,0,50,0.28)] transition-transform active:scale-[0.98]"
-        >
-          {isLast ? strings.tutorial.startPlaying : strings.tutorial.next}
-        </button>
+
+        {(step.kind === 'next' || step.kind === 'finish') && (
+          <button
+            type="button"
+            onClick={onNext}
+            className="w-full min-h-[46px] rounded-full bg-[#C50032] text-[#FFFFFF] text-[14px] font-extrabold shadow-[0_4px_12px_rgba(197,0,50,0.28)] transition-transform active:scale-[0.98]"
+          >
+            {isLast ? strings.tutorial.startPlaying : strings.tutorial.next}
+          </button>
+        )}
+
+        {!isLast && (
+          <button
+            type="button"
+            onClick={onSkip}
+            className="mt-2.5 text-[11.5px] font-bold text-[#5C5C5C] underline-offset-2 hover:underline"
+          >
+            {strings.tutorial.skip}
+          </button>
+        )}
       </div>
     </div>
   );

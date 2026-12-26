@@ -91,6 +91,9 @@ interface WaveEndPopupState {
 }
 
 const BREAKDOWN_SEEN_KEY = 'tpf-breakdown-seen-v1';
+const TUTORIAL_DONE_KEY = 'tpf-tutorial-done-v1';
+// Scripted tutorial-wave steps (see strings.tutorial.steps)
+const TUT_STEP = { watchDelivery: 2, placeOc: 5, removeOc: 6, freePlay: 7, repair: 8, finish: 10 } as const;
 
 interface GameOverSummary {
   finalScore: number;
@@ -315,8 +318,15 @@ export default function App() {
   const [shop, setShop] = useState<ShopState | null>(null);
   const [shopLocked, setShopLocked] = useState(false);
   const [shopWaveDelivered, setShopWaveDelivered] = useState({ delivered: 0, quota: 0 });
-  const [tutorialActive, setTutorialActive] = useState(false);
+  const [tutorialMode, setTutorialMode] = useState(false);
   const [tutorialStep, setTutorialStep] = useState(0);
+  const tutorialStepKind = strings.tutorial.steps[tutorialStep]?.kind;
+  const tutorialPaused =
+    tutorialMode &&
+    (tutorialStepKind === 'next' ||
+      tutorialStepKind === 'finish' ||
+      tutorialStep === TUT_STEP.placeOc ||
+      tutorialStep === TUT_STEP.removeOc);
   const [muted, setMuted] = useState<boolean>(() => audioRef.current?.isMuted() ?? false);
   const [liveStatus, setLiveStatus] = useState('');
   const [floatingFx, setFloatingFx] = useState<FloatingFeedback[]>([]);
@@ -652,7 +662,7 @@ export default function App() {
     const clock = clockRef.current;
     if (!clock) return;
 
-    if (screen !== 'game' || tutorialActive || paused || alertPopup !== null || waveEndPopup !== null) {
+    if (screen !== 'game' || tutorialPaused || paused || alertPopup !== null || waveEndPopup !== null) {
       clock.stop();
       return;
     }
@@ -723,6 +733,29 @@ export default function App() {
 
       gameScreenRef.current?.syncFrame(activeRun, activeWave);
 
+      if (tutorialMode) {
+        if (tutorialStep === TUT_STEP.watchDelivery && activeWave.delivered >= 1) {
+          setTutorialStep(TUT_STEP.watchDelivery + 1);
+          return;
+        }
+        if (tutorialStep === TUT_STEP.freePlay && activeWave.delivered >= activeWave.quota) {
+          // Scripted breakdown so the player learns tap-to-repair.
+          activeWave.breakdowns = [
+            { stationIndex: 2, triggerIn: 0, active: true, repair: 0 },
+          ];
+          audioRef.current?.startAlarm();
+          syncHudSnapshot(activeRun, activeWave);
+          setTutorialStep(TUT_STEP.repair);
+          return;
+        }
+        if (result.waveEnded) {
+          clock.stop();
+          audioRef.current?.stopAlarm();
+          setTutorialStep(TUT_STEP.finish);
+        }
+        return;
+      }
+
       if (result.waveEnded) {
         handleWaveEnd(activeRun, activeWave);
       }
@@ -731,11 +764,11 @@ export default function App() {
     return () => {
       clock.stop();
     };
-  }, [alertPopup, config, handleWaveEnd, paused, screen, spawnFx, syncHudSnapshot, tutorialActive, waveEndPopup]);
+  }, [alertPopup, config, handleWaveEnd, paused, screen, spawnFx, syncHudSnapshot, tutorialMode, tutorialPaused, tutorialStep, waveEndPopup]);
 
 
   const startWaveForRun = useCallback(
-    (run: RunState, openTutorial: boolean) => {
+    (run: RunState) => {
       const adaptive = getAdaptiveDemandInfo(
         run.wave,
         run.levels,
@@ -759,20 +792,13 @@ export default function App() {
       setLiveStatus('');
       syncHudSnapshot(run, wave);
       navigateTo('game');
-      if (openTutorial) {
-        setTutorialStep(0);
-        setTutorialActive(true);
-        setAlertPopup(null);
+      const curSlots = overclockSlots(run.wave);
+      const prevSlots = run.wave > 1 ? overclockSlots(run.wave - 1) : curSlots;
+      if (curSlots > prevSlots) {
+        audioRef.current?.playFanfare();
+        setAlertPopup({ kind: 'unlock', wave: run.wave, slots: curSlots });
       } else {
-        setTutorialActive(false);
-        const curSlots = overclockSlots(run.wave);
-        const prevSlots = run.wave > 1 ? overclockSlots(run.wave - 1) : curSlots;
-        if (curSlots > prevSlots) {
-          audioRef.current?.playFanfare();
-          setAlertPopup({ kind: 'unlock', wave: run.wave, slots: curSlots });
-        } else {
-          setAlertPopup(null);
-        }
+        setAlertPopup(null);
       }
       requestAnimationFrame(() => {
         if (runRef.current && waveRef.current) {
@@ -782,6 +808,59 @@ export default function App() {
     },
     [clearAllFx, config, demandModel, navigateTo, syncHudSnapshot],
   );
+
+  const startRealRun = useCallback(() => {
+    resetInputTelemetry();
+    rngRef.current = createSessionRng();
+    const run = createRunState(config);
+    runTokenRef.current = null;
+    const tokP = startServerRun();
+    runTokenPromiseRef.current = tokP;
+    void tokP.then((tok) => { if (runTokenPromiseRef.current === tokP) runTokenRef.current = tok; });
+    startWaveForRun(run);
+  }, [config, startWaveForRun]);
+
+  // Interactive tutorial wave: easy quota, generous time, scripted steps.
+  // It never touches score submission; finishing hands off to a real run.
+  const startTutorialWave = useCallback(() => {
+    rngRef.current = createSessionRng();
+    const run = createRunState(config);
+    const wave = createWaveState(run, 3, config, rngRef.current, false);
+    wave.duration = 60;
+    wave.timeLeft = 60;
+    runRef.current = run;
+    waveRef.current = wave;
+    accumulatorRef.current = 0;
+    lastClockTickSecRef.current = 6;
+    audioRef.current?.stopAlarm();
+    setPaused(false);
+    setAlertPopup(null);
+    setWaveEndPopup(null);
+    pendingWaveEndRef.current = null;
+    clearAllFx();
+    setLiveStatus('');
+    syncHudSnapshot(run, wave);
+    setTutorialStep(0);
+    setTutorialMode(true);
+    navigateTo('game');
+    requestAnimationFrame(() => {
+      if (runRef.current && waveRef.current) {
+        gameScreenRef.current?.syncFrame(runRef.current, waveRef.current);
+      }
+    });
+  }, [clearAllFx, config, navigateTo, syncHudSnapshot]);
+
+  const finishTutorial = useCallback(() => {
+    try {
+      localStorage.setItem(TUTORIAL_DONE_KEY, '1');
+    } catch {
+      // storage unavailable: tutorial will simply replay next time
+    }
+    audioRef.current?.stopAlarm();
+    setTutorialMode(false);
+    setTutorialStep(0);
+    startRealRun();
+  }, [startRealRun]);
 
   const handlePlay = useCallback(() => {
     setBotResetWarning(false);
@@ -795,13 +874,18 @@ export default function App() {
       playerProfileRef.current.phone,
     );
     if (savedProfile.valid) getOrCreateReferralCode(savedProfile.sanitized.phone);
-    const run = createRunState(config);
-    runTokenRef.current = null;
-    const tokP = startServerRun();
-    runTokenPromiseRef.current = tokP;
-    void tokP.then((tok) => { if (runTokenPromiseRef.current === tokP) runTokenRef.current = tok; });
-    startWaveForRun(run, true);
-  }, [config, navigateTo, startWaveForRun]);
+    let tutorialDone = false;
+    try {
+      tutorialDone = Boolean(localStorage.getItem(TUTORIAL_DONE_KEY));
+    } catch {
+      tutorialDone = false;
+    }
+    if (!tutorialDone) {
+      startTutorialWave();
+      return;
+    }
+    startRealRun();
+  }, [navigateTo, startRealRun, startTutorialWave]);
 
   const handleRetrySubmit = useCallback(() => {
     const last = lastSubmitRef.current;
@@ -850,23 +934,30 @@ export default function App() {
   );
 
   const handleOpenTutorialInGame = useCallback(() => {
-    setTutorialStep(0);
-    setTutorialActive(true);
-  }, []);
+    startTutorialWave();
+  }, [startTutorialWave]);
 
   const handleTutorialNext = useCallback(() => {
-    setTutorialStep((prev) => {
-      if (prev + 1 >= stringsRef.current.tutorial.steps.length) {
-        setTutorialActive(false);
-        return 0;
-      }
-      return prev + 1;
-    });
-  }, []);
+    if (tutorialStep >= TUT_STEP.finish) {
+      finishTutorial();
+      return;
+    }
+    setTutorialStep((prev) => prev + 1);
+  }, [finishTutorial, tutorialStep]);
 
   const handleToggleStation = useCallback(
     (index: StationIndex, isTrusted: boolean) => {
-      if (screen !== 'game' || tutorialActive || paused || alertPopup !== null || waveEndPopup !== null) return;
+      if (screen !== 'game' || paused || alertPopup !== null || waveEndPopup !== null) return;
+      if (tutorialMode) {
+        // Only the scripted target station responds during action steps;
+        // free play (watch) allows any overclock.
+        const allowed =
+          (tutorialStep === TUT_STEP.placeOc && index === 1) ||
+          (tutorialStep === TUT_STEP.removeOc && index === 1) ||
+          (tutorialStep === TUT_STEP.repair && index === 2) ||
+          tutorialStep === TUT_STEP.freePlay;
+        if (!allowed) return;
+      }
       const run = runRef.current;
       const wave = waveRef.current;
       if (!run || !wave) return;
@@ -884,6 +975,9 @@ export default function App() {
           setLiveStatus(
             `${stringsRef.current.stations[index]} تعمیر شد و دوباره فعال است.`,
           );
+          if (tutorialMode && tutorialStep === TUT_STEP.repair) {
+            setTutorialStep(TUT_STEP.repair + 1);
+          }
         } else {
           audioRef.current?.playRepairTap(rep.repairPct);
           browserHaptics.tap();
@@ -918,8 +1012,15 @@ export default function App() {
       }
 
       syncHudSnapshot(run, wave);
+      if (tutorialMode && index === 1) {
+        if (tutorialStep === TUT_STEP.placeOc && run.overclocks.has(1)) {
+          setTutorialStep(TUT_STEP.removeOc);
+        } else if (tutorialStep === TUT_STEP.removeOc && !run.overclocks.has(1)) {
+          setTutorialStep(TUT_STEP.freePlay);
+        }
+      }
     },
-    [alertPopup, paused, recordHumanInput, screen, spawnFx, syncHudSnapshot, tutorialActive, waveEndPopup],
+    [alertPopup, paused, recordHumanInput, screen, spawnFx, syncHudSnapshot, tutorialMode, tutorialStep, waveEndPopup],
   );
 
   const handleToggleMute = useCallback(() => {
@@ -932,13 +1033,14 @@ export default function App() {
   }, []);
 
   const handleTogglePause = useCallback(() => {
-    if (screen !== 'game' || tutorialActive || alertPopup !== null || waveEndPopup !== null) return;
+    if (screen !== 'game' || tutorialMode || alertPopup !== null || waveEndPopup !== null) return;
     setPaused((p) => !p);
-  }, [alertPopup, screen, tutorialActive, waveEndPopup]);
+  }, [alertPopup, screen, tutorialMode, waveEndPopup]);
 
   const handleLeaveToHome = useCallback(() => {
     clockRef.current?.stop();
     audioRef.current?.stopAlarm();
+    setTutorialMode(false);
     setPaused(false);
     setAlertPopup(null);
     setWaveEndPopup(null);
@@ -1014,7 +1116,7 @@ export default function App() {
       return;
     }
     setShop(null);
-    startWaveForRun(nextRun, false);
+    startWaveForRun(nextRun);
   }, [config, shop, shopLocked, startWaveForRun]);
 
   const handleChooseOutputStation = useCallback(
@@ -1030,7 +1132,7 @@ export default function App() {
       }
       setOutputChoiceOpen(false);
       setShop(null);
-      startWaveForRun(updated, false);
+      startWaveForRun(updated);
     },
     [startWaveForRun],
   );
@@ -1039,7 +1141,7 @@ export default function App() {
     if (shopLocked || !runRef.current) return;
     const nextRun = skipShop(runRef.current);
     setShop(null);
-    startWaveForRun(nextRun, false);
+    startWaveForRun(nextRun);
   }, [shopLocked, startWaveForRun]);
 
   const activeRun = runRef.current;
@@ -1088,7 +1190,7 @@ export default function App() {
             muted={muted}
             liveStatus={liveStatus}
             floatingFx={floatingFx}
-            tutorialActive={tutorialActive || paused || alertPopup !== null || waveEndPopup !== null}
+            tutorialActive={tutorialPaused || paused || alertPopup !== null || waveEndPopup !== null}
             onToggleStation={handleToggleStation}
             onToggleMute={handleToggleMute}
             onTogglePause={handleTogglePause}
@@ -1097,9 +1199,10 @@ export default function App() {
           />
           <TutorialOverlay
             strings={strings}
-            active={tutorialActive}
+            active={tutorialMode}
             stepIndex={tutorialStep}
             onNext={handleTutorialNext}
+            onSkip={finishTutorial}
           />
 
           {/* Pause Menu (Classic Maroon Theme) */}

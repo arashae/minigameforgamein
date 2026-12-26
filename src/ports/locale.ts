@@ -2,7 +2,9 @@ import type { RarityId } from '../config/gameConfig';
 import type { StationIndex } from '../core/types';
 
 export interface TutorialStepCopy {
-  readonly targetId: 'hud-orders-card' | 'factory-board' | 'buffer-row-0' | 'station-0';
+  readonly targetId: string;
+  /** next: paused popup · watch: game runs, auto-advance · action: player must tap the target · finish: last popup */
+  readonly kind: 'next' | 'watch' | 'action' | 'finish';
   readonly text: string;
 }
 
@@ -57,6 +59,7 @@ export interface GameStrings {
   readonly tutorial: {
     readonly stepCounter: (current: number, total: number) => string;
     readonly next: string;
+    readonly skip: string;
     readonly startPlaying: string;
     readonly steps: readonly TutorialStepCopy[];
   };
@@ -200,27 +203,63 @@ export const STRINGS: GameStrings = {
   tutorial: {
     stepCounter: (current: number, total: number) => `گام ${current} از ${total}`,
     next: 'بعدی',
-    startPlaying: 'شروع بازی',
+    skip: 'رد کردن آموزش',
+    startPlaying: 'شروع بازی واقعی',
     steps: [
       {
         targetId: 'hud-orders-card',
-        text: 'این هدف سفارش‌های شماست. پیش از پایان زمان، حداقل این تعداد قوطی تحویل دهید.',
+        kind: 'next',
+        text: 'هدف هر موج: قبل از پایان زمان، به تعداد سفارش قوطی تحویل بده.',
       },
       {
         targetId: 'factory-board',
-        text: 'ایستگاه‌ها قوطی‌ها را به ترتیب پردازش می‌کنند: تأمین ← فرآوری ← بسته‌بندی ← ارسال.',
+        kind: 'next',
+        text: 'خط تولید خودکار است: تأمین ← فرآوری ← بسته‌بندی ← ارسال.',
+      },
+      {
+        targetId: 'factory-board',
+        kind: 'watch',
+        text: 'تماشا کن؛ اولین قوطی که تحویل شود ادامه می‌دهیم…',
+      },
+      {
+        targetId: 'hud-money-card',
+        kind: 'next',
+        text: 'هر قوطی پول می‌آورد. بالاتر از هدف، پولش بیشتر است.',
       },
       {
         targetId: 'buffer-row-0',
-        text: 'نقطه‌های بالای ایستگاه‌ها بافر هستند و تا ۵ کالا نگه می‌دارند تا ایستگاه سریع‌تر منتظر ایستگاه کندتر نماند.',
+        kind: 'next',
+        text: 'نقطه‌ها بافرند؛ تا ۵ کالا نگه می‌دارند تا خط نخوابد.',
       },
       {
-        targetId: 'station-0',
-        text: 'روی هر ایستگاه بزنید تا سرعتش دو برابر شود و یک شارژ اورکلاک ⚡ مصرف کند.',
+        targetId: 'station-1',
+        kind: 'action',
+        text: 'نوبت توست! روی «فرآوری» بزن تا اورکلاک ⚡ شود؛ سرعتش دوبرابر می‌شود.',
       },
       {
-        targetId: 'station-0',
-        text: 'دوباره روی همان ایستگاه بزنید تا اورکلاک برداشته شود و شارژ آزاد گردد.',
+        targetId: 'station-1',
+        kind: 'action',
+        text: 'آفرین! دوباره رویش بزن تا اورکلاک برداشته و شارژ آزاد شود.',
+      },
+      {
+        targetId: 'oc-hub',
+        kind: 'watch',
+        text: 'حالا خودت مدیریت کن: اورکلاک را روی کندترین ایستگاه بگذار و هدف را کامل کن.',
+      },
+      {
+        targetId: 'station-2',
+        kind: 'action',
+        text: '«بسته‌بندی» خراب شد! چند بار رویش بزن تا تعمیر شود.',
+      },
+      {
+        targetId: 'hud-money-card',
+        kind: 'next',
+        text: 'بین موج‌ها با پولت ارتقا می‌خری؛ اول گلوگاه را قوی کن.',
+      },
+      {
+        targetId: 'hud-orders-card',
+        kind: 'finish',
+        text: 'تمام شد! موج واقعی از حالا شروع می‌شود. موفق باشی!',
       },
     ],
   },
