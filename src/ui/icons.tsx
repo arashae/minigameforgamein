@@ -105,6 +105,31 @@ export function CanIcon({ className = 'w-[18px] h-[18px]' }: IconProps) {
   );
 }
 
+
+export function PlayIcon({ className = 'w-[18px] h-[18px]' }: IconProps) {
+  return (
+    <svg viewBox="0 0 24 24" fill="currentColor" className={`shrink-0 ${className}`} aria-hidden="true">
+      <path d="M7 4.5v15c0 .8.9 1.3 1.6.9l12-7.5c.6-.4.6-1.4 0-1.8l-12-7.5c-.7-.4-1.6.1-1.6.9Z" />
+    </svg>
+  );
+}
+
+export function HomeIcon({ className = 'w-[18px] h-[18px]' }: IconProps) {
+  return strokeIcon(className, (
+    <>
+      <path d="M4 11.5 12 4l8 7.5" />
+      <path d="M6.5 10v9.5h11V10" />
+      <path d="M10 19.5v-5h4v5" />
+    </>
+  ));
+}
+
+export function WrenchIcon({ className = 'w-[18px] h-[18px]' }: IconProps) {
+  return strokeIcon(className, (
+    <path d="M14.5 6.5a4 4 0 0 1 5.2-3.8l-2.9 2.9 1.4 2.4 3.2-.8a4 4 0 0 1-5.3 4.6L7 20.8a2 2 0 0 1-2.8-2.8l9-9a4 4 0 0 1 1.3-2.5Z" />
+  ));
+}
+
 export function SoundIcon({ className = 'w-[18px] h-[18px]' }: IconProps) {
   return (
     <svg
