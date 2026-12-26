@@ -176,7 +176,8 @@ export function ShopScreen({
                 return (
                   <div
                     key={`output-${resolvedSlot}`}
-                    className={`flex items-stretch gap-1.5 rounded-[16px] ${
+                    style={{ animationDelay: `${idx * 0.09}s` }}
+                    className={`tpf-shop-card-in flex items-stretch gap-1.5 rounded-[16px] ${
                       selected ? 'ring-[2.5px] ring-[#FFD75E]' : ''
                     }`}
                   >
@@ -242,7 +243,8 @@ export function ShopScreen({
               return (
                 <div
                   key={`lvl-${resolvedSlot}-${offer.stationIndex}`}
-                  className={`flex items-stretch gap-1.5 rounded-[16px] ${
+                  style={{ animationDelay: `${idx * 0.09}s` }}
+                  className={`tpf-shop-card-in flex items-stretch gap-1.5 rounded-[16px] ${
                     selected ? 'ring-[2.5px] ring-[#FFD75E]' : ''
                   }`}
                 >

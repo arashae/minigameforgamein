@@ -389,3 +389,93 @@ html[dir="rtl"] .tpf-unlock-bar {
 .tpf-lose-card {
   animation: tpf-win-card-in 0.45s ease-out both, tpf-lose-shake 0.45s ease-in-out 0.35s both;
 }
+
+/* Gameplay polish animations */
+@keyframes tpf-hud-bump {
+  0% { transform: scale(1); }
+  35% { transform: scale(1.22); }
+  100% { transform: scale(1); }
+}
+.tpf-hud-bump {
+  animation: tpf-hud-bump 0.38s cubic-bezier(0.22, 1.4, 0.36, 1) both;
+  transform-origin: left center;
+}
+@keyframes tpf-goal-pop {
+  0% { transform: scale(1); box-shadow: 0 0 0 0 rgba(76, 175, 80, 0.55); }
+  45% { transform: scale(1.07); box-shadow: 0 0 0 7px rgba(76, 175, 80, 0.25); }
+  100% { transform: scale(1); box-shadow: 0 0 0 0 rgba(76, 175, 80, 0); }
+}
+.tpf-goal-pop {
+  animation: tpf-goal-pop 0.65s cubic-bezier(0.22, 1.4, 0.36, 1) both;
+}
+@keyframes tpf-station-pop {
+  0% { transform: scale(0.88); }
+  55% { transform: scale(1.09); }
+  100% { transform: scale(1); }
+}
+.tpf-station-pop {
+  animation: tpf-station-pop 0.42s cubic-bezier(0.22, 1.4, 0.36, 1) both;
+}
+@keyframes tpf-station-in {
+  from { opacity: 0; transform: translateY(16px) scale(0.9); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+.tpf-station-in {
+  animation: tpf-station-in 0.5s cubic-bezier(0.22, 1.4, 0.36, 1) both;
+}
+@keyframes tpf-broken-wiggle {
+  0%, 100% { transform: rotate(0deg); }
+  25% { transform: rotate(-2.4deg); }
+  75% { transform: rotate(2.4deg); }
+}
+.tpf-broken-wiggle {
+  animation: tpf-broken-wiggle 0.5s ease-in-out infinite;
+}
+@keyframes tpf-badge-pulse {
+  0%, 100% { transform: scale(1); box-shadow: 0 0 0 0 rgba(185, 28, 28, 0.5); }
+  50% { transform: scale(1.14); box-shadow: 0 0 0 6px rgba(185, 28, 28, 0); }
+}
+.tpf-badge-pulse {
+  animation: tpf-badge-pulse 0.9s ease-in-out infinite;
+}
+@keyframes tpf-chevron-flow {
+  0%, 100% { opacity: 0.35; }
+  50% { opacity: 1; }
+}
+.tpf-chevron-flow {
+  animation: tpf-chevron-flow 1.6s ease-in-out infinite;
+}
+.tpf-buffer-dot {
+  transition: background-color 0.25s ease, border-color 0.25s ease, transform 0.25s cubic-bezier(0.22, 1.4, 0.36, 1);
+}
+@keyframes tpf-bolt-pop {
+  0% { transform: scale(0.4); opacity: 0; }
+  65% { transform: scale(1.18); opacity: 1; }
+  100% { transform: scale(1); opacity: 1; }
+}
+.tpf-bolt-pop {
+  animation: tpf-bolt-pop 0.4s cubic-bezier(0.22, 1.4, 0.36, 1) both;
+}
+@keyframes tpf-fx-float-up {
+  0% { transform: translate(-50%, 6px) scale(0.7); opacity: 0; }
+  18% { transform: translate(-50%, -6px) scale(1.12); opacity: 1; }
+  32% { transform: translate(-50%, -12px) scale(1); opacity: 1; }
+  100% { transform: translate(-50%, -52px) scale(0.96); opacity: 0; }
+}
+.tpf-fx-float {
+  animation: tpf-fx-float-up 1s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+@keyframes tpf-rise-in {
+  from { opacity: 0; transform: translateY(12px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+.tpf-rise-in {
+  animation: tpf-rise-in 0.45s cubic-bezier(0.22, 1.4, 0.36, 1) both;
+}
+@keyframes tpf-card-in {
+  from { opacity: 0; transform: translateY(18px) scale(0.97); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+.tpf-shop-card-in {
+  animation: tpf-card-in 0.5s cubic-bezier(0.22, 1.4, 0.36, 1) both;
+}

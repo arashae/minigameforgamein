@@ -369,7 +369,7 @@ export const GameScreen = forwardRef<GameScreenHandle, GameScreenProps>(function
       </header>
 
       {/* 4-Card HUD */}
-      <div dir="rtl" className="relative z-[1] mt-2.5 grid grid-cols-4 gap-2 text-right max-[360px]:gap-1.5">
+      <div dir="rtl" className="tpf-rise-in relative z-[1] mt-2.5 grid grid-cols-4 gap-2 text-right max-[360px]:gap-1.5">
         <div className="min-w-0 rounded-[13px] border border-[#E3C7CE] bg-[#FDFDFD] px-2.5 py-1.5 shadow-[0_1px_4px_rgba(114,0,29,0.06)] max-[360px]:px-1.5">
           <span className="block truncate text-[9px] font-bold uppercase text-[#5C5C5C]">
             {strings.game.wave}
@@ -388,9 +388,10 @@ export const GameScreen = forwardRef<GameScreenHandle, GameScreenProps>(function
             {strings.game.money}
           </span>
           <b
+            key={money}
             dir="ltr"
             translate="no"
-            className="tpf-num block whitespace-nowrap text-left text-[18px] leading-[1.3] text-[#292929] max-[360px]:text-[15px]"
+            className="tpf-num tpf-hud-bump block whitespace-nowrap text-left text-[18px] leading-[1.3] text-[#292929] max-[360px]:text-[15px]"
           >
             {formatMoney(money)}
           </b>
@@ -399,6 +400,8 @@ export const GameScreen = forwardRef<GameScreenHandle, GameScreenProps>(function
         <div
           id="hud-orders-card"
           className={`min-w-0 rounded-[13px] border px-2.5 py-1.5 shadow-[0_1px_4px_rgba(114,0,29,0.06)] transition-colors duration-200 max-[360px]:px-1.5 ${
+            goalMet ? 'tpf-goal-pop' : ''
+          } ${
             goalMet
               ? 'border-transparent bg-[#4CAF50] text-[#0C2B0E]'
               : 'border-[#E3C7CE] bg-[#FDFDFD] text-[#292929]'
@@ -413,9 +416,10 @@ export const GameScreen = forwardRef<GameScreenHandle, GameScreenProps>(function
             <span className="truncate">{goalMet ? strings.game.goalMet : strings.game.orders}</span>
           </span>
           <b
+            key={delivered}
             dir="ltr"
             translate="no"
-            className="tpf-num block whitespace-nowrap text-left text-[18px] leading-[1.3] max-[360px]:text-[15px]"
+            className="tpf-num tpf-hud-bump block whitespace-nowrap text-left text-[18px] leading-[1.3] max-[360px]:text-[15px]"
           >
             {delivered}/{quota}
           </b>
@@ -445,7 +449,7 @@ export const GameScreen = forwardRef<GameScreenHandle, GameScreenProps>(function
         id="factory-board"
         ref={boardRef}
         dir="ltr"
-        className="relative mt-1 w-full overflow-visible"
+        className="tpf-rise-in relative mt-1 w-full overflow-visible"
         style={{ height: `${geo.boardHeight}px` }}
       >
         {/* Smooth rounded-endcap crescent ribbon SVG centered on exact station arc */}
@@ -482,11 +486,12 @@ export const GameScreen = forwardRef<GameScreenHandle, GameScreenProps>(function
           <span
             key={`flow-${idx}`}
             aria-hidden="true"
-            className="pointer-events-none absolute z-[1] text-[#72001D]"
+            className="tpf-chevron-flow pointer-events-none absolute z-[1] text-[#72001D]"
             style={{
               left: `${ch.x}px`,
               top: `${ch.y}px`,
               transform: `translate(-50%, -50%) rotate(${ch.angleDeg.toFixed(1)}deg)`,
+              animationDelay: `${idx * 0.28}s`,
             }}
           >
             <NextIcon className="h-[15px] w-[15px]" />
@@ -512,7 +517,7 @@ export const GameScreen = forwardRef<GameScreenHandle, GameScreenProps>(function
                   ref={(el) => {
                     dotRefs.current[bufIdx][dotIdx] = el;
                   }}
-                  className="block h-2.5 w-2.5 rounded-full border-2 border-[#5C5C5C] bg-[#F5F3F7]"
+                  className="tpf-buffer-dot block h-2.5 w-2.5 rounded-full border-2 border-[#5C5C5C] bg-[#F5F3F7]"
                 />
               ))}
             </span>
@@ -564,8 +569,9 @@ export const GameScreen = forwardRef<GameScreenHandle, GameScreenProps>(function
                 className="tpf-ring block rounded-full p-1"
               >
                 <span
-                  className={`tpf-disk tpf-disk-depth relative grid place-items-center rounded-full text-white transition-all ${
-                    isBroken ? 'grayscale opacity-55' : ''
+                  key={`${isOverclocked ? 'oc' : 'base'}-${isBroken ? 'broken' : 'ok'}`}
+                  className={`tpf-disk tpf-disk-depth tpf-station-pop relative grid place-items-center rounded-full text-white transition-all ${
+                    isBroken ? 'tpf-broken-wiggle grayscale opacity-55' : ''
                   } ${threeReady && isOverclocked ? 'tpf-oc-pulse' : ''}`}
                   style={{
                     width: `${geo.stationSize}px`,
@@ -589,7 +595,7 @@ export const GameScreen = forwardRef<GameScreenHandle, GameScreenProps>(function
                   {isBroken && (
                     <span
                       aria-hidden="true"
-                      className="absolute -top-[5px] -left-[7px] grid h-[22px] w-[22px] place-items-center rounded-full border-2 border-[#FDFDFD] bg-[#B91C1C] text-[12px] font-black text-white shadow-sm"
+                      className="tpf-badge-pulse absolute -top-[5px] -left-[7px] grid h-[22px] w-[22px] place-items-center rounded-full border-2 border-[#FDFDFD] bg-[#B91C1C] text-[12px] font-black text-white shadow-sm"
                     >
                       !
                     </span>
@@ -629,9 +635,13 @@ export const GameScreen = forwardRef<GameScreenHandle, GameScreenProps>(function
                   translate="no"
                   className="block whitespace-nowrap text-[10.5px] font-semibold text-[#5C5C5C] tabular-nums"
                 >
-                  {isBroken
-                    ? `تعمیر ${repairPct}%`
-                    : strings.game.formatRate(formatDecimal(effectiveCycle))}
+                  {isBroken ? (
+                    <span key={repairPct} className="tpf-hud-bump inline-block">
+                      {`تعمیر ${repairPct}%`}
+                    </span>
+                  ) : (
+                    strings.game.formatRate(formatDecimal(effectiveCycle))
+                  )}
                 </small>
               </span>
 
@@ -667,8 +677,8 @@ export const GameScreen = forwardRef<GameScreenHandle, GameScreenProps>(function
               const isFree = idx < freeSlots;
               return (
                 <span
-                  key={idx}
-                  className={`grid h-9 w-9 place-items-center rounded-full transition-all ${
+                  key={`${idx}-${isFree ? 'free' : 'used'}`}
+                  className={`tpf-bolt-pop grid h-9 w-9 place-items-center rounded-full transition-all ${
                     isFree
                       ? 'border-2 border-[#B88B1A] bg-[#FFD75E] text-[#573B00] shadow-sm'
                       : 'border-2 border-dashed border-[#E3C7CE] bg-transparent text-transparent'
