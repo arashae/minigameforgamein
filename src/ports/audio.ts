@@ -1,3 +1,4 @@
+import * as Tone from 'tone';
 import type * as ToneTypes from 'tone';
 
 export interface AudioSinkPort {
@@ -45,7 +46,8 @@ interface Rig {
 }
 
 /**
- * Professional soft SFX built on Tone.js (lazy-loaded chunk).
+ * Professional soft SFX built on Tone.js (statically bundled so iOS
+ * never has to fetch a lazy chunk inside the unlock gesture).
  *
  * Signal chain: instruments -> gentle lowpass -> chorus -> Freeverb,
  * mastered through a compressor + limiter so nothing ever spikes.
@@ -60,6 +62,7 @@ export class WebAudioSink implements AudioSinkPort {
   private alarmTimer: ReturnType<typeof setInterval> | null = null;
   private alarmHigh = true;
   private deliveryStep = 0;
+  private rawContext: AudioContext | null = null;
 
   constructor() {
     let initialMuted = false;
@@ -72,15 +75,40 @@ export class WebAudioSink implements AudioSinkPort {
     }
     this.muted = initialMuted;
     if (typeof window !== 'undefined') {
+      // iOS (Safari + Chrome) only unlocks audio when a context is
+      // created/resumed synchronously inside the gesture handler, and
+      // it re-suspends on interruptions — so keep listening and resume
+      // on every gesture, not just the first.
       const unlock = () => {
+        this.unlockRawContext();
         void this.ensureRig();
-        window.removeEventListener('pointerdown', unlock);
-        window.removeEventListener('keydown', unlock);
-        window.removeEventListener('touchend', unlock);
       };
       window.addEventListener('pointerdown', unlock);
       window.addEventListener('keydown', unlock);
       window.addEventListener('touchend', unlock);
+    }
+  }
+
+  private unlockRawContext(): void {
+    try {
+      if (!this.rawContext) {
+        const Ctor =
+          window.AudioContext ||
+          (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+        if (!Ctor) return;
+        this.rawContext = new Ctor();
+      }
+      if (this.rawContext.state !== 'running') {
+        void this.rawContext.resume().catch(() => undefined);
+      }
+      // Silent buffer blip: the classic iOS unlock.
+      const buffer = this.rawContext.createBuffer(1, 1, 22050);
+      const source = this.rawContext.createBufferSource();
+      source.buffer = buffer;
+      source.connect(this.rawContext.destination);
+      source.start(0);
+    } catch {
+      // Audio must never crash the game.
     }
   }
 
@@ -94,9 +122,15 @@ export class WebAudioSink implements AudioSinkPort {
     if (this.loading) return null;
     this.loading = true;
     try {
-      const Tone = await import('tone');
       this.tone = Tone;
+      // Reuse the context unlocked inside the user gesture (iOS).
+      if (this.rawContext && Tone.getContext().rawContext !== this.rawContext) {
+        Tone.setContext(new Tone.Context({ context: this.rawContext }));
+      }
       await Tone.start();
+      if (this.rawContext && this.rawContext.state !== 'running') {
+        await this.rawContext.resume().catch(() => undefined);
+      }
       Tone.getDestination().mute = this.muted;
 
       // Mastering: compressor -> limiter -> out. Soft ceiling, no spikes.
