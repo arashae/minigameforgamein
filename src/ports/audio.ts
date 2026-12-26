@@ -32,6 +32,9 @@ interface Rig {
   metal: ToneTypes.MetalSynth;
   noise: ToneTypes.NoiseSynth;
   noiseFilter: ToneTypes.Filter;
+  steam: ToneTypes.NoiseSynth;
+  steamFilter: ToneTypes.Filter;
+  whistle: ToneTypes.Synth;
   alarmSynth: ToneTypes.Synth;
   master: ToneTypes.Gain;
 }
@@ -154,6 +157,27 @@ export class WebAudioSink implements AudioSinkPort {
       noise.volume.value = -26;
       noise.connect(noiseFilter);
 
+      // Steam: pink noise through a sweeping bandpass (hiss / pneumatic).
+      const steamFilter = new Tone.Filter(900, 'bandpass');
+      steamFilter.Q.value = 0.7;
+      steamFilter.connect(warmth);
+      const steam = new Tone.NoiseSynth({
+        noise: { type: 'pink' },
+        envelope: { attack: 0.04, decay: 0.3, sustain: 0.2, release: 0.25 },
+      });
+      steam.volume.value = -24;
+      steam.connect(steamFilter);
+
+      // Factory whistle: triangle voice with portamento for spin-up/down
+      // and steam-whistle glides.
+      const whistle = new Tone.Synth({
+        oscillator: { type: 'triangle' },
+        envelope: { attack: 0.05, decay: 0.2, sustain: 0.55, release: 0.45 },
+        portamento: 0.16,
+      });
+      whistle.volume.value = -21;
+      whistle.connect(warmth);
+
       const alarmFilter = new Tone.Filter(1100, 'lowpass').connect(reverb);
       const alarmSynth = new Tone.Synth({
         oscillator: { type: 'triangle' },
@@ -162,7 +186,7 @@ export class WebAudioSink implements AudioSinkPort {
       alarmSynth.volume.value = -24;
       alarmSynth.connect(alarmFilter);
 
-      this.rig = { pluck, pad, membrane, metal, noise, noiseFilter, alarmSynth, master };
+      this.rig = { pluck, pad, membrane, metal, noise, noiseFilter, steam, steamFilter, whistle, alarmSynth, master };
       return this.rig;
     } catch {
       return null;
@@ -218,40 +242,49 @@ export class WebAudioSink implements AudioSinkPort {
   }
 
   playDelivery(): void {
-    // Gentle marimba step through a pentatonic ladder + soft thump.
-    const ladder = ['E5', 'G5', 'A5', 'C6', 'A5', 'G5'];
+    // A finished can drops into the crate: soft tin clink + crate thump,
+    // pitch stepping up a ladder as deliveries chain.
+    const ladder = ['E6', 'G6', 'A6', 'C7', 'A6', 'G6'];
     const note = ladder[this.deliveryStep % ladder.length];
     this.deliveryStep += 1;
     this.play((rig, now) => {
-      rig.membrane.triggerAttackRelease('C3', '8n', now, 0.35);
-      rig.pluck.triggerAttackRelease(note, '8n', now + 0.01, 0.55);
+      rig.membrane.triggerAttackRelease('C3', '8n', now, 0.4);
+      rig.metal.triggerAttackRelease(note, '16n', now + 0.01, 0.4);
+      rig.pluck.triggerAttackRelease('E5', '16n', now + 0.01, 0.25);
     });
   }
 
   playOverclockPlaced(): void {
+    // Booster engages: pneumatic hiss + machine spin-up + latch clank.
     this.play((rig, now) => {
-      rig.noiseFilter.frequency.setValueAtTime(700, now);
-      rig.noiseFilter.frequency.exponentialRampToValueAtTime(2600, now + 0.22);
-      rig.noise.triggerAttackRelease('16n', now, 0.35);
-      ['C5', 'E5', 'G5'].forEach((n, i) =>
-        rig.pluck.triggerAttackRelease(n, '8n', now + i * 0.055, 0.5),
-      );
-      rig.membrane.triggerAttackRelease('G2', '8n', now, 0.4);
+      rig.steamFilter.frequency.setValueAtTime(600, now);
+      rig.steamFilter.frequency.exponentialRampToValueAtTime(2800, now + 0.28);
+      rig.steam.triggerAttackRelease('8n', now, 0.5);
+      rig.whistle.triggerAttackRelease('C5', '4n', now, 0.45);
+      rig.whistle.frequency.rampTo('G5', 0.24, now + 0.02);
+      rig.metal.triggerAttackRelease('A6', '32n', now + 0.26, 0.35);
+      rig.membrane.triggerAttackRelease('G2', '8n', now, 0.45);
     });
   }
 
   playOverclockRemoved(): void {
+    // Booster disengages: spin-down + pressure release hiss.
     this.play((rig, now) => {
-      ['G5', 'E5', 'C5'].forEach((n, i) =>
-        rig.pluck.triggerAttackRelease(n, '8n', now + i * 0.055, 0.42),
-      );
+      rig.whistle.triggerAttackRelease('G5', '4n', now, 0.4);
+      rig.whistle.frequency.rampTo('C5', 0.26, now + 0.02);
+      rig.steamFilter.frequency.setValueAtTime(2400, now + 0.08);
+      rig.steamFilter.frequency.exponentialRampToValueAtTime(700, now + 0.36);
+      rig.steam.triggerAttackRelease('8n', now + 0.08, 0.4);
     });
   }
 
   playRejected(): void {
+    // Machine refuses: low hydraulic thud + muted warning buzz.
     this.play((rig, now) => {
-      rig.membrane.triggerAttackRelease('A1', '8n', now, 0.55);
-      rig.pad.triggerAttackRelease(['A3', 'C4'], '8n', now, 0.35);
+      rig.membrane.triggerAttackRelease('A1', '8n', now, 0.6);
+      rig.pad.triggerAttackRelease(['A2', 'Eb3'], '8n', now, 0.4);
+      rig.noiseFilter.frequency.setValueAtTime(420, now);
+      rig.noise.triggerAttackRelease('16n', now, 0.4);
     });
   }
 
@@ -260,31 +293,41 @@ export class WebAudioSink implements AudioSinkPort {
   }
 
   playFanfare(): void {
+    // Quota met: steam whistle blast + factory bell + warm chord.
     this.play((rig, now) => {
       rig.membrane.triggerAttackRelease('C2', '4n', now, 0.6);
-      rig.pad.triggerAttackRelease(['C4', 'E4', 'G4', 'D5'], '2n', now, 0.5);
-      ['C5', 'E5', 'G5', 'C6'].forEach((n, i) =>
-        rig.pluck.triggerAttackRelease(n, '8n', now + 0.06 + i * 0.09, 0.55),
-      );
-      rig.metal.triggerAttackRelease('C6', '8n', now + 0.42, 0.35);
+      rig.steamFilter.frequency.setValueAtTime(1400, now);
+      rig.steamFilter.frequency.exponentialRampToValueAtTime(3200, now + 0.18);
+      rig.steam.triggerAttackRelease('4n', now, 0.45);
+      rig.whistle.triggerAttackRelease('E6', '2n', now + 0.03, 0.4);
+      rig.whistle.frequency.rampTo('B5', 0.5, now + 0.35);
+      rig.pad.triggerAttackRelease(['C4', 'E4', 'G4'], '2n', now, 0.45);
+      rig.metal.triggerAttackRelease('C6', '4n', now + 0.1, 0.4);
+      rig.metal.triggerAttackRelease('G6', '4n', now + 0.34, 0.35);
     });
   }
 
   playRunFailed(): void {
+    // Line powers down: long spin-down whine, steam sigh, final thud.
     this.play((rig, now) => {
-      rig.pad.triggerAttackRelease(['A3', 'C4', 'E4'], '2n', now, 0.45);
-      rig.pad.triggerAttackRelease(['F3', 'A3', 'C4'], '2n', now + 0.55, 0.4);
-      rig.membrane.triggerAttackRelease('A1', '2n', now + 0.55, 0.4);
-      ['E5', 'C5', 'A4'].forEach((n, i) =>
-        rig.pluck.triggerAttackRelease(n, '4n', now + i * 0.22, 0.4),
-      );
+      rig.whistle.triggerAttackRelease('A4', '1n', now, 0.42);
+      rig.whistle.frequency.rampTo('A2', 1.1, now + 0.05);
+      rig.steamFilter.frequency.setValueAtTime(2000, now + 0.15);
+      rig.steamFilter.frequency.exponentialRampToValueAtTime(500, now + 1.0);
+      rig.steam.triggerAttackRelease('2n', now + 0.15, 0.4);
+      rig.pad.triggerAttackRelease(['A2', 'C3', 'E3'], '1n', now + 0.4, 0.4);
+      rig.membrane.triggerAttackRelease('A1', '2n', now + 1.0, 0.5);
     });
   }
 
   playShopOpened(): void {
+    // Conveyor rolls in: low belt rumble + register chime.
     this.play((rig, now) => {
-      rig.pluck.triggerAttackRelease('A4', '8n', now, 0.45);
-      rig.pluck.triggerAttackRelease('E5', '8n', now + 0.09, 0.45);
+      rig.noiseFilter.frequency.setValueAtTime(240, now);
+      rig.noiseFilter.frequency.exponentialRampToValueAtTime(520, now + 0.3);
+      rig.noise.triggerAttackRelease('4n', now, 0.5);
+      rig.metal.triggerAttackRelease('E7', '16n', now + 0.22, 0.35);
+      rig.pluck.triggerAttackRelease('B5', '8n', now + 0.22, 0.4);
     });
   }
 
@@ -298,28 +341,33 @@ export class WebAudioSink implements AudioSinkPort {
   }
 
   playRepairTap(pct: number): void {
-    const ladder = ['C4', 'D4', 'E4', 'G4', 'A4', 'C5', 'D5', 'E5'];
+    // Wrench ratchet: metallic clicks tightening as repair progresses.
+    const ladder = ['C6', 'D6', 'E6', 'G6', 'A6', 'C7', 'D7', 'E7'];
     const idx = Math.min(ladder.length - 1, Math.floor((pct / 100) * ladder.length));
     this.play((rig, now) => {
-      rig.noiseFilter.frequency.setValueAtTime(900 + pct * 9, now);
-      rig.noise.triggerAttackRelease('32n', now, 0.4);
-      rig.membrane.triggerAttackRelease(ladder[idx], '16n', now, 0.45);
+      rig.metal.triggerAttackRelease(ladder[idx], '32n', now, 0.42);
+      rig.noiseFilter.frequency.setValueAtTime(1100 + pct * 11, now);
+      rig.noise.triggerAttackRelease('32n', now, 0.35);
+      rig.membrane.triggerAttackRelease('E3', '32n', now, 0.3);
     });
   }
 
   playRepairDone(): void {
+    // Machine restarts: latch clank + spin-up + bell ding.
     this.play((rig, now) => {
-      ['E5', 'G5', 'C6'].forEach((n, i) =>
-        rig.pluck.triggerAttackRelease(n, '8n', now + i * 0.07, 0.5),
-      );
-      rig.metal.triggerAttackRelease('G6', '8n', now + 0.2, 0.3);
+      rig.metal.triggerAttackRelease('A6', '16n', now, 0.4);
+      rig.whistle.triggerAttackRelease('C5', '4n', now + 0.04, 0.4);
+      rig.whistle.frequency.rampTo('G5', 0.22, now + 0.06);
+      rig.metal.triggerAttackRelease('E7', '8n', now + 0.3, 0.35);
     });
   }
 
   playCoinClink(): void {
+    // Cash register: coin drop + drawer bell.
     this.play((rig, now) => {
-      rig.metal.triggerAttackRelease('E7', '16n', now, 0.32);
-      rig.pluck.triggerAttackRelease('B6', '16n', now + 0.03, 0.3);
+      rig.metal.triggerAttackRelease('B6', '32n', now, 0.4);
+      rig.metal.triggerAttackRelease('E7', '16n', now + 0.05, 0.38);
+      rig.membrane.triggerAttackRelease('E3', '32n', now + 0.05, 0.25);
     });
   }
 
@@ -327,7 +375,9 @@ export class WebAudioSink implements AudioSinkPort {
     if (this.muted || this.alarmTimer) return;
     const beep = () => {
       this.play((rig, now) => {
-        rig.alarmSynth.triggerAttackRelease(this.alarmHigh ? 'A4' : 'E4', '8n', now, 0.5);
+        // Factory bell, two alternating strikes.
+        rig.metal.triggerAttackRelease(this.alarmHigh ? 'A5' : 'E5', '4n', now, 0.45);
+        rig.alarmSynth.triggerAttackRelease(this.alarmHigh ? 'A4' : 'E4', '8n', now, 0.32);
       });
       this.alarmHigh = !this.alarmHigh;
     };
