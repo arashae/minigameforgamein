@@ -146,7 +146,7 @@ export interface GameStrings {
 
 export const STRINGS: GameStrings = {
   brand: {
-    name: 'گیمین',
+    name: 'گیمین ۸',
     year: '2027',
     gameHeaderTitle: 'گیمین ۸',
     gameHeaderSub: 'کارخانه رب گوجه‌فرنگی',
@@ -159,7 +159,7 @@ export const STRINGS: GameStrings = {
   },
   start: {
     titleLines: ['کارخانه', 'رب گوجه‌فرنگی'],
-    tagline: 'بازی · رقابت · ارتباط',
+    tagline: 'گیمین | بازی · رقابت · ارتباط',
     referralTitle: 'دعوت از دوستان',
     referralBadge: 'به‌ازای هر دوستی که امتیاز ثبت کند 2000+ امتیاز (۲ روز) برای شما و 1000+ امتیاز (۱ روز) برای او در آخر اضافه خواهد شد',
     referralCloseAria: 'بستن',
