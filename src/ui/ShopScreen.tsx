@@ -153,7 +153,7 @@ export function ShopScreen({
             <span className="min-w-0">
               <span className="block text-[9.5px] font-bold text-[#E4CBD2]">زمان روز {nextWave}</span>
               <b dir="ltr" translate="no" className="tpf-num block text-left text-[19px] font-extrabold leading-[1.2] text-white">
-                {nextWaveDuration}s
+                {nextWaveDuration} ثانیه
               </b>
             </span>
           </div>
@@ -335,11 +335,8 @@ export function ShopScreen({
                           {rarityLabel}
                         </span>
                       </span>
-                      <span
-                        dir="ltr"
-                        className="tpf-num mt-1 block text-left text-[19px] font-black leading-none text-[#72001D] tabular-nums"
-                      >
-                        {formatDecimal(cycleTime(offer.stationIndex, currentLv, config))}s → {formatDecimal(cycleTime(offer.stationIndex, targetLv, config))}s
+                      <span className="mt-1 block text-[16px] font-black leading-tight text-[#72001D] tabular-nums">
+                        {formatDecimal(cycleTime(offer.stationIndex, currentLv, config))} ثانیه در واحد ← {formatDecimal(cycleTime(offer.stationIndex, targetLv, config))} ثانیه در واحد
                       </span>
                     </span>
 
@@ -377,7 +374,7 @@ export function ShopScreen({
               <b translate="no" className="tpf-num text-[14px] font-extrabold text-[#72001D]">
                 {formatMoney(nextSecPrice)}
               </b>
-              <span className="text-[11px] font-bold text-[#5C5C5C]">/ +1s</span>
+              <span className="text-[11px] font-bold text-[#5C5C5C]">/ +1 ثانیه</span>
             </span>
           </span>
 
@@ -395,7 +392,7 @@ export function ShopScreen({
               <MinusIcon />
             </button>
             <b key={shop.seconds} dir="ltr" translate="no" className="tpf-num tpf-hud-bump min-w-[52px] text-center text-[15px] font-extrabold text-[#72001D]">
-              +{shop.seconds}s
+              +{shop.seconds} ثانیه
             </b>
             <button
               type="button"

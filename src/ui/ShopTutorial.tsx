@@ -60,7 +60,13 @@ export function ShopTutorial({
           style={{ left: box.left, top: box.top, width: box.width, height: box.height }}
         />
       )}
-      <div className="absolute inset-x-4 bottom-[calc(env(safe-area-inset-bottom,0px)+18px)] mx-auto max-w-[420px] rounded-[20px] bg-[#FDFDFD] p-4.5 text-[#292929] shadow-[0_16px_40px_rgba(0,0,0,0.4)]">
+      <div
+        className={`absolute inset-x-4 mx-auto max-w-[420px] rounded-[20px] bg-[#FDFDFD] p-4.5 text-[#292929] shadow-[0_16px_40px_rgba(0,0,0,0.4)] ${
+          box && box.top > window.innerHeight * 0.45
+            ? 'top-[calc(env(safe-area-inset-top,0px)+18px)]'
+            : 'bottom-[calc(env(safe-area-inset-bottom,0px)+18px)]'
+        }`}
+      >
         <div className="mb-2 flex items-center justify-between">
           <span className="flex gap-1.5" aria-hidden="true">
             {steps.map((_, i) => (
