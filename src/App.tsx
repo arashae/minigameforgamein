@@ -884,7 +884,7 @@ export default function App() {
   // Day-start countdown: 3, 2, 1, برو! — glowing numbers, clock held.
   useEffect(() => {
     if (countdown === null) return;
-    if (countdown > 0) audioRef.current?.playClockTick(countdown % 2 === 1, 0.7);
+    if (countdown > 0) audioRef.current?.playClockTick(false, 0.7);
     else audioRef.current?.playQuotaMet();
     const t = setTimeout(
       () => setCountdown(countdown > 0 ? countdown - 1 : null),
@@ -934,14 +934,13 @@ export default function App() {
       );
       accumulatorRef.current = result.accumulator;
 
-      // Mechanical clock tick-tock every second — subtle in the
-      // background, dominant and urgent in the final 5 seconds.
-      if (activeWave.timeLeft > 0) {
+      // Brotato-style countdown beeps in the final 5 seconds only.
+      if (activeWave.timeLeft > 0 && activeWave.timeLeft <= 5) {
         const sec = Math.ceil(activeWave.timeLeft - 1e-9);
-        if (sec >= 1 && sec < lastClockTickSecRef.current) {
+        if (sec >= 1 && sec <= 5 && sec < lastClockTickSecRef.current) {
           lastClockTickSecRef.current = sec;
-          const vol = sec <= 5 ? 0.82 + ((5 - sec) / 4) * 0.18 : 0.16;
-          audioRef.current?.playClockTick(sec % 2 === 1, vol);
+          const vol = 0.82 + ((5 - sec) / 4) * 0.18;
+          audioRef.current?.playClockTick(sec === 1, vol);
         }
       }
 

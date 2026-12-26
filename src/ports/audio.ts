@@ -40,6 +40,7 @@ interface Rig {
   actionGain: ToneTypes.Gain;
   actionMembrane: ToneTypes.MembraneSynth;
   alarmSynth: ToneTypes.Synth;
+  beepSynth: ToneTypes.Synth;
   master: ToneTypes.Gain;
 }
 
@@ -213,7 +214,16 @@ export class WebAudioSink implements AudioSinkPort {
       alarmSynth.volume.value = -24;
       alarmSynth.connect(alarmFilter);
 
-      this.rig = { pluck, pad, membrane, metal, noise, noiseFilter, steam, steamFilter, ambienceGain, ambienceFilter, actionGain, actionMembrane, alarmSynth, master };
+      // Brotato-style countdown beep: clean short electronic blip,
+      // dry and upfront (no reverb wash).
+      const beepSynth = new Tone.Synth({
+        oscillator: { type: 'sine' },
+        envelope: { attack: 0.002, decay: 0.09, sustain: 0, release: 0.05 },
+      });
+      beepSynth.volume.value = -10;
+      beepSynth.connect(master);
+
+      this.rig = { pluck, pad, membrane, metal, noise, noiseFilter, steam, steamFilter, ambienceGain, ambienceFilter, actionGain, actionMembrane, alarmSynth, beepSynth, master };
       return this.rig;
     } catch {
       return null;
@@ -414,18 +424,13 @@ export class WebAudioSink implements AudioSinkPort {
     });
   }
 
-  playClockTick(isTick: boolean, volume: number): void {
-    // A real mechanical clock, front and center: sharp escapement click,
-    // wooden case resonance, alternating tick/tock pitch. This is the
-    // dominant sound of the game — everything else sits under it.
-    const v = Math.max(0.2, Math.min(1, volume));
+  playClockTick(isFinal: boolean, volume: number): void {
+    // Brotato countdown: short clean electronic beep each of the last
+    // 5 seconds, higher and longer on the final second. Dominant.
+    const v = Math.max(0.3, Math.min(1, volume));
     this.play((rig, now) => {
-      rig.noiseFilter.frequency.setValueAtTime(isTick ? 2900 : 2100, now);
-      rig.noiseFilter.Q.value = 7;
-      rig.noise.triggerAttackRelease('64n', now, v);
-      rig.membrane.triggerAttackRelease(isTick ? 'A5' : 'F5', '32n', now, v * 0.85);
-      rig.metal.triggerAttackRelease(isTick ? 'E7' : 'C7', '64n', now, v * 0.35);
-      setTimeout(() => { rig.noiseFilter.Q.value = 0.9; }, 90);
+      rig.beepSynth.triggerAttackRelease(isFinal ? 'E6' : 'B5', isFinal ? '8n' : '16n', now, v);
+      rig.pluck.triggerAttackRelease(isFinal ? 'E7' : 'B6', '32n', now, v * 0.22);
     });
   }
 
