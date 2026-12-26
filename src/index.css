@@ -479,3 +479,25 @@ html[dir="rtl"] .tpf-unlock-bar {
 .tpf-shop-card-in {
   animation: tpf-card-in 0.5s cubic-bezier(0.22, 1.4, 0.36, 1) both;
 }
+
+/* Day-start countdown: glowing numbers, no backdrop */
+@keyframes tpf-countdown-num {
+  0% { transform: scale(1.7); opacity: 0; }
+  25% { transform: scale(1.08); opacity: 1; }
+  70% { transform: scale(0.96); opacity: 1; }
+  100% { transform: scale(0.82); opacity: 0; }
+}
+.tpf-countdown-num {
+  animation: tpf-countdown-num 0.65s cubic-bezier(0.22, 1, 0.36, 1) both;
+  text-shadow:
+    0 0 18px rgba(197, 0, 50, 0.55),
+    0 0 46px rgba(255, 215, 94, 0.75),
+    0 4px 14px rgba(114, 0, 29, 0.35);
+}
+.tpf-countdown-go {
+  animation: tpf-countdown-num 0.55s cubic-bezier(0.22, 1.4, 0.36, 1) both;
+  text-shadow:
+    0 0 18px rgba(22, 101, 52, 0.55),
+    0 0 46px rgba(76, 175, 80, 0.8),
+    0 4px 14px rgba(12, 43, 14, 0.35);
+}

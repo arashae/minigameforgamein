@@ -527,6 +527,8 @@ export default function App() {
   const [shopLocked, setShopLocked] = useState(false);
   const [shopWaveDelivered, setShopWaveDelivered] = useState({ delivered: 0, quota: 0 });
   const [tutorialMode, setTutorialMode] = useState(false);
+  const [countdown, setCountdown] = useState<number | null>(null);
+  const pendingCountdownRef = useRef(false);
   const tutorialProduceCountRef = useRef(0);
   const prevSourceProgressRef = useRef(0);
   const [tutorialStep, setTutorialStep] = useState(0);
@@ -870,12 +872,31 @@ export default function App() {
     if (pending) finalizeWaveEnd(pending.run, pending.wave);
   }, [finalizeWaveEnd]);
 
+  // Day-start countdown: 3, 2, 1, برو! — glowing numbers, clock held.
+  useEffect(() => {
+    if (countdown === null) return;
+    if (countdown > 0) audioRef.current?.playClockTick(countdown % 2 === 1, 0.7);
+    else audioRef.current?.playQuotaMet();
+    const t = setTimeout(
+      () => setCountdown(countdown > 0 ? countdown - 1 : null),
+      countdown > 0 ? 650 : 550,
+    );
+    return () => clearTimeout(t);
+  }, [countdown]);
+
+  const beginCountdown = useCallback(() => {
+    const reduced =
+      typeof window !== 'undefined' &&
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (!reduced) setCountdown(3);
+  }, []);
+
   // Manage simulation clock strictly based on screen, tutorial, pause, alert, and wave-end overlays
   useEffect(() => {
     const clock = clockRef.current;
     if (!clock) return;
 
-    if (screen !== 'game' || tutorialPaused || paused || alertPopup !== null || waveEndPopup !== null) {
+    if (screen !== 'game' || tutorialPaused || paused || countdown !== null || alertPopup !== null || waveEndPopup !== null) {
       clock.stop();
       return;
     }
@@ -989,7 +1010,7 @@ export default function App() {
     return () => {
       clock.stop();
     };
-  }, [alertPopup, config, handleWaveEnd, paused, screen, spawnFx, syncHudSnapshot, tutorialMode, tutorialPaused, tutorialStep, waveEndPopup]);
+  }, [alertPopup, config, countdown, handleWaveEnd, paused, screen, spawnFx, syncHudSnapshot, tutorialMode, tutorialPaused, tutorialStep, waveEndPopup]);
 
 
   const startWaveForRun = useCallback(
@@ -1021,9 +1042,11 @@ export default function App() {
       const prevSlots = run.wave > 1 ? overclockSlots(run.wave - 1) : curSlots;
       if (curSlots > prevSlots) {
         audioRef.current?.playFanfare();
+        pendingCountdownRef.current = true;
         setAlertPopup({ kind: 'unlock', wave: run.wave, slots: curSlots });
       } else {
         setAlertPopup(null);
+        beginCountdown();
       }
       requestAnimationFrame(() => {
         if (runRef.current && waveRef.current) {
@@ -1031,7 +1054,7 @@ export default function App() {
         }
       });
     },
-    [clearAllFx, config, demandModel, navigateTo, syncHudSnapshot],
+    [beginCountdown, clearAllFx, config, demandModel, navigateTo, syncHudSnapshot],
   );
 
   const startRealRun = useCallback(() => {
@@ -1416,7 +1439,7 @@ export default function App() {
             brokenStations={hud.brokenStations}
             liveStatus={liveStatus}
             floatingFx={floatingFx}
-            tutorialActive={tutorialInputBlocked || paused || alertPopup !== null || waveEndPopup !== null}
+            tutorialActive={tutorialInputBlocked || paused || countdown !== null || alertPopup !== null || waveEndPopup !== null}
             onToggleStation={handleToggleStation}
             onTogglePause={handleTogglePause}
           />
@@ -1427,6 +1450,25 @@ export default function App() {
             onNext={handleTutorialNext}
             onSkip={finishTutorial}
           />
+
+          {countdown !== null && (
+            <div
+              aria-hidden="true"
+              className="pointer-events-none fixed inset-0 z-40 grid place-items-center"
+            >
+              <span
+                key={countdown}
+                dir="rtl"
+                className={`tpf-display ${
+                  countdown > 0
+                    ? 'tpf-countdown-num text-[110px] text-[#C50032]'
+                    : 'tpf-countdown-go text-[84px] text-[#166534]'
+                }`}
+              >
+                {countdown > 0 ? countdown.toLocaleString('fa-IR') : 'برو!'}
+              </span>
+            </div>
+          )}
 
           {/* Pause Menu (Classic Maroon Theme) */}
           {paused && (
@@ -1529,7 +1571,13 @@ export default function App() {
                 <button
                   type="button"
                   autoFocus
-                  onClick={() => setAlertPopup(null)}
+                  onClick={() => {
+                    setAlertPopup(null);
+                    if (pendingCountdownRef.current) {
+                      pendingCountdownRef.current = false;
+                      beginCountdown();
+                    }
+                  }}
                   className="mt-4 w-full min-h-[44px] rounded-full bg-[#C50032] font-extrabold text-white"
                 >
                   متوجه شدم
