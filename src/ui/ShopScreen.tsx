@@ -3,8 +3,7 @@ import type { GameConfig, RarityId } from '../config/gameConfig';
 import { computeShopTotal, cycleTime, extraSecondPrice, getAdaptiveDemandInfo } from '../core/economy';
 import type { RunState, ShopState } from '../core/types';
 import { formatDecimal, formatMoney, type GameStrings } from '../ports/locale';
-import { BoltIcon, BrandMark, CheckIcon, MachineGlyph, MinusIcon, PlusIcon } from './icons';
-import { FactoryBackdrop } from './FactoryBackdrop';
+import { BoltIcon, CheckIcon, MachineGlyph, MinusIcon, PlusIcon } from './icons';
 
 interface ShopScreenProps {
   config: GameConfig;
@@ -81,17 +80,12 @@ export function ShopScreen({
   return (
     <section
       dir="rtl"
-      className="relative flex h-[100dvh] max-h-[100dvh] flex-col overflow-hidden bg-[#72001D] pt-[calc(env(safe-area-inset-top,0px)+14px)] text-[#FDFDFD]"
+      className="flex h-[100dvh] max-h-[100dvh] flex-col overflow-hidden bg-[#72001D] pt-[calc(env(safe-area-inset-top,0px)+14px)] text-[#FDFDFD]"
       aria-labelledby="shop-title"
     >
-      <FactoryBackdrop variant="dark" />
       {/* Fixed Header + Balance Summary */}
-      <div className="relative z-[1] shrink-0 px-4 max-[360px]:px-3">
+      <div className="shrink-0 px-4 max-[360px]:px-3">
         <header>
-          <div className="mb-1.5 flex items-center gap-2 text-[#E4CBD2]">
-            <BrandMark className="h-[20px] w-[14px]" />
-            <span className="text-[11px] font-bold">{strings.brand.gameHeaderTitle} · {strings.brand.gameHeaderSub}</span>
-          </div>
           <h1
             id="shop-title"
             ref={headingRef}
@@ -108,7 +102,7 @@ export function ShopScreen({
           </span>
         </header>
 
-        <div className="mt-3 flex items-center justify-between gap-3 rounded-[18px] border border-white/40 bg-white/95 px-4 py-2.5 text-[#292929] shadow-[0_12px_32px_rgba(0,0,0,0.25)] backdrop-blur-md">
+        <div className="mt-2.5 flex items-center justify-between gap-3 rounded-[16px] bg-[#FDFDFD] px-3.5 py-2 text-[#292929] shadow-[0_2px_10px_rgba(0,0,0,0.14)]">
           <div className="text-start">
             <span className="block text-[10px] font-bold uppercase text-[#5C5C5C]">
               {strings.shop.yourMoney}
@@ -135,12 +129,12 @@ export function ShopScreen({
       </div>
 
       {/* Scrollable Middle Region: Offers + Permanent Time + Next-Wave Preview */}
-      <div className="relative z-[1] min-h-0 flex-1 overflow-y-auto px-4 pt-3.5 pb-6 max-[360px]:px-3">
-        <p className="mb-2.5 flex items-center gap-2 text-[11px] font-extrabold text-[#E4CBD2]"><span aria-hidden="true" className="h-1.5 w-1.5 rounded-full bg-[#FFD75E]" />
+      <div className="min-h-0 flex-1 overflow-y-auto px-4 pt-3 pb-6 max-[360px]:px-3">
+        <p className="mb-2 text-[10.5px] font-bold uppercase text-[#E4CBD2]">
           {strings.shop.pickUpgrades}
         </p>
 
-        <div className="flex gap-2.5">
+        <div className="grid gap-2">
           {shop.offers.length === 0 ? (
             <p className="my-1 text-[12px] text-[#E4CBD2]">{strings.shop.allMaxed}</p>
           ) : (
@@ -168,10 +162,10 @@ export function ShopScreen({
                     onToggleLock(resolvedSlot);
                   }}
                   style={{ opacity: 1 }}
-                  className={`grid h-11 w-11 shrink-0 place-items-center self-center rounded-[15px] border-[1.5px] text-[15px] transition-all active:scale-95 ${
+                  className={`grid h-10 w-10 shrink-0 place-items-center rounded-[12px] border-[1.5px] text-[15px] transition-colors active:scale-95 ${
                     isOfferLocked
-                      ? 'border-[#FFD75E] bg-[#FFD75E] text-[#573B00]'
-                      : 'border-white/25 bg-white/10 text-white backdrop-blur-sm'
+                      ? 'border-[#C50032] bg-[#C50032] text-white'
+                      : 'border-[#E3C7CE] bg-[#FDFDFD] text-[#72001D]'
                   }`}
                 >
                   {isOfferLocked ? '🔒' : '🔓'}
@@ -183,7 +177,7 @@ export function ShopScreen({
                   <div
                     key={`output-${resolvedSlot}`}
                     style={{ animationDelay: `${idx * 0.09}s` }}
-                    className={`tpf-shop-card-in flex items-stretch gap-1.5 rounded-[20px] ${
+                    className={`tpf-shop-card-in flex items-stretch gap-1.5 rounded-[16px] ${
                       selected ? 'ring-[2.5px] ring-[#FFD75E]' : ''
                     }`}
                   >
@@ -195,11 +189,11 @@ export function ShopScreen({
                         if (onShopInput && !onShopInput(e.nativeEvent.isTrusted)) return;
                         onToggleOffer(idx);
                       }}
-                      className={`flex min-w-0 flex-1 items-center gap-2.5 rounded-[20px] bg-white/[0.97] px-3.5 py-3 text-start text-[#292929] shadow-[0_10px_28px_rgba(0,0,0,0.20)] transition-transform active:scale-[0.99] disabled:opacity-55 ${
-                        selected ? 'border-2 border-[#FFD75E]' : 'border border-transparent'
+                      className={`flex min-w-0 flex-1 items-center gap-2.5 rounded-[16px] bg-[#FDFDFD] px-3 py-2.5 text-start text-[#292929] shadow-[0_2px_8px_rgba(0,0,0,0.12)] transition-transform active:scale-[0.99] disabled:opacity-55 ${
+                        selected ? 'border-2 border-[#C50032]' : 'border border-transparent'
                       }`}
                     >
-                      <span className="grid h-12 w-12 shrink-0 place-items-center rounded-[15px] shadow-inner bg-[#FFD75E] text-[#573B00]">
+                      <span className="grid h-11 w-11 shrink-0 place-items-center rounded-[12px] bg-[#FFD75E] text-[#573B00]">
                         <BoltIcon className="h-5 w-5" />
                       </span>
                       <span className="min-w-0 flex-1">
@@ -250,7 +244,7 @@ export function ShopScreen({
                 <div
                   key={`lvl-${resolvedSlot}-${offer.stationIndex}`}
                   style={{ animationDelay: `${idx * 0.09}s` }}
-                  className={`tpf-shop-card-in flex items-stretch gap-1.5 rounded-[20px] ${
+                  className={`tpf-shop-card-in flex items-stretch gap-1.5 rounded-[16px] ${
                     selected ? 'ring-[2.5px] ring-[#FFD75E]' : ''
                   }`}
                 >
@@ -262,12 +256,12 @@ export function ShopScreen({
                       if (onShopInput && !onShopInput(e.nativeEvent.isTrusted)) return;
                       onToggleOffer(idx);
                     }}
-                    className={`flex min-w-0 flex-1 items-center gap-2.5 rounded-[20px] bg-white/[0.97] px-3.5 py-3 text-start text-[#292929] shadow-[0_10px_28px_rgba(0,0,0,0.20)] transition-transform active:scale-[0.99] disabled:opacity-55 ${
-                      selected ? 'border-2 border-[#FFD75E]' : 'border border-transparent'
+                    className={`flex min-w-0 flex-1 items-center gap-2.5 rounded-[16px] bg-[#FDFDFD] px-3 py-2.5 text-start text-[#292929] shadow-[0_2px_8px_rgba(0,0,0,0.12)] transition-transform active:scale-[0.99] disabled:opacity-55 ${
+                      selected ? 'border-2 border-[#C50032]' : 'border border-transparent'
                     }`}
                   >
                     <span
-                      className="grid h-12 w-12 shrink-0 place-items-center rounded-[15px] shadow-inner text-white"
+                      className="grid h-11 w-11 shrink-0 place-items-center rounded-[12px] text-white"
                       style={{ backgroundColor: station.color }}
                     >
                       <MachineGlyph art={station.art} className="h-7 w-7" />
@@ -290,20 +284,6 @@ export function ShopScreen({
                         className="mt-0.5 block text-[11px] font-semibold text-[#5C5C5C] tabular-nums"
                       >
                         Lv.{currentLv} → Lv.{targetLv} ({formatDecimal(cycleTime(offer.stationIndex, currentLv, config))}s → {formatDecimal(cycleTime(offer.stationIndex, targetLv, config))}s)
-                      </span>
-                      <span dir="ltr" aria-hidden="true" className="mt-1.5 flex gap-1">
-                        {Array.from({ length: config.maxLevel }, (_, i) => (
-                          <span
-                            key={i}
-                            className={`h-1.5 flex-1 rounded-full ${
-                              i < currentLv
-                                ? 'bg-[#72001D]'
-                                : i < targetLv
-                                  ? 'bg-[#FFD75E]'
-                                  : 'bg-[#EFE5E7]'
-                            }`}
-                          />
-                        ))}
                       </span>
                     </span>
 
@@ -331,7 +311,7 @@ export function ShopScreen({
         </div>
 
         {/* Permanent Time Stepper */}
-        <section className="mt-3 rounded-[20px] bg-white/[0.97] px-3.5 py-3 text-[#292929] shadow-[0_10px_28px_rgba(0,0,0,0.20)]">
+        <section className="mt-2.5 rounded-[16px] bg-[#FDFDFD] px-3 py-2.5 text-[#292929] shadow-[0_2px_8px_rgba(0,0,0,0.1)]">
           <div className="flex items-center justify-between gap-2">
             <div className="min-w-0 text-start">
               <h2 className="text-[13.5px] font-bold text-[#72001D]">
@@ -401,7 +381,7 @@ export function ShopScreen({
               </div>
             </div>
           ) : (
-            <p className="rounded-[16px] border border-white/15 bg-white/[0.07] px-3.5 py-2.5 text-[12px] leading-relaxed text-[#F5E8EC] tabular-nums backdrop-blur-sm">
+            <p className="text-[12px] leading-relaxed text-[#E4CBD2] tabular-nums">
               {strings.shop.nextWavePreview(
                 nextWave,
                 forecastQuota,
@@ -414,7 +394,7 @@ export function ShopScreen({
       </div>
 
       {/* Anchored Non-Overlapping Footer */}
-      <footer className="relative z-[1] shrink-0 border-t border-white/15 bg-[#72001D]/90 px-4 pt-3 pb-[calc(env(safe-area-inset-bottom,0px)+14px)] backdrop-blur-md max-[360px]:px-3">
+      <footer className="shrink-0 border-t border-white/15 bg-[#72001D] px-4 pt-3 pb-[calc(env(safe-area-inset-bottom,0px)+14px)] max-[360px]:px-3">
         <div className="grid gap-2">
           <button
             type="button"
@@ -423,7 +403,7 @@ export function ShopScreen({
               if (onShopInput && !onShopInput(e.nativeEvent.isTrusted)) return;
               onConfirm();
             }}
-            className="min-h-[52px] flex-1 rounded-full bg-[#C50032] text-[#FFFFFF] text-[15px] font-extrabold shadow-[0_10px_26px_rgba(197,0,50,0.45)] transition-transform active:scale-[0.98] disabled:bg-white/15 disabled:text-white/50 disabled:shadow-none"
+            className="w-full min-h-[46px] rounded-full bg-[#C50032] text-[#FFFFFF] text-[14px] font-extrabold uppercase shadow-[0_4px_14px_rgba(0,0,0,0.22)] transition-transform active:scale-[0.98] disabled:bg-[#EFE5E7] disabled:text-[#4F4F4F] disabled:shadow-none"
           >
             {strings.shop.buyFor(formatMoney(total))}
           </button>
@@ -435,7 +415,7 @@ export function ShopScreen({
               if (onShopInput && !onShopInput(e.nativeEvent.isTrusted)) return;
               onSkip();
             }}
-            className="min-h-[52px] w-[104px] shrink-0 rounded-full border-[1.5px] border-white/50 bg-transparent text-[#FFFFFF] text-[14px] font-extrabold transition-colors hover:bg-white/10 active:scale-[0.98] disabled:opacity-45"
+            className="w-full min-h-[44px] rounded-full border-[1.5px] border-white/80 bg-transparent text-[#FFFFFF] text-[14px] font-extrabold uppercase transition-colors hover:bg-white/10 active:scale-[0.98] disabled:opacity-45"
           >
             {strings.shop.skip}
           </button>
