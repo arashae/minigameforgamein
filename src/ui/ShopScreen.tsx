@@ -86,7 +86,7 @@ export function ShopScreen({
     >
       <FactoryBackdrop variant="dark" />
       {/* Fixed Header + Balance Summary */}
-      <div className="relative z-[1] shrink-0 px-4 max-[360px]:px-3">
+      <div className="tpf-rise-in relative z-[1] shrink-0 px-4 max-[360px]:px-3">
         <header>
           <h1
             id="shop-title"
@@ -131,7 +131,7 @@ export function ShopScreen({
             <span className="text-[11px] font-bold text-[#5C5C5C]">{strings.shop.yourMoney}</span>
           </span>
           <span className="flex items-baseline gap-2">
-            <b dir="ltr" translate="no" className="tpf-num text-[22px] font-extrabold leading-tight text-[#72001D]">
+            <b key={remaining} dir="ltr" translate="no" className="tpf-num tpf-hud-bump text-[22px] font-extrabold leading-tight text-[#72001D]">
               {formatMoney(run.money)}
             </b>
             {total > 0 && (
@@ -223,9 +223,9 @@ export function ShopScreen({
                           با ۳ توکن یک دستگاه را انتخاب کن تا هر چرخه +۱ تولید کند.
                         </span>
                       </span>
-                      <span className="shrink-0">
+                      <span key={String(selected)} className="shrink-0">
                         {selected ? (
-                          <span className="inline-flex items-center gap-1 rounded-full bg-[#4CAF50] px-2.5 py-1 text-[11px] font-extrabold text-white">
+                          <span className="tpf-tag-pop inline-flex items-center gap-1 rounded-full bg-[#4CAF50] px-2.5 py-1 text-[11px] font-extrabold text-white">
                             <CheckIcon className="h-3.5 w-3.5" />
                             <span>{strings.shop.selected}</span>
                           </span>
@@ -298,9 +298,9 @@ export function ShopScreen({
                       </span>
                     </span>
 
-                    <span className="shrink-0">
+                    <span key={String(selected)} className="shrink-0">
                         {selected ? (
-                        <span className="inline-flex items-center gap-1 rounded-full bg-[#4CAF50] px-2.5 py-1 text-[11px] font-extrabold text-white">
+                        <span className="tpf-tag-pop inline-flex items-center gap-1 rounded-full bg-[#4CAF50] px-2.5 py-1 text-[11px] font-extrabold text-white">
                             <CheckIcon className="h-3.5 w-3.5" />
                           <span>{strings.shop.selected}</span>
                           </span>
@@ -324,7 +324,7 @@ export function ShopScreen({
         {/* Buy time: hourglass + price tag + stepper, minimal text */}
         <section className="mt-2.5 flex items-center justify-between gap-3 rounded-[16px] bg-[#FDFDFD] px-3.5 py-2.5 text-[#292929] shadow-[0_2px_8px_rgba(0,0,0,0.1)]">
           <span className="flex items-center gap-2.5">
-            <svg aria-hidden="true" viewBox="0 0 24 36" className="h-[30px] w-[20px] shrink-0">
+            <svg key={shop.seconds} aria-hidden="true" viewBox="0 0 24 36" className="tpf-hourglass-flip h-[30px] w-[20px] shrink-0">
               <path d="M2 3h20l-8 15 8 15H2l8-15Z" fill="rgba(232,169,12,0.18)" stroke="#72001D" strokeWidth="1.7" strokeLinejoin="round" />
             </svg>
             <span dir="ltr" className="inline-flex items-center gap-1.5 rounded-full bg-[#FFF6D6] px-2.5 py-1">
@@ -349,7 +349,7 @@ export function ShopScreen({
             >
               <MinusIcon />
             </button>
-            <b dir="ltr" translate="no" className="tpf-num min-w-[52px] text-center text-[15px] font-extrabold text-[#72001D]">
+            <b key={shop.seconds} dir="ltr" translate="no" className="tpf-num tpf-hud-bump min-w-[52px] text-center text-[15px] font-extrabold text-[#72001D]">
               +{shop.seconds}s
             </b>
             <button
@@ -391,7 +391,7 @@ export function ShopScreen({
               if (onShopInput && !onShopInput(e.nativeEvent.isTrusted)) return;
               onConfirm();
             }}
-            className="w-full min-h-[46px] rounded-full bg-[#C50032] text-[#FFFFFF] text-[14px] font-extrabold uppercase shadow-[0_4px_14px_rgba(0,0,0,0.22)] transition-transform active:scale-[0.98] disabled:bg-[#EFE5E7] disabled:text-[#4F4F4F] disabled:shadow-none"
+            className={`w-full min-h-[46px] rounded-full bg-[#C50032] text-[#FFFFFF] text-[14px] font-extrabold uppercase shadow-[0_4px_14px_rgba(0,0,0,0.22)] transition-transform active:scale-[0.98] disabled:bg-[#EFE5E7] disabled:text-[#4F4F4F] disabled:shadow-none ${total > 0 && !locked ? 'tpf-buy-pulse' : ''}`}
           >
             {strings.shop.buyFor(formatMoney(total))}
           </button>
