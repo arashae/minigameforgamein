@@ -16,6 +16,7 @@ export interface AudioSinkPort {
   playRepairDone(): void;
   playFanfare(): void;
   playCoinClink(): void;
+  setBoosterActive(count: number): void;
   startAlarm(): void;
   stopAlarm(): void;
   dispose(): void;
@@ -34,7 +35,9 @@ interface Rig {
   noiseFilter: ToneTypes.Filter;
   steam: ToneTypes.NoiseSynth;
   steamFilter: ToneTypes.Filter;
-  whistle: ToneTypes.Synth;
+  humOsc: ToneTypes.Oscillator;
+  humNoise: ToneTypes.Noise;
+  humGain: ToneTypes.Gain;
   alarmSynth: ToneTypes.Synth;
   master: ToneTypes.Gain;
 }
@@ -168,15 +171,24 @@ export class WebAudioSink implements AudioSinkPort {
       steam.volume.value = -24;
       steam.connect(steamFilter);
 
-      // Factory whistle: triangle voice with portamento for spin-up/down
-      // and steam-whistle glides.
-      const whistle = new Tone.Synth({
-        oscillator: { type: 'triangle' },
-        envelope: { attack: 0.05, decay: 0.2, sustain: 0.55, release: 0.45 },
-        portamento: 0.16,
-      });
-      whistle.volume.value = -21;
-      whistle.connect(warmth);
+      // Booster hum: a constant soft machine drone (low saw through a
+      // lowpass + faint pink-noise airflow, gentle tremolo) that runs
+      // whenever any booster is active. Gain starts at 0.
+      const humTremolo = new Tone.Gain(0).connect(master);
+      const humGain = new Tone.Gain(0).connect(humTremolo);
+      const humFilter = new Tone.Filter(260, 'lowpass').connect(humGain);
+      const humOsc = new Tone.Oscillator(54, 'sawtooth').connect(humFilter);
+      humOsc.volume.value = -16;
+      const humNoiseFilter = new Tone.Filter(1000, 'bandpass');
+      humNoiseFilter.Q.value = 0.6;
+      const humNoiseGain = new Tone.Gain(0.12).connect(humGain);
+      humNoiseFilter.connect(humNoiseGain);
+      const humNoise = new Tone.Noise('pink').connect(humNoiseFilter);
+      humNoise.volume.value = -22;
+      const humLfo = new Tone.LFO(5.5, 0.82, 1).connect(humTremolo.gain);
+      humOsc.start();
+      humNoise.start();
+      humLfo.start();
 
       const alarmFilter = new Tone.Filter(1100, 'lowpass').connect(reverb);
       const alarmSynth = new Tone.Synth({
@@ -186,7 +198,7 @@ export class WebAudioSink implements AudioSinkPort {
       alarmSynth.volume.value = -24;
       alarmSynth.connect(alarmFilter);
 
-      this.rig = { pluck, pad, membrane, metal, noise, noiseFilter, steam, steamFilter, whistle, alarmSynth, master };
+      this.rig = { pluck, pad, membrane, metal, noise, noiseFilter, steam, steamFilter, humOsc, humNoise, humGain, alarmSynth, master };
       return this.rig;
     } catch {
       return null;
@@ -255,23 +267,25 @@ export class WebAudioSink implements AudioSinkPort {
   }
 
   playOverclockPlaced(): void {
-    // Booster engages: pneumatic hiss + machine spin-up + latch clank.
+    // Booster engages: pneumatic hiss + rising plucks + latch clank.
     this.play((rig, now) => {
       rig.steamFilter.frequency.setValueAtTime(600, now);
       rig.steamFilter.frequency.exponentialRampToValueAtTime(2800, now + 0.28);
       rig.steam.triggerAttackRelease('8n', now, 0.5);
-      rig.whistle.triggerAttackRelease('C5', '4n', now, 0.45);
-      rig.whistle.frequency.rampTo('G5', 0.24, now + 0.02);
+      ['C5', 'E5', 'G5'].forEach((n, i) =>
+        rig.pluck.triggerAttackRelease(n, '8n', now + i * 0.06, 0.45),
+      );
       rig.metal.triggerAttackRelease('A6', '32n', now + 0.26, 0.35);
       rig.membrane.triggerAttackRelease('G2', '8n', now, 0.45);
     });
   }
 
   playOverclockRemoved(): void {
-    // Booster disengages: spin-down + pressure release hiss.
+    // Booster disengages: falling plucks + pressure release hiss.
     this.play((rig, now) => {
-      rig.whistle.triggerAttackRelease('G5', '4n', now, 0.4);
-      rig.whistle.frequency.rampTo('C5', 0.26, now + 0.02);
+      ['G5', 'E5', 'C5'].forEach((n, i) =>
+        rig.pluck.triggerAttackRelease(n, '8n', now + i * 0.06, 0.4),
+      );
       rig.steamFilter.frequency.setValueAtTime(2400, now + 0.08);
       rig.steamFilter.frequency.exponentialRampToValueAtTime(700, now + 0.36);
       rig.steam.triggerAttackRelease('8n', now + 0.08, 0.4);
@@ -293,14 +307,15 @@ export class WebAudioSink implements AudioSinkPort {
   }
 
   playFanfare(): void {
-    // Quota met: steam whistle blast + factory bell + warm chord.
+    // Quota met: steam release + factory bell + rising plucks + warm chord.
     this.play((rig, now) => {
       rig.membrane.triggerAttackRelease('C2', '4n', now, 0.6);
       rig.steamFilter.frequency.setValueAtTime(1400, now);
       rig.steamFilter.frequency.exponentialRampToValueAtTime(3200, now + 0.18);
       rig.steam.triggerAttackRelease('4n', now, 0.45);
-      rig.whistle.triggerAttackRelease('E6', '2n', now + 0.03, 0.4);
-      rig.whistle.frequency.rampTo('B5', 0.5, now + 0.35);
+      ['C5', 'E5', 'G5', 'C6'].forEach((n, i) =>
+        rig.pluck.triggerAttackRelease(n, '8n', now + 0.05 + i * 0.09, 0.5),
+      );
       rig.pad.triggerAttackRelease(['C4', 'E4', 'G4'], '2n', now, 0.45);
       rig.metal.triggerAttackRelease('C6', '4n', now + 0.1, 0.4);
       rig.metal.triggerAttackRelease('G6', '4n', now + 0.34, 0.35);
@@ -308,10 +323,11 @@ export class WebAudioSink implements AudioSinkPort {
   }
 
   playRunFailed(): void {
-    // Line powers down: long spin-down whine, steam sigh, final thud.
+    // Line powers down: descending plucks, steam sigh, final thud.
     this.play((rig, now) => {
-      rig.whistle.triggerAttackRelease('A4', '1n', now, 0.42);
-      rig.whistle.frequency.rampTo('A2', 1.1, now + 0.05);
+      ['E5', 'C5', 'A4', 'E4'].forEach((n, i) =>
+        rig.pluck.triggerAttackRelease(n, '4n', now + i * 0.24, 0.4),
+      );
       rig.steamFilter.frequency.setValueAtTime(2000, now + 0.15);
       rig.steamFilter.frequency.exponentialRampToValueAtTime(500, now + 1.0);
       rig.steam.triggerAttackRelease('2n', now + 0.15, 0.4);
@@ -353,11 +369,12 @@ export class WebAudioSink implements AudioSinkPort {
   }
 
   playRepairDone(): void {
-    // Machine restarts: latch clank + spin-up + bell ding.
+    // Machine restarts: latch clank + rising plucks + bell ding.
     this.play((rig, now) => {
       rig.metal.triggerAttackRelease('A6', '16n', now, 0.4);
-      rig.whistle.triggerAttackRelease('C5', '4n', now + 0.04, 0.4);
-      rig.whistle.frequency.rampTo('G5', 0.22, now + 0.06);
+      ['C5', 'E5', 'G5'].forEach((n, i) =>
+        rig.pluck.triggerAttackRelease(n, '8n', now + 0.04 + i * 0.06, 0.45),
+      );
       rig.metal.triggerAttackRelease('E7', '8n', now + 0.3, 0.35);
     });
   }
@@ -368,6 +385,23 @@ export class WebAudioSink implements AudioSinkPort {
       rig.metal.triggerAttackRelease('B6', '32n', now, 0.4);
       rig.metal.triggerAttackRelease('E7', '16n', now + 0.05, 0.38);
       rig.membrane.triggerAttackRelease('E3', '32n', now + 0.05, 0.25);
+    });
+  }
+
+  setBoosterActive(count: number): void {
+    if (count <= 0) {
+      if (this.rig && this.tone) {
+        try {
+          this.rig.humGain.gain.rampTo(0, 0.35, this.tone.now());
+        } catch {
+          // ignore
+        }
+      }
+      return;
+    }
+    this.play((rig, now) => {
+      rig.humOsc.frequency.rampTo(52 + count * 9, 0.4, now);
+      rig.humGain.gain.rampTo(Math.min(0.16, 0.07 + count * 0.03), 0.45, now);
     });
   }
 

@@ -872,6 +872,15 @@ export default function App() {
     if (pending) finalizeWaveEnd(pending.run, pending.wave);
   }, [finalizeWaveEnd]);
 
+  // Constant booster hum while any booster is active during play.
+  useEffect(() => {
+    const active =
+      screen === 'game' && !paused && waveEndPopup === null && countdown === null
+        ? hud.overclockedStations.size
+        : 0;
+    audioRef.current?.setBoosterActive(active);
+  }, [screen, paused, waveEndPopup, countdown, hud.overclockedStations]);
+
   // Day-start countdown: 3, 2, 1, برو! — glowing numbers, clock held.
   useEffect(() => {
     if (countdown === null) return;
