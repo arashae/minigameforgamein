@@ -148,6 +148,7 @@ function WaveEndPopup({
   const chipsRef = useRef<HTMLDivElement>(null);
   const [counted, setCounted] = useState(!popup.passed);
   const [moneyCount, setMoneyCount] = useState(0);
+  const [ordersCount, setOrdersCount] = useState(0);
   const onCoinRef = useRef(onCoin);
   onCoinRef.current = onCoin;
 
@@ -252,10 +253,12 @@ function WaveEndPopup({
       const progress = dur === 0 ? 1 : Math.min(1, (now - start) / dur);
       const eased = 1 - Math.pow(1 - progress, 3);
             setMoneyCount(Math.round(popup.earned * eased));
+            setOrdersCount(Math.round(popup.delivered * eased));
       if (progress < 1) {
         raf = requestAnimationFrame(step);
       } else {
                 setMoneyCount(popup.earned);
+                setOrdersCount(popup.delivered);
         setCounted(true);
       }
     };
@@ -295,7 +298,7 @@ function WaveEndPopup({
               ref={fromRef}
               className="min-w-[96px] rounded-[14px] border-[1.5px] border-[#E3C7CE] bg-[#FBF4F6] px-3.5 py-2.5"
             >
-              <b className="tpf-num block text-[22px] text-[#72001D]">{popup.delivered.toLocaleString('fa-IR')}</b>
+              <b className="tpf-num block text-[22px] text-[#72001D]">{ordersCount.toLocaleString('fa-IR')}</b>
               <span className="text-[11px] font-bold text-[#5C5C5C]">سفارش‌ها</span>
             </div>
             <span aria-hidden="true" className="text-[20px] font-black text-[#C50032]">
