@@ -272,6 +272,82 @@ export class WebAudioSink implements AudioSinkPort {
     });
   }
 
+  /** ASMR water droplet: fast pitch drop with a soft resonant body. */
+  private droplet(freq: number, delay = 0, volume = 0.09): void {
+    this.voice({
+      freq: freq * 1.9,
+      freqEnd: freq,
+      duration: 0.16,
+      volume,
+      delay,
+      cutoff: 3200,
+      partials: [[2, 0.12]],
+      reverb: 0.55,
+    });
+    this.noise({
+      duration: 0.03,
+      volume: volume * 0.18,
+      delay,
+      filterType: 'bandpass',
+      freq: freq * 2.4,
+      q: 2.5,
+      reverb: 0.4,
+    });
+  }
+
+  /** Bubble pop: short upward blip. */
+  private bubble(freq: number, delay = 0, volume = 0.07): void {
+    this.voice({
+      freq,
+      freqEnd: freq * 2.6,
+      duration: 0.09,
+      volume,
+      delay,
+      cutoff: 2600,
+      reverb: 0.5,
+    });
+  }
+
+  /** Wet splash: lowpassed noise wash with droplets on top. */
+  private splash(volume = 0.07, delay = 0): void {
+    this.noise({
+      duration: 0.32,
+      volume,
+      delay,
+      filterType: 'lowpass',
+      freq: 2400,
+      freqEnd: 700,
+      q: 0.6,
+      reverb: 0.6,
+    });
+    this.droplet(720 + Math.random() * 240, delay + 0.05, volume * 0.8);
+    this.droplet(980 + Math.random() * 300, delay + 0.11, volume * 0.6);
+    this.droplet(620 + Math.random() * 200, delay + 0.17, volume * 0.5);
+  }
+
+  /** Juicy squelch: wobbling bandpassed noise over a bending tone. */
+  private squelch(up: boolean, volume = 0.06): void {
+    this.noise({
+      duration: 0.26,
+      volume,
+      filterType: 'bandpass',
+      freq: up ? 500 : 1100,
+      freqEnd: up ? 1300 : 420,
+      q: 3.2,
+      reverb: 0.45,
+    });
+    this.voice({
+      freq: up ? 300 : 620,
+      freqEnd: up ? 640 : 280,
+      type: 'triangle',
+      duration: 0.26,
+      volume: volume * 0.8,
+      cutoff: 1600,
+      reverb: 0.45,
+    });
+    this.bubble(up ? 420 : 700, 0.1, volume * 0.7);
+  }
+
   isMuted(): boolean {
     return this.muted;
   }
@@ -298,84 +374,52 @@ export class WebAudioSink implements AudioSinkPort {
   }
 
   playDelivery(): void {
-    // Warm marimba plink, pitch nudged so repeats stay organic.
-    const base = 880 * (0.98 + Math.random() * 0.04);
-    this.voice({
-      freq: base,
-      duration: 0.34,
-      volume: 0.085,
-      partials: [
-        [2, 0.28],
-        [4, 0.06],
-      ],
-      reverb: 0.45,
-    });
-    this.voice({
-      freq: base * 1.5,
-      duration: 0.42,
-      volume: 0.05,
-      delay: 0.06,
-      partials: [[2, 0.2]],
-      reverb: 0.5,
-    });
+    // Tomato plop into the can: droplet + little splash.
+    const base = 660 * (0.96 + Math.random() * 0.08);
+    this.droplet(base, 0, 0.1);
+    this.splash(0.045, 0.02);
+    this.droplet(base * 1.5, 0.09, 0.06);
   }
 
   playOverclockPlaced(): void {
-    // Soft rising whoosh into a warm shimmer.
-    this.voice({
-      freq: 440,
-      freqEnd: 1046.5,
-      type: 'triangle',
-      duration: 0.3,
-      volume: 0.07,
-      cutoff: 2200,
-      reverb: 0.4,
-    });
-    this.noise({
-      duration: 0.22,
-      volume: 0.012,
-      filterType: 'bandpass',
-      freq: 900,
-      freqEnd: 2400,
-      q: 0.8,
-      reverb: 0.4,
-    });
-    this.voice({
-      freq: 1568,
-      duration: 0.4,
-      volume: 0.04,
-      delay: 0.12,
-      partials: [[2, 0.25]],
-      reverb: 0.55,
-    });
+    // Juicy squeeze up, finished with droplet sparkle.
+    this.squelch(true, 0.065);
+    this.droplet(1180, 0.16, 0.07);
+    this.droplet(1560, 0.23, 0.05);
   }
 
   playOverclockRemoved(): void {
-    this.voice({
-      freq: 880,
-      freqEnd: 523.25,
-      type: 'triangle',
-      duration: 0.28,
-      volume: 0.055,
-      cutoff: 2000,
-      reverb: 0.4,
-    });
+    this.squelch(false, 0.055);
+    this.droplet(740, 0.15, 0.055);
   }
 
   playRejected(): void {
+    // Wet, squishy thud.
     this.voice({
-      freq: 220,
-      freqEnd: 174,
+      freq: 190,
+      freqEnd: 120,
       duration: 0.3,
-      volume: 0.07,
-      cutoff: 800,
-      reverb: 0.3,
+      volume: 0.085,
+      cutoff: 700,
+      reverb: 0.4,
+    });
+    this.noise({
+      duration: 0.16,
+      volume: 0.03,
+      filterType: 'lowpass',
+      freq: 900,
+      freqEnd: 350,
+      q: 0.7,
+      reverb: 0.4,
     });
   }
 
   playQuotaMet(): void {
-    this.arpeggio([523.25, 659.25, 783.99, 1046.5], 0.1, 0.34);
-    this.noise({ duration: 0.25, volume: 0.02, freq: 6800, q: 0.6, delay: 0.28, reverb: 0.5 });
+    [587.33, 739.99, 880, 1174.66].forEach((f, idx) => {
+      this.droplet(f, idx * 0.09, 0.085);
+      this.bubble(f * 0.5, idx * 0.09, 0.04);
+    });
+    this.splash(0.05, 0.3);
   }
 
   playRunFailed(): void {
@@ -396,103 +440,58 @@ export class WebAudioSink implements AudioSinkPort {
   }
 
   playShopOpened(): void {
-    // Soft pop + register chime.
-    this.voice({ freq: 520, freqEnd: 780, duration: 0.1, volume: 0.06, reverb: 0.25 });
-    this.voice({
-      freq: 1318.5,
-      duration: 0.26,
-      volume: 0.055,
-      delay: 0.06,
-      partials: [
-        [2, 0.3],
-        [3.01, 0.12],
-      ],
-      reverb: 0.45,
-    });
+    this.bubble(520, 0, 0.075);
+    this.droplet(1046.5, 0.07, 0.07);
   }
 
   playClockTick(isTick: boolean, volume: number): void {
     const vol = Math.max(0.05, Math.min(0.85, volume));
-    this.noise({
-      duration: 0.045,
-      volume: vol * 0.4,
-      freq: (isTick ? 2600 : 1700) * (0.97 + Math.random() * 0.06),
-      q: 7,
-      reverb: 0.05,
-    });
-    this.voice({
-      freq: isTick ? 240 : 180,
-      freqEnd: isTick ? 144 : 108,
-      duration: 0.055,
-      volume: vol * 0.13,
-      reverb: 0.05,
-    });
+    this.droplet(isTick ? 980 : 740, 0, vol * 0.16);
   }
 
   playRepairTap(pct: number): void {
-    // Soft wooden knock, rising gently as repair progresses.
-    const base = 340 + Math.min(100, Math.max(0, pct)) * 3.4;
-    this.voice({
-      freq: base,
-      freqEnd: base * 0.72,
-      duration: 0.16,
-      volume: 0.085,
-      partials: [[2.4, 0.18]],
-      reverb: 0.35,
+    // Squishy squeeze that gets brighter as repair progresses.
+    const t = Math.min(100, Math.max(0, pct)) / 100;
+    this.noise({
+      duration: 0.14,
+      volume: 0.04,
+      filterType: 'bandpass',
+      freq: 600 + t * 700,
+      freqEnd: 1100 + t * 900,
+      q: 3,
+      reverb: 0.4,
     });
-    this.noise({ duration: 0.03, volume: 0.012, freq: 1600, q: 0.9, reverb: 0.2 });
+    this.droplet(520 + t * 520, 0.02, 0.07);
   }
 
   playRepairDone(): void {
-    this.arpeggio([587.33, 783.99, 1046.5], 0.07, 0.3);
-    this.noise({ duration: 0.18, volume: 0.018, freq: 7200, q: 0.6, delay: 0.16, reverb: 0.5 });
+    [783.99, 1046.5, 1318.5].forEach((f, idx) => this.droplet(f, idx * 0.08, 0.08));
+    this.splash(0.045, 0.2);
   }
 
   playFanfare(): void {
-    // Warm rising arpeggio into a held major chord.
-    [523.25, 659.25, 783.99, 1046.5].forEach((f, idx) => {
-      this.voice({
-        freq: f,
-        type: 'triangle',
-        duration: 0.5,
-        volume: 0.075,
-        delay: idx * 0.1,
-        partials: [[2, 0.22]],
-        reverb: 0.55,
-      });
+    // Droplet melody over a splash, warm chord underneath.
+    [523.25, 659.25, 783.99, 1046.5, 1318.5].forEach((f, idx) => {
+      this.droplet(f, idx * 0.11, 0.09);
     });
+    this.splash(0.055, 0.42);
     [523.25, 659.25, 783.99].forEach((f) => {
       this.voice({
         freq: f,
-        duration: 0.9,
-        volume: 0.05,
-        delay: 0.42,
-        partials: [[2, 0.2]],
-        reverb: 0.6,
+        duration: 0.95,
+        volume: 0.04,
+        delay: 0.45,
+        partials: [[2, 0.18]],
+        reverb: 0.65,
       });
     });
   }
 
   playCoinClink(): void {
-    const base = 1318.5 * (0.98 + Math.random() * 0.04);
-    this.voice({
-      freq: base,
-      duration: 0.45,
-      volume: 0.055,
-      partials: [
-        [2, 0.25],
-        [3, 0.08],
-      ],
-      reverb: 0.55,
-    });
-    this.voice({
-      freq: base * 1.25,
-      duration: 0.55,
-      volume: 0.04,
-      delay: 0.07,
-      partials: [[2, 0.2]],
-      reverb: 0.6,
-    });
+    const base = 1046.5 * (0.97 + Math.random() * 0.06);
+    this.droplet(base, 0, 0.075);
+    this.droplet(base * 1.335, 0.08, 0.06);
+    this.bubble(base * 0.5, 0.03, 0.035);
   }
 
   startAlarm(): void {
