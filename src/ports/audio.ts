@@ -5,7 +5,7 @@ export interface AudioSinkPort {
   setMuted(muted: boolean): void;
   toggleMute(): boolean;
   playDelivery(): void;
-  playStationProduce(stationIndex: number): void;
+  setFactoryAmbience(on: boolean): void;
   playRejected(): void;
   playQuotaMet(): void;
   playRunFailed(): void;
@@ -33,6 +33,7 @@ interface Rig {
   noiseFilter: ToneTypes.Filter;
   steam: ToneTypes.NoiseSynth;
   steamFilter: ToneTypes.Filter;
+  ambienceGain: ToneTypes.Gain;
   alarmSynth: ToneTypes.Synth;
   master: ToneTypes.Gain;
 }
@@ -166,6 +167,26 @@ export class WebAudioSink implements AudioSinkPort {
       steam.volume.value = -24;
       steam.connect(steamFilter);
 
+      // Factory ambience: constant soft background — low machinery
+      // rumble (pink noise through a lowpass), a faint 50Hz mains hum,
+      // and slow swells, like standing inside a working factory.
+      const ambienceGain = new Tone.Gain(0).connect(master);
+      const ambienceFilter = new Tone.Filter(340, 'lowpass').connect(ambienceGain);
+      const ambienceNoise = new Tone.Noise('pink').connect(ambienceFilter);
+      ambienceNoise.volume.value = -13;
+      const ambienceHum = new Tone.Oscillator(50, 'sine').connect(ambienceGain);
+      ambienceHum.volume.value = -26;
+      const ambienceHum2 = new Tone.Oscillator(100, 'sine').connect(ambienceGain);
+      ambienceHum2.volume.value = -34;
+      const ambienceLfoGain = new Tone.Gain(0).connect(master);
+      const ambienceLfo = new Tone.LFO(0.07, 0.75, 1).connect(ambienceLfoGain.gain);
+      ambienceGain.disconnect();
+      ambienceGain.connect(ambienceLfoGain);
+      ambienceNoise.start();
+      ambienceHum.start();
+      ambienceHum2.start();
+      ambienceLfo.start();
+
       const alarmFilter = new Tone.Filter(1100, 'lowpass').connect(reverb);
       const alarmSynth = new Tone.Synth({
         oscillator: { type: 'triangle' },
@@ -174,7 +195,7 @@ export class WebAudioSink implements AudioSinkPort {
       alarmSynth.volume.value = -24;
       alarmSynth.connect(alarmFilter);
 
-      this.rig = { pluck, pad, membrane, metal, noise, noiseFilter, steam, steamFilter, alarmSynth, master };
+      this.rig = { pluck, pad, membrane, metal, noise, noiseFilter, steam, steamFilter, ambienceGain, alarmSynth, master };
       return this.rig;
     } catch {
       return null;
@@ -242,28 +263,44 @@ export class WebAudioSink implements AudioSinkPort {
     });
   }
 
-  playStationProduce(stationIndex: number): void {
-    // Each station has its own quiet factory voice when it finishes a job:
-    // گلخانه tomato pop, هم‌زن bubbling stir, بسته‌بندی can sealer.
-    // (ارسال is the delivery clink.) Kept very soft — these fire often.
-    this.play((rig, now) => {
-      if (stationIndex === 0) {
-        rig.membrane.triggerAttackRelease('E4', '32n', now, 0.32);
-        rig.noiseFilter.frequency.setValueAtTime(2400, now);
-        rig.noise.triggerAttackRelease('32n', now, 0.18);
-      } else if (stationIndex === 1) {
-        rig.noiseFilter.frequency.setValueAtTime(520, now);
-        rig.noiseFilter.frequency.exponentialRampToValueAtTime(880, now + 0.14);
-        rig.noise.triggerAttackRelease('16n', now, 0.3);
-        rig.membrane.triggerAttackRelease('G3', '16n', now + 0.03, 0.28);
-        rig.pluck.triggerAttackRelease('C5', '32n', now + 0.09, 0.16);
-      } else if (stationIndex === 2) {
-        rig.metal.triggerAttackRelease('A6', '32n', now, 0.3);
-        rig.noiseFilter.frequency.setValueAtTime(3200, now);
-        rig.noise.triggerAttackRelease('32n', now, 0.22);
-        rig.membrane.triggerAttackRelease('C4', '32n', now + 0.02, 0.25);
+  private ambienceClankTimer: ReturnType<typeof setTimeout> | null = null;
+
+  setFactoryAmbience(on: boolean): void {
+    if (!on) {
+      if (this.ambienceClankTimer) {
+        clearTimeout(this.ambienceClankTimer);
+        this.ambienceClankTimer = null;
       }
+      if (this.rig && this.tone) {
+        try {
+          this.rig.ambienceGain.gain.rampTo(0, 0.6, this.tone.now());
+        } catch {
+          // ignore
+        }
+      }
+      return;
+    }
+    this.play((rig, now) => {
+      rig.ambienceGain.gain.rampTo(0.14, 1.2, now);
     });
+    // Occasional distant factory clanks, far away and quiet.
+    if (!this.ambienceClankTimer) {
+      const schedule = () => {
+        this.ambienceClankTimer = setTimeout(() => {
+          this.play((rig, now) => {
+            const notes = ['C6', 'E6', 'G5', 'A5'];
+            rig.metal.triggerAttackRelease(
+              notes[Math.floor(Math.random() * notes.length)],
+              '8n',
+              now,
+              0.1,
+            );
+          });
+          schedule();
+        }, 4000 + Math.random() * 6000);
+      };
+      schedule();
+    }
   }
 
   playRejected(): void {
@@ -385,6 +422,7 @@ export class WebAudioSink implements AudioSinkPort {
 
   dispose(): void {
     this.stopAlarm();
+    if (this.ambienceClankTimer) clearTimeout(this.ambienceClankTimer);
     if (this.rig) {
       Object.values(this.rig).forEach((node) => {
         try {
