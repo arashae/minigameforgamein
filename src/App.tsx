@@ -93,7 +93,7 @@ interface WaveEndPopupState {
 const BREAKDOWN_SEEN_KEY = 'tpf-breakdown-seen-v1';
 const TUTORIAL_DONE_KEY = 'tpf-tutorial-done-v2';
 // Scripted tutorial-wave steps (see strings.tutorial.steps)
-const TUT_STEP = { watchDelivery: 2, placeOc: 5, removeOc: 6, freePlay: 7, repair: 8, finish: 10 } as const;
+const TUT_STEP = { watchDelivery: 2, placeOc: 5, watchProduce: 6, removeOc: 7, freePlay: 8, repair: 9, finish: 11 } as const;
 
 interface GameOverSummary {
   finalScore: number;
@@ -524,6 +524,8 @@ export default function App() {
   const [shopLocked, setShopLocked] = useState(false);
   const [shopWaveDelivered, setShopWaveDelivered] = useState({ delivered: 0, quota: 0 });
   const [tutorialMode, setTutorialMode] = useState(false);
+  const tutorialProduceCountRef = useRef(0);
+  const prevSourceProgressRef = useRef(0);
   const [tutorialStep, setTutorialStep] = useState(0);
   const tutorialStepKind = strings.tutorial.steps[tutorialStep]?.kind;
   const tutorialPaused =
@@ -943,6 +945,17 @@ export default function App() {
       gameScreenRef.current?.syncFrame(activeRun, activeWave);
 
       if (tutorialMode) {
+        if (tutorialStep === TUT_STEP.watchProduce) {
+          const progress = activeWave.stations[0].progress;
+          if (prevSourceProgressRef.current > 0.5 && progress < prevSourceProgressRef.current) {
+            tutorialProduceCountRef.current += 1;
+          }
+          prevSourceProgressRef.current = progress;
+          if (tutorialProduceCountRef.current >= 2) {
+            setTutorialStep(TUT_STEP.removeOc);
+            return;
+          }
+        }
         if (tutorialStep === TUT_STEP.watchDelivery && activeWave.delivered >= 1) {
           setTutorialStep(TUT_STEP.watchDelivery + 1);
           return;
@@ -1161,8 +1174,8 @@ export default function App() {
         // Only the scripted target station responds during action steps;
         // free play (watch) allows any overclock.
         const allowed =
-          (tutorialStep === TUT_STEP.placeOc && index === 1) ||
-          (tutorialStep === TUT_STEP.removeOc && index === 1) ||
+          (tutorialStep === TUT_STEP.placeOc && index === 0) ||
+          (tutorialStep === TUT_STEP.removeOc && index === 0) ||
           (tutorialStep === TUT_STEP.repair && index === 2) ||
           tutorialStep === TUT_STEP.freePlay;
         if (!allowed) return;
@@ -1221,10 +1234,12 @@ export default function App() {
       }
 
       syncHudSnapshot(run, wave);
-      if (tutorialMode && index === 1) {
-        if (tutorialStep === TUT_STEP.placeOc && run.overclocks.has(1)) {
-          setTutorialStep(TUT_STEP.removeOc);
-        } else if (tutorialStep === TUT_STEP.removeOc && !run.overclocks.has(1)) {
+      if (tutorialMode && index === 0) {
+        if (tutorialStep === TUT_STEP.placeOc && run.overclocks.has(0)) {
+          tutorialProduceCountRef.current = 0;
+          prevSourceProgressRef.current = wave.stations[0].progress;
+          setTutorialStep(TUT_STEP.watchProduce);
+        } else if (tutorialStep === TUT_STEP.removeOc && !run.overclocks.has(0)) {
           setTutorialStep(TUT_STEP.freePlay);
         }
       }
