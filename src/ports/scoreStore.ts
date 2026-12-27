@@ -471,8 +471,25 @@ export function createLocalStorageScoreStore(
         if (res.status === 409) {
           return fetchLeaderboard(timeoutMs);
         }
-        if (res.status === 403) {
-          return { scores: updatedLocal, isShared: false, rejectedReason: 'bot' };
+        if (res.status === 400 || res.status === 403) {
+          let isBot = false;
+          if (res.status === 403) {
+            try {
+              const errBody = (await res.json()) as { code?: unknown };
+              isBot = errBody?.code === 'BOT_DETECTED';
+            } catch {
+              isBot = false;
+            }
+          }
+          if (enriched.id) {
+            saveLocal(loadLocal().filter((r) => r.id !== enriched.id));
+          }
+          const board = await fetchLeaderboard(timeoutMs);
+          return {
+            scores: board.scores,
+            isShared: false,
+            ...(isBot ? { rejectedReason: 'bot' as const } : {}),
+          };
         }
         if (!res.ok) {
           if (res.status >= 500 && attempt === 0) {
@@ -826,7 +843,8 @@ export async function fetchAdminScores(adminKey: string): Promise<{ scores: Scor
 
 
 export async function startServerRun(timeoutMs = 6000): Promise<string | null> {
-  for (let attempt = 0; attempt < 2; attempt += 1) {
+  const delays = [600, 1500, 3000];
+  for (let attempt = 0; attempt < 4; attempt += 1) {
     try {
       const res = await fetchWithTimeout(
         `${import.meta.env.BASE_URL}api/run/start`,
@@ -838,9 +856,9 @@ export async function startServerRun(timeoutMs = 6000): Promise<string | null> {
         if (typeof data.runToken === 'string') return data.runToken;
       }
     } catch {
-      // retry once on transient network drop
+      // retry on transient network drop
     }
-    if (attempt === 0) await new Promise((r) => setTimeout(r, 600));
+    if (attempt < delays.length) await new Promise((r) => setTimeout(r, delays[attempt]));
   }
   return null;
 }

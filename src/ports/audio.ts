@@ -98,10 +98,9 @@ export class WebAudioSink implements AudioSinkPort {
         if (!Ctor) return;
         this.rawContext = new Ctor();
       }
-      if (this.rawContext.state !== 'running') {
-        void this.rawContext.resume().catch(() => undefined);
-      }
-      // Silent buffer blip: the classic iOS unlock.
+      if (this.rawContext.state === 'running') return;
+      void this.rawContext.resume().catch(() => undefined);
+      // Silent buffer blip: the classic iOS unlock (only while suspended).
       const buffer = this.rawContext.createBuffer(1, 1, 22050);
       const source = this.rawContext.createBufferSource();
       source.buffer = buffer;

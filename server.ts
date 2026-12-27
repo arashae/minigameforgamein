@@ -309,9 +309,9 @@ async function loadUsedRunsFromDisk(): Promise<void> {
   }
 }
 
-const MAX_TOP_SCORES = 1000;
-const MAX_RECENT_SCORES = 500;
-const MAX_TOTAL_SCORES = 1500;
+const MAX_TOP_SCORES = 10000;
+const MAX_RECENT_SCORES = 5000;
+const MAX_TOTAL_SCORES = 15000;
 
 // In-memory store + ephemeral edit-secret hashes (never persisted or returned)
 let scores: StoredScore[] = [];
@@ -429,19 +429,21 @@ function getRunCeilings(waves: number): { maxOrders: number; maxMoney: number } 
   let maxMoney = DEFAULT_CONFIG.startMoney + 20;
   const playedWaves = waves + 1;
   for (let w = 1; w <= playedWaves; w++) {
-    const mc = demandModel.getMaxCans(w);
+    // DemandModel assumes batch=1; real runs can boost output up to bufferCap via Output Tokens.
+    const batchMult = w < 12 ? 1 : Math.min(DEFAULT_CONFIG.bufferCap, 1 + (w - 12) / 20);
+    const mc = Math.ceil(demandModel.getMaxCans(w) * batchMult);
     const q = demandModel.getQuota(w);
     maxOrders += mc;
     maxMoney += DEFAULT_CONFIG.reward * Math.min(mc, q) + DEFAULT_CONFIG.extraReward * Math.max(0, mc - q);
   }
   return {
-    maxOrders: Math.ceil(maxOrders * 1.15) + 5,
-    maxMoney: Math.ceil(maxMoney * 1.15) + 50,
+    maxOrders: Math.ceil(maxOrders * 1.25) + 5,
+    maxMoney: Math.ceil(maxMoney * 1.25) + 50,
   };
 }
 
 function isScorePlausible(waves: number, orders: number, money: number, invested = 0): boolean {
-  if (waves < 0 || waves > 50) return false;
+  if (waves < 0 || waves > 100) return false;
   const { maxOrders, maxMoney } = getRunCeilings(waves);
   if (orders > maxOrders) return false;
   if (money > maxMoney) return false;
@@ -654,6 +656,9 @@ async function loadScoresFromDisk(): Promise<void> {
         ...(utmSource ? { utmSource } : {}),
         ...(referralBonus !== undefined ? { referralBonus } : {}),
         ...(referralCount !== undefined ? { referralCount } : {}),
+        ...(typeof r.runDurationMs === 'number' && Number.isFinite(r.runDurationMs) && r.runDurationMs >= 0 ? { runDurationMs: Math.trunc(r.runDurationMs) } : {}),
+        ...(r.botTelemetry && typeof r.botTelemetry === 'object' && !Array.isArray(r.botTelemetry) ? { botTelemetry: r.botTelemetry as Record<string, unknown> } : {}),
+        ...(typeof r.flagReason === 'string' && r.flagReason.length > 0 ? { flagReason: r.flagReason.slice(0, 120) } : {}),
         ...(invested !== undefined ? { invested } : {}),
         score,
         money: r.money,
@@ -748,7 +753,7 @@ async function startServer(): Promise<void> {
 
   app.post('/api/run/start', (req: Request, res: Response) => {
     if (!requireBrowserRequest(req, res)) return;
-    if (isRateLimited(writeBuckets, getClientIp(req), 30, 60_000)) {
+    if (isRateLimited(writeBuckets, getClientIp(req), 90, 60_000)) {
       res.status(429).json({ error: 'Too many requests' });
       return;
     }
@@ -839,7 +844,7 @@ async function startServer(): Promise<void> {
   // Submit a completed run score
   app.post('/api/scores', (req: Request, res: Response) => {
     if (!requireBrowserRequest(req, res)) return;
-    if (isRateLimited(writeBuckets, getClientIp(req), 20, 60_000)) {
+    if (isRateLimited(writeBuckets, getClientIp(req), 45, 60_000)) {
       res.status(429).json({ error: 'Too many submissions' });
       return;
     }
@@ -870,6 +875,8 @@ async function startServer(): Promise<void> {
       orders > 100_000 ||
       !isScorePlausible(waves, orders, money)
     ) {
+      const c = Number.isFinite(waves) && waves >= 0 && waves <= 100 ? getRunCeilings(waves) : null;
+      console.warn('[scores] rejected(base):', { waves, orders, money, maxOrders: c?.maxOrders, maxMoney: c?.maxMoney });
       res.status(400).json({ error: 'Score validation failed' });
       return;
     }
@@ -975,10 +982,12 @@ async function startServer(): Promise<void> {
         ? Math.trunc(rawInvested)
         : NaN;
     if (!Number.isFinite(invested) || !isScorePlausible(waves, orders, money, invested)) {
+      const c = getRunCeilings(waves);
+      console.warn('[scores] rejected(invested):', { waves, orders, money, invested, maxOrders: c.maxOrders, maxMoney: c.maxMoney });
       res.status(400).json({ error: 'Score validation failed' });
       return;
     }
-    if (waves >= 4 && invested < 30) {
+    if (waves >= 8 && invested < 30) {
       res.status(403).json({ error: 'Implausible upgrade investment' });
       return;
     }

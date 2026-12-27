@@ -143,8 +143,13 @@ export const Factory3DLayer = forwardRef<Factory3DHandle, Factory3DLayerProps>(
         m.position.set(a[0], a[1], a[2]);
         envScene.add(m);
       });
-      scene.environment = pmrem.fromScene(envScene, 0.04).texture;
+      const envRT = pmrem.fromScene(envScene, 0.04);
+      scene.environment = envRT.texture;
       pmrem.dispose();
+      envScene.traverse((obj: any) => {
+        obj.geometry?.dispose?.();
+        obj.material?.dispose?.();
+      });
 
       scene.add(new THREE.HemisphereLight(0xffffff, 0x998088, 0.6));
       const dl = new THREE.DirectionalLight(0xffffff, 1.55);
@@ -509,6 +514,14 @@ export const Factory3DLayer = forwardRef<Factory3DHandle, Factory3DLayerProps>(
         renderer.render(scene, cam);
       };
 
+      const handleContextLost = (e: Event) => {
+        e.preventDefault();
+        disposed = true;
+        cancelAnimationFrame(rafId);
+        onReadyChange(false);
+      };
+      canvas.addEventListener('webglcontextlost', handleContextLost, false);
+
       renderer.setSize(width, height, false);
       onReadyChange(true);
       rafId = requestAnimationFrame(loop);
@@ -516,8 +529,20 @@ export const Factory3DLayer = forwardRef<Factory3DHandle, Factory3DLayerProps>(
       return () => {
         disposed = true;
         cancelAnimationFrame(rafId);
+        canvas.removeEventListener('webglcontextlost', handleContextLost, false);
         onReadyChange(false);
+        scene.traverse((obj: any) => {
+          obj.geometry?.dispose?.();
+          const mats = Array.isArray(obj.material) ? obj.material : obj.material ? [obj.material] : [];
+          for (const mat of mats) {
+            mat.map?.dispose?.();
+            mat.dispose?.();
+          }
+        });
+        envRT.dispose();
         renderer.dispose();
+        // Free the WebGL slot immediately; mobile browsers cap active contexts (~8).
+        renderer.forceContextLoss?.();
       };
       // eslint-disable-next-line react-hooks/exhaustive-deps
     }, []);
