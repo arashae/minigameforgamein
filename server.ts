@@ -1231,12 +1231,15 @@ async function startServer(): Promise<void> {
 
   app.get('/api/admin/scores', (req: Request, res: Response) => {
     if (!checkAdminAuth(req, res)) return;
+    res.json(buildAdminScoresPayload());
+  });
+
+  function buildAdminScoresPayload() {
     const allSorted = sortScores(scores);
     const bestPlayers = deduplicateBestPlayers(allSorted);
     const uniquePhones = new Set(scores.map((s) => s.phone).filter(Boolean));
-    // Unique referred players, not the per-record referralCount snapshots.
     const totalReferrals = firstReferredByByPhone().size;
-    res.json({
+    return {
       scores: bestPlayers,
       allScores: allSorted,
       stats: {
@@ -1245,7 +1248,130 @@ async function startServer(): Promise<void> {
         totalReferrals,
         topScore: bestPlayers[0] ? getEntryScore(bestPlayers[0]) : 0,
       },
-    });
+    };
+  }
+
+  app.post('/api/admin/scores', (req: Request, res: Response) => {
+    if (!checkAdminAuth(req, res)) return;
+    const b = (req.body && typeof req.body === 'object' ? req.body : {}) as Record<string, unknown>;
+    const name = typeof b.name === 'string' ? b.name.trim().slice(0, 60) : '';
+    if (!name) {
+      res.status(400).json({ error: 'Name is required' });
+      return;
+    }
+    const phone = sanitizePhone(b.phone);
+    const university = typeof b.university === 'string' ? b.university.trim().slice(0, 80) : undefined;
+    const major = typeof b.major === 'string' ? b.major.trim().slice(0, 80) : undefined;
+    const waves = Math.trunc(Number(b.waves));
+    const orders = Math.trunc(Number(b.orders));
+    const money = Math.trunc(Number(b.money));
+    const invested = b.invested !== undefined && b.invested !== '' ? Math.trunc(Number(b.invested)) : 0;
+    if (
+      !Number.isFinite(waves) || waves < 0 || waves > 200 ||
+      !Number.isFinite(orders) || orders < 0 || orders > 200_000 ||
+      !Number.isFinite(money) || money < 0 || money > 2_000_000 ||
+      !Number.isFinite(invested) || invested < 0 || invested > 2_000_000
+    ) {
+      res.status(400).json({ error: 'Invalid numeric score fields' });
+      return;
+    }
+    const rawScore = b.score !== undefined && b.score !== '' && b.score !== null ? Math.trunc(Number(b.score)) : NaN;
+    const score = Number.isFinite(rawScore) && rawScore >= 0 && rawScore <= 5_000_000
+      ? rawScore
+      : computeCompositeScore(waves, orders, money, invested, 0);
+    const utmSource = typeof b.utmSource === 'string' && b.utmSource.trim() ? b.utmSource.trim().slice(0, 40) : DEFAULT_UTM_SOURCE;
+    const flagReason = typeof b.flagReason === 'string' && b.flagReason.trim()
+      ? b.flagReason.trim().slice(0, 120)
+      : 'manual_admin';
+    const referralCode = sanitizeRefCode(b.referralCode);
+    const record: StoredScore = {
+      id: crypto.randomUUID(),
+      name,
+      ...(phone ? { phone } : {}),
+      ...(university ? { university } : {}),
+      ...(major ? { major } : {}),
+      ...(referralCode ? { referralCode } : {}),
+      utmSource,
+      flagReason,
+      money,
+      waves,
+      orders,
+      invested,
+      score,
+      dateEpochMs: Date.now(),
+    };
+    scores = pruneScores([...scores, record]);
+    void scheduleFlush();
+    res.status(201).json({ score: record, ...buildAdminScoresPayload() });
+  });
+
+  app.patch('/api/admin/scores/:id', (req: Request, res: Response) => {
+    if (!checkAdminAuth(req, res)) return;
+    const id = String(req.params.id || '');
+    const idx = scores.findIndex((s) => s.id === id);
+    if (idx === -1) {
+      res.status(404).json({ error: 'Score not found' });
+      return;
+    }
+    const existing = scores[idx];
+    const b = (req.body && typeof req.body === 'object' ? req.body : {}) as Record<string, unknown>;
+    const name = typeof b.name === 'string' && b.name.trim() ? b.name.trim().slice(0, 60) : existing.name;
+    const phone = b.phone !== undefined ? sanitizePhone(b.phone) : existing.phone;
+    const university = b.university !== undefined ? (typeof b.university === 'string' && b.university.trim() ? b.university.trim().slice(0, 80) : undefined) : existing.university;
+    const major = b.major !== undefined ? (typeof b.major === 'string' && b.major.trim() ? b.major.trim().slice(0, 80) : undefined) : existing.major;
+    const waves = b.waves !== undefined && b.waves !== '' ? Math.trunc(Number(b.waves)) : existing.waves;
+    const orders = b.orders !== undefined && b.orders !== '' ? Math.trunc(Number(b.orders)) : existing.orders;
+    const money = b.money !== undefined && b.money !== '' ? Math.trunc(Number(b.money)) : existing.money;
+    const invested = b.invested !== undefined && b.invested !== '' ? Math.trunc(Number(b.invested)) : (existing.invested ?? 0);
+    if (
+      !Number.isFinite(waves) || waves < 0 || waves > 200 ||
+      !Number.isFinite(orders) || orders < 0 || orders > 200_000 ||
+      !Number.isFinite(money) || money < 0 || money > 2_000_000 ||
+      !Number.isFinite(invested) || invested < 0 || invested > 2_000_000
+    ) {
+      res.status(400).json({ error: 'Invalid numeric score fields' });
+      return;
+    }
+    const rawScore = b.score !== undefined && b.score !== '' && b.score !== null ? Math.trunc(Number(b.score)) : NaN;
+    const score = Number.isFinite(rawScore) && rawScore >= 0 && rawScore <= 5_000_000
+      ? rawScore
+      : computeCompositeScore(waves, orders, money, invested, existing.referralBonus ?? 0);
+    const utmSource = b.utmSource !== undefined ? (typeof b.utmSource === 'string' && b.utmSource.trim() ? b.utmSource.trim().slice(0, 40) : existing.utmSource) : existing.utmSource;
+    const flagReason = b.flagReason !== undefined ? (typeof b.flagReason === 'string' && b.flagReason.trim() ? b.flagReason.trim().slice(0, 120) : undefined) : (existing.flagReason || 'manual_admin_edit');
+    const updated: StoredScore = {
+      ...existing,
+      name,
+      ...(phone ? { phone } : {}),
+      university,
+      major,
+      waves,
+      orders,
+      money,
+      invested,
+      score,
+      ...(utmSource ? { utmSource } : {}),
+      ...(flagReason ? { flagReason } : {}),
+    };
+    if (b.phone !== undefined && !phone) delete updated.phone;
+    if (!university) delete updated.university;
+    if (!major) delete updated.major;
+    if (!flagReason) delete updated.flagReason;
+    scores = [...scores.slice(0, idx), updated, ...scores.slice(idx + 1)];
+    void scheduleFlush();
+    res.json({ score: updated, ...buildAdminScoresPayload() });
+  });
+
+  app.delete('/api/admin/scores/:id', (req: Request, res: Response) => {
+    if (!checkAdminAuth(req, res)) return;
+    const id = String(req.params.id || '');
+    const idx = scores.findIndex((s) => s.id === id);
+    if (idx === -1) {
+      res.status(404).json({ error: 'Score not found' });
+      return;
+    }
+    scores = [...scores.slice(0, idx), ...scores.slice(idx + 1)];
+    void scheduleFlush();
+    res.json(buildAdminScoresPayload());
   });
 
   app.get('/api/admin/export.csv', (req: Request, res: Response) => {

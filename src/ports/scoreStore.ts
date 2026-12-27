@@ -410,7 +410,7 @@ export function createLocalStorageScoreStore(
         }
       }
       return {
-        scores: mergeSharedWithLocal(data.scores),
+        scores: data.scores as ScoreRecord[],
         isShared: true,
       };
     } catch {
@@ -509,7 +509,7 @@ export function createLocalStorageScoreStore(
           return { scores: updatedLocal, isShared: false };
         }
         return {
-          scores: mergeSharedWithLocal(data.scores),
+          scores: data.scores as ScoreRecord[],
           isShared: true,
         };
       } catch {
@@ -566,7 +566,7 @@ export function createLocalStorageScoreStore(
         return { scores: updatedLocal, isShared: false };
       }
       return {
-        scores: mergeSharedWithLocal(data.scores),
+        scores: data.scores as ScoreRecord[],
         isShared: true,
       };
     } catch {
@@ -950,4 +950,63 @@ export async function fetchAdminPreregisters(adminKey: string): Promise<Preregis
   if (!res.ok) throw new Error(`HTTP ${res.status}`);
   const data = (await res.json()) as { items?: PreregisterEntry[] };
   return Array.isArray(data.items) ? data.items : [];
+}
+
+export interface AdminScorePayload {
+  id?: string;
+  name: string;
+  phone?: string;
+  university?: string;
+  major?: string;
+  waves: number;
+  orders: number;
+  money: number;
+  invested?: number;
+  score?: number;
+  utmSource?: string;
+  flagReason?: string;
+}
+
+export interface AdminScoresResponse {
+  scores: ScoreRecord[];
+  allScores: ScoreRecord[];
+  stats: Record<string, unknown>;
+}
+
+export async function createAdminScore(adminKey: string, payload: AdminScorePayload): Promise<AdminScoresResponse> {
+  const res = await fetch(`${import.meta.env.BASE_URL}api/admin/scores`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", "X-Admin-Key": adminKey },
+    body: JSON.stringify(payload),
+  });
+  if (!res.ok) {
+    const err = (await res.json().catch(() => ({}))) as { error?: string };
+    throw new Error(err.error || `HTTP ${res.status}`);
+  }
+  return (await res.json()) as AdminScoresResponse;
+}
+
+export async function updateAdminScore(adminKey: string, id: string, payload: Partial<AdminScorePayload>): Promise<AdminScoresResponse> {
+  const res = await fetch(`${import.meta.env.BASE_URL}api/admin/scores/${encodeURIComponent(id)}`, {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json", "X-Admin-Key": adminKey },
+    body: JSON.stringify(payload),
+  });
+  if (!res.ok) {
+    const err = (await res.json().catch(() => ({}))) as { error?: string };
+    throw new Error(err.error || `HTTP ${res.status}`);
+  }
+  return (await res.json()) as AdminScoresResponse;
+}
+
+export async function deleteAdminScore(adminKey: string, id: string): Promise<AdminScoresResponse> {
+  const res = await fetch(`${import.meta.env.BASE_URL}api/admin/scores/${encodeURIComponent(id)}`, {
+    method: "DELETE",
+    headers: { "X-Admin-Key": adminKey },
+  });
+  if (!res.ok) {
+    const err = (await res.json().catch(() => ({}))) as { error?: string };
+    throw new Error(err.error || `HTTP ${res.status}`);
+  }
+  return (await res.json()) as AdminScoresResponse;
 }

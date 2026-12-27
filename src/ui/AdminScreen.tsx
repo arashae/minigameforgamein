@@ -1,8 +1,11 @@
 import { useState } from 'react';
 import type { ScoreRecord } from '../config/gameConfig';
 import {
+  createAdminScore,
   createAdminUtmSource,
+  deleteAdminScore,
   deleteAdminUtmSource,
+  updateAdminScore,
   fetchAdminPreregisters,
   fetchAdminScores,
   fetchAdminUtmSources,
@@ -40,6 +43,96 @@ export function AdminScreen({ onBack }: AdminScreenProps) {
   const [utmSlug, setUtmSlug] = useState('');
   const [utmLabel, setUtmLabel] = useState('');
   const [utmMsg, setUtmMsg] = useState('');
+  const [editorOpen, setEditorOpen] = useState(false);
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [scoreMsg, setScoreMsg] = useState('');
+  const [savingScore, setSavingScore] = useState(false);
+  const [form, setForm] = useState({
+    name: '',
+    phone: '',
+    university: '',
+    major: '',
+    waves: '',
+    orders: '',
+    money: '',
+    invested: '',
+    score: '',
+    utmSource: 'career_fair',
+    flagReason: '',
+  });
+
+  const resetForm = () => {
+    setEditingId(null);
+    setForm({ name: '', phone: '', university: '', major: '', waves: '', orders: '', money: '', invested: '', score: '', utmSource: 'career_fair', flagReason: '' });
+  };
+
+  const openEdit = (s: ScoreRecord) => {
+    setEditingId(s.id ?? null);
+    setForm({
+      name: s.name || '',
+      phone: s.phone || '',
+      university: s.university || '',
+      major: s.major || '',
+      waves: String(s.waves ?? 0),
+      orders: String(s.orders ?? 0),
+      money: String(s.money ?? 0),
+      invested: String(s.invested ?? 0),
+      score: typeof s.score === 'number' ? String(s.score) : '',
+      utmSource: s.utmSource || 'career_fair',
+      flagReason: (s as ScoreRecord & { flagReason?: string }).flagReason || '',
+    });
+    setScoreMsg('');
+    setEditorOpen(true);
+  };
+
+  const handleSaveScore = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (savingScore) return;
+    setSavingScore(true);
+    setScoreMsg('');
+    const payload = {
+      name: form.name.trim(),
+      phone: form.phone.trim() || undefined,
+      university: form.university.trim() || undefined,
+      major: form.major.trim() || undefined,
+      waves: Number(form.waves || 0),
+      orders: Number(form.orders || 0),
+      money: Number(form.money || 0),
+      invested: Number(form.invested || 0),
+      ...(form.score.trim() !== '' ? { score: Number(form.score) } : {}),
+      utmSource: form.utmSource.trim() || 'career_fair',
+      flagReason: form.flagReason.trim() || (editingId ? 'manual_admin_edit' : 'manual_admin'),
+    };
+    try {
+      const data = editingId
+        ? await updateAdminScore(adminKey.trim(), editingId, payload)
+        : await createAdminScore(adminKey.trim(), payload);
+      setScores(data.scores);
+      setAllScores(data.allScores);
+      setStats(data.stats);
+      setScoreMsg(editingId ? 'Score updated.' : 'Score added.');
+      resetForm();
+      setEditorOpen(false);
+    } catch (err) {
+      setScoreMsg(err instanceof Error ? err.message : 'Failed to save score.');
+    } finally {
+      setSavingScore(false);
+    }
+  };
+
+  const handleDeleteScore = async (s: ScoreRecord) => {
+    if (!s.id) return;
+    if (typeof window !== 'undefined' && !window.confirm(`Delete score for ${s.name} (${getEntryScore(s).toLocaleString()} pts)?`)) return;
+    try {
+      const data = await deleteAdminScore(adminKey.trim(), s.id);
+      setScores(data.scores);
+      setAllScores(data.allScores);
+      setStats(data.stats);
+      setScoreMsg('Score deleted.');
+    } catch (err) {
+      setScoreMsg(err instanceof Error ? err.message : 'Failed to delete score.');
+    }
+  };
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -66,11 +159,11 @@ export function AdminScreen({ onBack }: AdminScreenProps) {
   const q = normalizeSearchText(query);
   const activeList = viewMode === 'best' ? (scores ?? []) : (allScores ?? scores ?? []);
   const filtered = activeList.filter((s) => {
+    if (utmFilter && (s.utmSource || 'career_fair') !== utmFilter) return false;
     if (!q) return true;
     const hay = normalizeSearchText(
       `${s.name} ${s.phone ?? ''} ${s.university ?? ''} ${s.major ?? ''} ${s.referralCode ?? ''} ${s.utmSource ?? 'career_fair'}`,
     );
-    if (utmFilter && (s.utmSource || 'career_fair') !== utmFilter) return false;
     return hay.includes(q);
   });
   const filteredPrereg = preregisters.filter((p) => {
@@ -294,6 +387,41 @@ export function AdminScreen({ onBack }: AdminScreenProps) {
               </div>
             )}
           </div>
+          <div className="space-y-2 rounded-xl border border-[#E3C7CE] bg-white p-2.5">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-[11px] font-extrabold text-[#72001D]">Manual Score Entry / Edit</span>
+              <button
+                type="button"
+                onClick={() => {
+                  if (editorOpen) { setEditorOpen(false); resetForm(); }
+                  else { resetForm(); setEditorOpen(true); }
+                }}
+                className="rounded-lg bg-[#72001D] px-2.5 py-1 text-[10.5px] font-bold text-white"
+              >
+                {editorOpen ? 'Close' : '+ Add Score'}
+              </button>
+            </div>
+            {scoreMsg && <p className="text-[10.5px] font-semibold text-[#72001D]">{scoreMsg}</p>}
+            {editorOpen && (
+              <form onSubmit={(e) => void handleSaveScore(e)} className="grid grid-cols-2 gap-1.5 pt-1 text-[11px]">
+                <input required dir="auto" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} placeholder="Name *" className="col-span-2 min-h-[34px] rounded-lg border border-[#E3C7CE] px-2.5 focus:border-[#72001D] focus:outline-none" />
+                <input dir="ltr" value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} placeholder="Phone (09...)" className="min-h-[34px] rounded-lg border border-[#E3C7CE] px-2.5 focus:border-[#72001D] focus:outline-none" />
+                <input dir="ltr" value={form.utmSource} onChange={(e) => setForm({ ...form, utmSource: e.target.value })} placeholder="UTM source" className="min-h-[34px] rounded-lg border border-[#E3C7CE] px-2.5 focus:border-[#72001D] focus:outline-none" />
+                <input dir="auto" value={form.university} onChange={(e) => setForm({ ...form, university: e.target.value })} placeholder="University" className="min-h-[34px] rounded-lg border border-[#E3C7CE] px-2.5 focus:border-[#72001D] focus:outline-none" />
+                <input dir="auto" value={form.major} onChange={(e) => setForm({ ...form, major: e.target.value })} placeholder="Major" className="min-h-[34px] rounded-lg border border-[#E3C7CE] px-2.5 focus:border-[#72001D] focus:outline-none" />
+                <input required type="number" min="0" value={form.waves} onChange={(e) => setForm({ ...form, waves: e.target.value })} placeholder="Waves/Days *" className="min-h-[34px] rounded-lg border border-[#E3C7CE] px-2.5 focus:border-[#72001D] focus:outline-none" />
+                <input required type="number" min="0" value={form.orders} onChange={(e) => setForm({ ...form, orders: e.target.value })} placeholder="Orders *" className="min-h-[34px] rounded-lg border border-[#E3C7CE] px-2.5 focus:border-[#72001D] focus:outline-none" />
+                <input required type="number" min="0" value={form.money} onChange={(e) => setForm({ ...form, money: e.target.value })} placeholder="Money ($) *" className="min-h-[34px] rounded-lg border border-[#E3C7CE] px-2.5 focus:border-[#72001D] focus:outline-none" />
+                <input type="number" min="0" value={form.invested} onChange={(e) => setForm({ ...form, invested: e.target.value })} placeholder="Invested ($)" className="min-h-[34px] rounded-lg border border-[#E3C7CE] px-2.5 focus:border-[#72001D] focus:outline-none" />
+                <input type="number" min="0" value={form.score} onChange={(e) => setForm({ ...form, score: e.target.value })} placeholder="Score (auto if blank)" className="min-h-[34px] rounded-lg border border-[#E3C7CE] px-2.5 focus:border-[#72001D] focus:outline-none" />
+                <input dir="ltr" value={form.flagReason} onChange={(e) => setForm({ ...form, flagReason: e.target.value })} placeholder="Note / flag" className="min-h-[34px] rounded-lg border border-[#E3C7CE] px-2.5 focus:border-[#72001D] focus:outline-none" />
+                <div className="col-span-2 flex justify-end gap-1.5 pt-1">
+                  <button type="button" onClick={() => { setEditorOpen(false); resetForm(); }} className="min-h-[34px] rounded-lg border border-[#5C5C5C] px-3 text-[11px] font-bold text-[#292929]">Cancel</button>
+                  <button type="submit" disabled={savingScore} className="min-h-[34px] rounded-lg bg-[#4CAF50] px-3.5 text-[11px] font-extrabold text-white disabled:opacity-60">{savingScore ? 'Saving...' : editingId ? 'Save Changes' : 'Add Score'}</button>
+                </div>
+              </form>
+            )}
+          </div>
           <div className="flex items-center gap-2">
             <input
               type="text"
@@ -424,6 +552,12 @@ export function AdminScreen({ onBack }: AdminScreenProps) {
                     <div className="text-[10px] font-semibold text-[#5C5C5C]">
                       ${s.money} · W{s.waves} · {s.orders}
                     </div>
+                    {s.id && (
+                      <div className="mt-1 flex justify-end gap-1">
+                        <button type="button" onClick={() => openEdit(s)} className="rounded border border-[#72001D] px-1.5 py-0.5 text-[9.5px] font-bold text-[#72001D]">Edit</button>
+                        <button type="button" onClick={() => void handleDeleteScore(s)} className="rounded border border-[#C50032] px-1.5 py-0.5 text-[9.5px] font-bold text-[#C50032]">×</button>
+                      </div>
+                    )}
                   </div>
                 </div>
               ))

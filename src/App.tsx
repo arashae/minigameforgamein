@@ -1083,6 +1083,36 @@ export default function App() {
     [beginCountdown, clearAllFx, config, demandModel, navigateTo, syncHudSnapshot],
   );
 
+  // If startup network drop left runTokenRef null, retry quietly while playing
+  // so long runs do not end with 403 Missing run token.
+  useEffect(() => {
+    if (screen !== 'game' || tutorialMode || runTokenRef.current) return;
+    let cancelled = false;
+    let inFlight = false;
+    const tryFetch = () => {
+      if (cancelled || inFlight || runTokenRef.current) return;
+      inFlight = true;
+      const p = startServerRun();
+      runTokenPromiseRef.current = p;
+      void p.then((tok) => {
+        inFlight = false;
+        if (!cancelled && tok && runTokenPromiseRef.current === p) {
+          runTokenRef.current = tok;
+        }
+      });
+    };
+    const timer = window.setInterval(() => {
+      if (!runTokenRef.current) tryFetch();
+      else window.clearInterval(timer);
+    }, 30000);
+    window.addEventListener('online', tryFetch);
+    return () => {
+      cancelled = true;
+      window.clearInterval(timer);
+      window.removeEventListener('online', tryFetch);
+    };
+  }, [screen, tutorialMode]);
+
   const startRealRun = useCallback(() => {
     resetInputTelemetry();
     rngRef.current = createSessionRng();
@@ -1160,6 +1190,14 @@ export default function App() {
     }
     startRealRun();
   }, [navigateTo, startRealRun, startTutorialWave]);
+
+  const handlePlayAgain = useCallback(() => {
+    // Clear previous run pointers so editing the pre-filled form for the next
+    // booth player never overwrites the previous player's score profile.
+    lastRunRef.current = null;
+    pendingSubmissionRef.current = null;
+    navigateTo('signup');
+  }, [navigateTo]);
 
   const handleRetrySubmit = useCallback(() => {
     const last = lastSubmitRef.current;
@@ -1441,7 +1479,7 @@ export default function App() {
           strings={strings}
           playerName={playerProfile.name}
           playerPhone={playerProfile.phone}
-          onPlay={() => navigateTo('signup')}
+          onPlay={handlePlayAgain}
           onLeaderboard={() => handleOpenLeaderboard('start')}
           botResetWarning={botResetWarning}
         />
@@ -1702,7 +1740,7 @@ export default function App() {
           period={leaderboardPeriod}
           onPeriodChange={setLeaderboardPeriod}
           onBack={handleBackFromLeaderboard}
-          onPlayAgain={handlePlay}
+          onPlayAgain={handlePlayAgain}
         />
       )}
 
@@ -1718,7 +1756,7 @@ export default function App() {
           lossReason={gameOverSummary.lossReason}
           saveStatus={saveStatus}
           onRetrySubmit={handleRetrySubmit}
-          onPlayAgain={handlePlay}
+          onPlayAgain={handlePlayAgain}
           onLeaderboard={() => handleOpenLeaderboard('gameover')}
           onHome={() => navigateTo('start')}
         />

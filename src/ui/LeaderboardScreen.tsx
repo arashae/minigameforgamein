@@ -220,17 +220,19 @@ export function LeaderboardScreen({
         </div>
       </header>
 
-      <div
-        dir="rtl"
-        className="mb-3 flex items-center justify-between rounded-xl border border-[#C50032]/30 bg-[#F7E7EB] px-3.5 py-2 text-[12.5px] font-extrabold text-[#72001D]"
-      >
-        <span>{strings.leaderboard.yourCurrentRank(myRank)}</span>
-        {myEntry && (
-          <span dir="ltr" className="tpf-num text-[13px] font-extrabold text-[#292929]">
-            {strings.leaderboard.formatPts(getEntryScore(myEntry))}
-          </span>
-        )}
-      </div>
+      {myRank !== null && (
+        <div
+          dir="rtl"
+          className="mb-3 flex items-center justify-between rounded-xl border border-[#C50032]/30 bg-[#F7E7EB] px-3.5 py-2 text-[12.5px] font-extrabold text-[#72001D]"
+        >
+          <span>{strings.leaderboard.yourCurrentRank(myRank)}</span>
+          {myEntry && (
+            <span dir="ltr" className="tpf-num text-[13px] font-extrabold text-[#292929]">
+              {strings.leaderboard.formatPts(getEntryScore(myEntry))}
+            </span>
+          )}
+        </div>
+      )}
 
       <div
         role="group"
