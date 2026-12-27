@@ -1,4 +1,4 @@
-import { loadOtpSession } from './auth';
+import { clearOtpSession, loadOtpSession } from './auth';
 import { DEFAULT_CONFIG, type GameConfig, type ScoreRecord } from '../config/gameConfig';
 import { computeCompositeScore, getEntryScore } from '../core/economy';
 import type { LeaderboardPeriod } from '../core/types';
@@ -24,7 +24,7 @@ export interface InputTelemetry {
 export interface ScoreSyncResult {
   readonly scores: ScoreRecord[];
   readonly isShared: boolean;
-  readonly rejectedReason?: 'bot';
+  readonly rejectedReason?: 'bot' | 'auth';
 }
 
 export interface ScoreStorePort {
@@ -474,6 +474,10 @@ export function createLocalStorageScoreStore(
           },
           timeoutMs,
         );
+        if (res.status === 401) {
+          clearOtpSession();
+          return { scores: updatedLocal, isShared: false, rejectedReason: 'auth' as const };
+        }
         if (res.status === 409) {
           return fetchLeaderboard(timeoutMs);
         }

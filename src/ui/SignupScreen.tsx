@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import type { GameStrings } from '../ports/locale';
-import { validatePlayerProfile, type PlayerProfile } from '../ports/scoreStore';
+import { normalizeDigits, validatePlayerProfile, type PlayerProfile } from '../ports/scoreStore';
 import { clearOtpSession, loadOtpSession, requestOtp, verifyOtp } from '../ports/auth';
 import { MAJOR_OPTIONS, UNIVERSITY_OPTIONS } from '../config/gameConfig';
 import { FactoryBackdrop } from './FactoryBackdrop';
@@ -29,6 +29,7 @@ export function SignupScreen({
   onBack,
 }: SignupScreenProps) {
   const headingRef = useRef<HTMLHeadingElement>(null);
+  const otpInputRef = useRef<HTMLInputElement>(null);
   const [draftName, setDraftName] = useState(playerName);
   const [draftPhone, setDraftPhone] = useState(playerPhone);
   const [draftUniversity, setDraftUniversity] = useState(playerUniversity);
@@ -58,6 +59,18 @@ export function SignupScreen({
     return () => window.clearTimeout(t);
   }, [resendLeft]);
 
+  useEffect(() => {
+    if (otpSent) {
+      otpInputRef.current?.focus({ preventScroll: true });
+    }
+  }, [otpSent]);
+
+  const formatCountdown = (sec: number) => {
+    const m = Math.floor(sec / 60);
+    const s = sec % 60;
+    return `${m}:${String(s).padStart(2, '0')}`;
+  };
+
   const validation = validatePlayerProfile(draftName, draftPhone, draftUniversity, draftMajor);
   const showNameError = attempted && !validation.nameValid;
   const showPhoneError = attempted && !validation.phoneValid;
@@ -84,11 +97,17 @@ export function SignupScreen({
     setOtpError('');
     setOtpMsg('');
     if (!validation.phoneValid || otpBusy) return;
+    const cleanCode = normalizeDigits(otpCode).replace(/\D/g, '').slice(0, 6);
+    if (cleanCode.length !== 6) {
+      setOtpError('کد تایید باید ۶ رقم باشد.');
+      return;
+    }
     setOtpBusy(true);
-    const res = await verifyOtp(validation.sanitized.phone, otpCode);
+    const res = await verifyOtp(validation.sanitized.phone, cleanCode);
     setOtpBusy(false);
     if (!res.ok || !res.phone) {
       setOtpError(res.error || 'کد تایید نامعتبر است.');
+      otpInputRef.current?.focus();
       return;
     }
     setVerifiedPhone(res.phone);
@@ -206,15 +225,28 @@ export function SignupScreen({
               inputMode="tel"
               autoComplete="tel"
               maxLength={20}
+              disabled={otpEnabled && isPhoneVerified}
               value={draftPhone}
               onChange={(e) => {
-                setDraftPhone(e.target.value);
-                
+                const next = e.target.value;
+                setDraftPhone(next);
+                if (otpSent || otpError || otpMsg) {
+                  setOtpSent(false);
+                  setOtpCode('');
+                  setOtpError('');
+                  setOtpMsg('');
+                }
+              }}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' && otpEnabled && !isPhoneVerified && !otpSent && validation.phoneValid) {
+                  e.preventDefault();
+                  void handleRequestOtp();
+                }
               }}
               placeholder={strings.gameOver.phonePlaceholder}
               dir="ltr"
-              className={`tpf-num min-h-[40px] w-full rounded-xl border bg-[#F5F3F7] px-3 text-left text-[13px] font-semibold text-[#292929] placeholder:text-[#5C5C5C]/50 focus:bg-white focus:outline-none ${
-                showPhoneError ? 'border-[#C50032]' : 'border-[#E3C7CE] focus:border-[#72001D]'
+              className={`tpf-num min-h-[42px] w-full rounded-xl border bg-[#F5F3F7] px-3 text-left text-[13px] font-semibold text-[#292929] placeholder:text-[#5C5C5C]/50 focus:bg-white focus:outline-none disabled:opacity-75 ${
+                showPhoneError ? 'border-[#C50032]' : isPhoneVerified && otpEnabled ? 'border-[#2E7D32]/50 bg-[#F3FAF3]' : 'border-[#E3C7CE] focus:border-[#72001D]'
               }`}
             />
             {showPhoneError && (
@@ -223,56 +255,93 @@ export function SignupScreen({
               </p>
             )}
             {otpEnabled && (
-              <div className="mt-2 space-y-2 rounded-xl border border-[#E3C7CE] bg-[#FBF4F6] p-2.5">
+              <div className="mt-2.5">
                 {isPhoneVerified ? (
-                  <div className="flex items-center justify-between gap-2 text-[11.5px] font-bold text-[#2E7D32]">
-                    <span>✓ شماره تایید شد</span>
+                  <div
+                    role="status"
+                    className="flex min-h-[40px] items-center justify-between gap-2 rounded-xl border border-[#2E7D32]/30 bg-[#E8F5E9] px-3 py-1.5 text-[11.5px] font-bold text-[#1B5E20]"
+                  >
+                    <span className="inline-flex items-center gap-1.5">
+                      <span aria-hidden="true" className="grid h-5 w-5 place-items-center rounded-full bg-[#2E7D32] text-[11px] text-white">✓</span>
+                      شماره موبایل تایید شد
+                    </span>
                     <button
                       type="button"
                       onClick={handleChangePhone}
-                      className="rounded-lg border border-[#72001D] px-2 py-0.5 text-[10.5px] font-bold text-[#72001D]"
+                      className="min-h-[30px] rounded-lg border border-[#72001D]/40 bg-white px-2.5 text-[10.5px] font-bold text-[#72001D] transition-colors hover:bg-[#FBF4F6] active:scale-95"
                     >
                       تغییر شماره
                     </button>
                   </div>
                 ) : (
-                  <>
-                    <div className="flex items-center gap-2">
-                      <button
-                        type="button"
-                        disabled={otpBusy || resendLeft > 0 || !validation.phoneValid}
-                        onClick={() => void handleRequestOtp()}
-                        className="min-h-[36px] flex-1 rounded-lg bg-[#72001D] px-3 text-[11.5px] font-bold text-white disabled:opacity-50"
-                      >
-                        {resendLeft > 0 ? `ارسال مجدد (${resendLeft}s)` : otpSent ? 'ارسال مجدد کد' : 'ارسال کد تایید'}
-                      </button>
-                    </div>
-                    {otpSent && (
-                      <div className="flex items-center gap-2">
-                        <input
-                          type="text"
-                          inputMode="numeric"
-                          autoComplete="one-time-code"
-                          maxLength={6}
-                          value={otpCode}
-                          onChange={(e) => setOtpCode(e.target.value)}
-                          placeholder="کد ۶ رقمی"
-                          dir="ltr"
-                          className="tpf-num min-h-[36px] flex-1 rounded-lg border border-[#E3C7CE] bg-white px-2.5 text-center text-[14px] font-bold tracking-[0.25em] text-[#292929] focus:border-[#72001D] focus:outline-none"
-                        />
+                  <div className="space-y-2.5 rounded-xl border border-[#E3C7CE] bg-[#FBF4F6] p-3">
+                    {!otpSent ? (
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-[11px] font-semibold text-[#5C5C5C]">
+                          برای ورود، کد تایید پیامک می‌شود.
+                        </span>
                         <button
                           type="button"
-                          disabled={otpBusy || otpCode.trim().length < 6}
-                          onClick={() => void handleVerifyOtp()}
-                          className="min-h-[36px] rounded-lg bg-[#2E7D32] px-3 text-[11.5px] font-bold text-white disabled:opacity-50"
+                          disabled={otpBusy || resendLeft > 0 || !validation.phoneValid}
+                          onClick={() => void handleRequestOtp()}
+                          className="min-h-[40px] shrink-0 rounded-xl bg-[#72001D] px-3.5 text-[11.5px] font-extrabold text-white shadow-sm transition-transform active:scale-95 disabled:opacity-45"
                         >
-                          تایید
+                          {otpBusy ? 'در حال ارسال...' : resendLeft > 0 ? formatCountdown(resendLeft) : 'ارسال کد تایید'}
                         </button>
                       </div>
+                    ) : (
+                      <>
+                        <div className="flex items-center justify-between gap-2 text-[11px] font-semibold text-[#5C5C5C]">
+                          <span>
+                            کد ۶ رقمی به <b dir="ltr" className="tpf-num text-[#292929]">{validation.sanitized.phone}</b> ارسال شد
+                          </span>
+                          <button
+                            type="button"
+                            disabled={otpBusy || resendLeft > 0}
+                            onClick={() => void handleRequestOtp()}
+                            className="shrink-0 text-[10.5px] font-bold text-[#72001D] disabled:text-[#5C5C5C]/70"
+                          >
+                            {resendLeft > 0 ? `ارسال مجدد (${formatCountdown(resendLeft)})` : 'ارسال مجدد کد'}
+                          </button>
+                        </div>
+                        <div className="flex items-center gap-2">
+                          <input
+                            ref={otpInputRef}
+                            type="text"
+                            inputMode="numeric"
+                            autoComplete="one-time-code"
+                            aria-label="کد تایید ۶ رقمی"
+                            maxLength={6}
+                            value={otpCode}
+                            onChange={(e) => {
+                              const cleaned = normalizeDigits(e.target.value).replace(/\D/g, '').slice(0, 6);
+                              setOtpCode(cleaned);
+                              if (otpError) setOtpError('');
+                            }}
+                            onKeyDown={(e) => {
+                              if (e.key === 'Enter' && otpCode.length === 6 && !otpBusy) {
+                                e.preventDefault();
+                                void handleVerifyOtp();
+                              }
+                            }}
+                            placeholder="••••••"
+                            dir="ltr"
+                            className="tpf-num min-h-[44px] flex-1 rounded-xl border border-[#E3C7CE] bg-white px-3 text-center text-[18px] font-extrabold tracking-[0.35em] text-[#292929] placeholder:tracking-[0.25em] placeholder:text-[#5C5C5C]/40 focus:border-[#72001D] focus:outline-none"
+                          />
+                          <button
+                            type="button"
+                            disabled={otpBusy || otpCode.length !== 6}
+                            onClick={() => void handleVerifyOtp()}
+                            className="min-h-[44px] shrink-0 rounded-xl bg-[#2E7D32] px-4 text-[12px] font-extrabold text-white shadow-sm transition-transform active:scale-95 disabled:opacity-45"
+                          >
+                            {otpBusy ? 'بررسی...' : 'تایید کد'}
+                          </button>
+                        </div>
+                      </>
                     )}
-                    {otpMsg && <p className="text-[11px] font-semibold text-[#2E7D32]">{otpMsg}</p>}
+                    {otpMsg && <p role="status" className="text-[11px] font-semibold text-[#2E7D32]">{otpMsg}</p>}
                     {otpError && <p role="alert" className="text-[11px] font-semibold text-[#C50032]">{otpError}</p>}
-                  </>
+                  </div>
                 )}
               </div>
             )}
