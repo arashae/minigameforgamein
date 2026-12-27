@@ -64,6 +64,7 @@ import { LeaderboardScreen } from './ui/LeaderboardScreen';
 import { ShopScreen } from './ui/ShopScreen';
 import { StartScreen } from './ui/StartScreen';
 import { SignupScreen } from './ui/SignupScreen';
+import { fetchAuthConfig } from './ports/auth';
 import { TutorialOverlay } from './ui/TutorialOverlay';
 
 interface GameHudSnapshot {
@@ -361,11 +362,13 @@ export default function App() {
   }, []);
 
   const [botResetWarning, setBotResetWarning] = useState(false);
+  const [otpEnabled, setOtpEnabled] = useState(false);
   const [isAdminRoute, setIsAdminRoute] = useState<boolean>(() =>
     typeof window !== 'undefined' && window.location.hash === '#admin',
   );
 
   useEffect(() => {
+    void fetchAuthConfig().then((cfg) => setOtpEnabled(cfg.otpEnabled));
     captureReferredByFromUrl();
     const onHash = () => setIsAdminRoute(window.location.hash === '#admin');
     window.addEventListener('hashchange', onHash);
@@ -1492,6 +1495,7 @@ export default function App() {
           playerPhone={playerProfile.phone}
           playerUniversity={playerProfile.university ?? ''}
           playerMajor={playerProfile.major ?? ''}
+          otpEnabled={otpEnabled}
           onSubmit={(profile) => {
             handleSubmitProfile(profile);
             handlePlay();

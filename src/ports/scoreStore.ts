@@ -1,3 +1,4 @@
+import { loadOtpSession } from './auth';
 import { DEFAULT_CONFIG, type GameConfig, type ScoreRecord } from '../config/gameConfig';
 import { computeCompositeScore, getEntryScore } from '../core/economy';
 import type { LeaderboardPeriod } from '../core/types';
@@ -459,11 +460,16 @@ export function createLocalStorageScoreStore(
     });
     for (let attempt = 0; attempt < 2; attempt += 1) {
       try {
+        const session = loadOtpSession();
         const res = await fetchWithTimeout(
           `${import.meta.env.BASE_URL}api/scores`,
           {
             method: 'POST',
-            headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+            headers: {
+              'Content-Type': 'application/json',
+              Accept: 'application/json',
+              ...(session ? { Authorization: `Bearer ${session.token}` } : {}),
+            },
             body: payload,
           },
           timeoutMs,

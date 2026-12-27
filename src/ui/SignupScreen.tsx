@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import type { GameStrings } from '../ports/locale';
 import { validatePlayerProfile, type PlayerProfile } from '../ports/scoreStore';
+import { clearOtpSession, loadOtpSession, requestOtp, verifyOtp } from '../ports/auth';
 import { MAJOR_OPTIONS, UNIVERSITY_OPTIONS } from '../config/gameConfig';
 import { FactoryBackdrop } from './FactoryBackdrop';
 import { BackIcon, BrandMark } from './icons';
@@ -11,6 +12,7 @@ interface SignupScreenProps {
   playerPhone: string;
   playerUniversity?: string;
   playerMajor?: string;
+  otpEnabled?: boolean;
   onSubmit: (profile: PlayerProfile) => void;
   onBack: () => void;
 }
@@ -22,6 +24,7 @@ export function SignupScreen({
   playerPhone,
   playerUniversity = '',
   playerMajor = '',
+  otpEnabled = false,
   onSubmit,
   onBack,
 }: SignupScreenProps) {
@@ -37,18 +40,79 @@ export function SignupScreen({
     Boolean(playerMajor) && !MAJOR_OPTIONS.some((o) => o.value === playerMajor),
   );
   const [attempted, setAttempted] = useState(false);
+  const [verifiedPhone, setVerifiedPhone] = useState<string | null>(() => loadOtpSession()?.phone ?? null);
+  const [otpSent, setOtpSent] = useState(false);
+  const [otpCode, setOtpCode] = useState('');
+  const [otpBusy, setOtpBusy] = useState(false);
+  const [otpMsg, setOtpMsg] = useState('');
+  const [otpError, setOtpError] = useState('');
+  const [resendLeft, setResendLeft] = useState(0);
 
   useEffect(() => {
     headingRef.current?.focus({ preventScroll: true });
   }, []);
 
+  useEffect(() => {
+    if (resendLeft <= 0) return;
+    const t = window.setTimeout(() => setResendLeft((v) => Math.max(0, v - 1)), 1000);
+    return () => window.clearTimeout(t);
+  }, [resendLeft]);
+
   const validation = validatePlayerProfile(draftName, draftPhone, draftUniversity, draftMajor);
   const showNameError = attempted && !validation.nameValid;
   const showPhoneError = attempted && !validation.phoneValid;
+  const isPhoneVerified = !otpEnabled || (validation.phoneValid && verifiedPhone === validation.sanitized.phone);
+
+  const handleRequestOtp = async () => {
+    setAttempted(true);
+    setOtpError('');
+    setOtpMsg('');
+    if (!validation.phoneValid || otpBusy || resendLeft > 0) return;
+    setOtpBusy(true);
+    const res = await requestOtp(validation.sanitized.phone);
+    setOtpBusy(false);
+    if (!res.ok) {
+      setOtpError(res.error || 'ارسال کد ناموفق بود.');
+      return;
+    }
+    setOtpSent(true);
+    setResendLeft(res.resendInSec ?? 60);
+    setOtpMsg('کد تایید به شماره شما ارسال شد.');
+  };
+
+  const handleVerifyOtp = async () => {
+    setOtpError('');
+    setOtpMsg('');
+    if (!validation.phoneValid || otpBusy) return;
+    setOtpBusy(true);
+    const res = await verifyOtp(validation.sanitized.phone, otpCode);
+    setOtpBusy(false);
+    if (!res.ok || !res.phone) {
+      setOtpError(res.error || 'کد تایید نامعتبر است.');
+      return;
+    }
+    setVerifiedPhone(res.phone);
+    setOtpSent(false);
+    setOtpCode('');
+    setOtpMsg('شماره موبایل با موفقیت تایید شد.');
+  };
+
+  const handleChangePhone = () => {
+    clearOtpSession();
+    setVerifiedPhone(null);
+    setOtpSent(false);
+    setOtpCode('');
+    setOtpMsg('');
+    setOtpError('');
+  };
 
   const handleStart = () => {
     setAttempted(true);
     if (!validation.valid) return;
+    if (!isPhoneVerified) {
+      setOtpError('لطفاً ابتدا شماره موبایل خود را با کد تایید احراز کنید.');
+      return;
+    }
     onSubmit(validation.sanitized);
   };
 
@@ -158,6 +222,60 @@ export function SignupScreen({
                 {strings.gameOver.phoneError}
               </p>
             )}
+            {otpEnabled && (
+              <div className="mt-2 space-y-2 rounded-xl border border-[#E3C7CE] bg-[#FBF4F6] p-2.5">
+                {isPhoneVerified ? (
+                  <div className="flex items-center justify-between gap-2 text-[11.5px] font-bold text-[#2E7D32]">
+                    <span>✓ شماره تایید شد</span>
+                    <button
+                      type="button"
+                      onClick={handleChangePhone}
+                      className="rounded-lg border border-[#72001D] px-2 py-0.5 text-[10.5px] font-bold text-[#72001D]"
+                    >
+                      تغییر شماره
+                    </button>
+                  </div>
+                ) : (
+                  <>
+                    <div className="flex items-center gap-2">
+                      <button
+                        type="button"
+                        disabled={otpBusy || resendLeft > 0 || !validation.phoneValid}
+                        onClick={() => void handleRequestOtp()}
+                        className="min-h-[36px] flex-1 rounded-lg bg-[#72001D] px-3 text-[11.5px] font-bold text-white disabled:opacity-50"
+                      >
+                        {resendLeft > 0 ? `ارسال مجدد (${resendLeft}s)` : otpSent ? 'ارسال مجدد کد' : 'ارسال کد تایید'}
+                      </button>
+                    </div>
+                    {otpSent && (
+                      <div className="flex items-center gap-2">
+                        <input
+                          type="text"
+                          inputMode="numeric"
+                          autoComplete="one-time-code"
+                          maxLength={6}
+                          value={otpCode}
+                          onChange={(e) => setOtpCode(e.target.value)}
+                          placeholder="کد ۶ رقمی"
+                          dir="ltr"
+                          className="tpf-num min-h-[36px] flex-1 rounded-lg border border-[#E3C7CE] bg-white px-2.5 text-center text-[14px] font-bold tracking-[0.25em] text-[#292929] focus:border-[#72001D] focus:outline-none"
+                        />
+                        <button
+                          type="button"
+                          disabled={otpBusy || otpCode.trim().length < 6}
+                          onClick={() => void handleVerifyOtp()}
+                          className="min-h-[36px] rounded-lg bg-[#2E7D32] px-3 text-[11.5px] font-bold text-white disabled:opacity-50"
+                        >
+                          تایید
+                        </button>
+                      </div>
+                    )}
+                    {otpMsg && <p className="text-[11px] font-semibold text-[#2E7D32]">{otpMsg}</p>}
+                    {otpError && <p role="alert" className="text-[11px] font-semibold text-[#C50032]">{otpError}</p>}
+                  </>
+                )}
+              </div>
+            )}
           </div>
 
           <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
@@ -261,7 +379,7 @@ export function SignupScreen({
           type="button"
           onClick={handleStart}
           className={`mt-4 w-full min-h-[52px] rounded-full text-[15.5px] font-extrabold uppercase shadow-[0_6px_20px_rgba(0,0,0,0.22)] transition-all active:scale-[0.98] ${
-            validation.valid
+            validation.valid && isPhoneVerified
               ? 'bg-[#FDFDFD] text-[#72001D] hover:bg-white'
               : 'bg-white/25 text-white/70 shadow-none'
           }`}

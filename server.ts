@@ -10,6 +10,16 @@ import {
   REFERRED_BONUS_POINTS,
   REFERRER_BONUS_POINTS,
 } from './src/core/economy';
+import {
+  generateOtpCode,
+  hashOtpCode,
+  OTP_MAX_ATTEMPTS,
+  OTP_RESEND_COOLDOWN_MS,
+  OTP_TTL_MS,
+  signSessionToken,
+  verifyOtpCodeHash,
+  verifySessionToken,
+} from './src/core/otp';
 
 interface StoredScore {
   id: string;
@@ -41,6 +51,32 @@ if (!ADMIN_KEY || ADMIN_KEY.length < 16) {
   process.exit(1);
 }
 const RUN_HMAC_SECRET = process.env.RUN_HMAC_SECRET || crypto.randomBytes(32).toString('hex');
+// Feature-flagged off until an SMS provider is configured (set OTP_ENABLED=1 to enable).
+const OTP_ENABLED = process.env.OTP_ENABLED === '1' || process.env.OTP_ENABLED === 'true';
+const SESSION_SECRET = process.env.SESSION_SECRET || RUN_HMAC_SECRET;
+interface OtpChallenge {
+  hash: string;
+  expiresAt: number;
+  lastSentAt: number;
+  attempts: number;
+  hourWindowStart: number;
+  sentInHour: number;
+}
+const otpChallenges = new Map<string, OtpChallenge>();
+
+async function sendOtpSms(phone: string, code: string): Promise<void> {
+  // shortcut: console fallback only until SMS panel credentials are added; wire Kavenegar/SMS.ir via env vars here.
+  const kavenegarKey = process.env.KAVENEGAR_API_KEY;
+  const kavenegarTemplate = process.env.KAVENEGAR_TEMPLATE || 'verify';
+  if (kavenegarKey) {
+    const url = `https://api.kavenegar.com/v1/${encodeURIComponent(kavenegarKey)}/verify/lookup.json?receptor=${encodeURIComponent(phone)}&token=${encodeURIComponent(code)}&template=${encodeURIComponent(kavenegarTemplate)}`;
+    const r = await fetch(url);
+    if (!r.ok) throw new Error(`SMS provider HTTP ${r.status}`);
+    return;
+  }
+  if (IS_PROD) throw new Error('SMS provider not configured');
+  console.log(`[otp-dev] code=${code} phone=${phone}`);
+}
 const demandModel = createDemandModel(DEFAULT_CONFIG);
 const USED_RUNS_TTL_MS = 24 * 60 * 60 * 1000;
 const usedRunIds = new Map<string, number>();
@@ -751,6 +787,102 @@ async function startServer(): Promise<void> {
     return true;
   }
 
+  app.get('/api/auth/config', (_req: Request, res: Response) => {
+    res.json({ otpEnabled: OTP_ENABLED });
+  });
+
+  app.post('/api/auth/otp/request', async (req: Request, res: Response) => {
+    if (!requireBrowserRequest(req, res)) return;
+    if (!OTP_ENABLED) {
+      res.status(404).json({ error: 'OTP login is disabled' });
+      return;
+    }
+    if (isRateLimited(writeBuckets, getClientIp(req), 20, 60_000)) {
+      res.status(429).json({ error: 'Too many requests' });
+      return;
+    }
+    const body = req.body as Record<string, unknown> | null;
+    const phone = sanitizePhone(body?.phone);
+    if (!phone) {
+      res.status(400).json({ error: 'شماره موبایل معتبر نیست.' });
+      return;
+    }
+    const now = Date.now();
+    // Lazy prune expired challenges
+    for (const [k, v] of otpChallenges) {
+      if (now > v.expiresAt && now - v.hourWindowStart > 3_600_000) otpChallenges.delete(k);
+    }
+    const prev = otpChallenges.get(phone);
+    if (prev && now - prev.lastSentAt < OTP_RESEND_COOLDOWN_MS) {
+      const wait = Math.ceil((OTP_RESEND_COOLDOWN_MS - (now - prev.lastSentAt)) / 1000);
+      res.status(429).json({ error: `لطفاً ${wait} ثانیه صبر کنید.` });
+      return;
+    }
+    const hourWindowStart = prev && now - prev.hourWindowStart < 3_600_000 ? prev.hourWindowStart : now;
+    const sentInHour = prev && now - prev.hourWindowStart < 3_600_000 ? prev.sentInHour : 0;
+    if (sentInHour >= 5) {
+      res.status(429).json({ error: 'تعداد درخواست کد در این ساعت بیش از حد مجاز است.' });
+      return;
+    }
+    const code = generateOtpCode();
+    try {
+      await sendOtpSms(phone, code);
+    } catch (err) {
+      console.error('[otp] send failed:', err instanceof Error ? err.message : err);
+      res.status(502).json({ error: 'ارسال پیامک انجام نشد.' });
+      return;
+    }
+    otpChallenges.set(phone, {
+      hash: hashOtpCode(SESSION_SECRET, phone, code),
+      expiresAt: now + OTP_TTL_MS,
+      lastSentAt: now,
+      attempts: 0,
+      hourWindowStart,
+      sentInHour: sentInHour + 1,
+    });
+    res.json({ ok: true, expiresInSec: Math.round(OTP_TTL_MS / 1000), resendInSec: Math.round(OTP_RESEND_COOLDOWN_MS / 1000) });
+  });
+
+  app.post('/api/auth/otp/verify', (req: Request, res: Response) => {
+    if (!requireBrowserRequest(req, res)) return;
+    if (!OTP_ENABLED) {
+      res.status(404).json({ error: 'OTP login is disabled' });
+      return;
+    }
+    if (isRateLimited(writeBuckets, getClientIp(req), 30, 60_000)) {
+      res.status(429).json({ error: 'Too many requests' });
+      return;
+    }
+    const body = req.body as Record<string, unknown> | null;
+    const phone = sanitizePhone(body?.phone);
+    const rawCode = typeof body?.code === 'string' || typeof body?.code === 'number'
+      ? String(body.code).replace(/[۰-۹]/g, (d) => String(d.charCodeAt(0) - 0x06f0)).replace(/[٠-٩]/g, (d) => String(d.charCodeAt(0) - 0x0660)).trim()
+      : '';
+    if (!phone || !/^\d{6}$/.test(rawCode)) {
+      res.status(400).json({ error: 'کد تایید ۶ رقمی معتبر نیست.' });
+      return;
+    }
+    const challenge = otpChallenges.get(phone);
+    const now = Date.now();
+    if (!challenge || now > challenge.expiresAt) {
+      otpChallenges.delete(phone);
+      res.status(400).json({ error: 'کد تایید منقضی شده است.' });
+      return;
+    }
+    challenge.attempts += 1;
+    if (challenge.attempts > OTP_MAX_ATTEMPTS) {
+      otpChallenges.delete(phone);
+      res.status(429).json({ error: 'تعداد تلاش ناموفق بیش از حد مجاز است.' });
+      return;
+    }
+    if (!verifyOtpCodeHash(SESSION_SECRET, phone, rawCode, challenge.hash)) {
+      res.status(400).json({ error: 'کد تایید اشتباه است.' });
+      return;
+    }
+    otpChallenges.delete(phone);
+    res.json({ ok: true, phone, sessionToken: signSessionToken(SESSION_SECRET, phone, now) });
+  });
+
   app.post('/api/run/start', (req: Request, res: Response) => {
     if (!requireBrowserRequest(req, res)) return;
     if (isRateLimited(writeBuckets, getClientIp(req), 90, 60_000)) {
@@ -879,6 +1011,16 @@ async function startServer(): Promise<void> {
       console.warn('[scores] rejected(base):', { waves, orders, money, maxOrders: c?.maxOrders, maxMoney: c?.maxMoney });
       res.status(400).json({ error: 'Score validation failed' });
       return;
+    }
+
+    if (OTP_ENABLED) {
+      const authHeader = String(req.headers.authorization || '');
+      const bearer = authHeader.toLowerCase().startsWith('bearer ') ? authHeader.slice(7).trim() : '';
+      const verified = verifySessionToken(SESSION_SECRET, bearer || body.sessionToken);
+      if (!verified.ok || verified.phone !== phone) {
+        res.status(401).json({ error: 'لطفاً ابتدا شماره موبایل خود را با کد تایید احراز کنید.', code: 'OTP_REQUIRED' });
+        return;
+      }
     }
 
     if (IS_PROD && body.runToken === undefined) {
