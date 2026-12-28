@@ -62,7 +62,7 @@ export function GameOverScreen({
   const stats = [
     { icon: <SunIcon className="h-5 w-5 text-[#E8A90C]" />, value: String(wavesPassed), label: strings.gameOver.waves },
     { icon: <CanIcon className="h-5 w-5" />, value: String(totalOrders), label: strings.gameOver.orders },
-    { icon: <TrophyIcon className="h-5 w-5 text-[#72001D]" />, value: `#${rank}`, label: strings.gameOver.rank },
+    { icon: <TrophyIcon className="h-5 w-5 text-[#72001D]" />, value: rank > 0 ? `#${rank}` : '—', label: strings.gameOver.rank },
   ];
 
   return (

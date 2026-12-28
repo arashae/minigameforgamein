@@ -646,12 +646,23 @@ export default function App() {
   const computeRankForScore = useCallback(
     (list: readonly ScoreRecord[], scoreId: string, money: number, dateEpochMs: number): number => {
       const merged = deduplicateByPhone(mergeAndRankScores(list, config.rivals));
-      const idx = merged.findIndex(
+      let idx = merged.findIndex(
         (entry) =>
           (entry.id && entry.id === scoreId) ||
           (entry.isPlayer && entry.dateEpochMs === dateEpochMs && entry.money === money),
       );
-      return idx >= 0 ? idx + 1 : merged.length;
+      if (idx < 0) {
+        const phone = playerProfileRef.current.phone;
+        const rawMatch = list.find((entry) => entry.id === scoreId);
+        const hash = rawMatch?.phoneHash;
+        idx = merged.findIndex(
+          (entry) =>
+            entry.isPlayer ||
+            Boolean(phone && entry.phone === phone) ||
+            Boolean(hash && entry.phoneHash === hash),
+        );
+      }
+      return idx >= 0 ? idx + 1 : 0;
     },
     [config.rivals],
   );
