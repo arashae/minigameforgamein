@@ -765,6 +765,7 @@ async function startServer(): Promise<void> {
   const abuseStrikes = new Map<string, { count: number; resetAt: number }>();
   const abuseBans = new Map<string, number>();
   const ALLOWED_ORIGIN_RE = /^https:\/\/(?:www\.)?gamein8\.(?:com|ir)(?:\/|$)/i;
+  const ALLOWED_REFERER_RE = /^https:\/\/(?:www\.)?gamein8\.(?:com|ir)\/minigame(?:\/|\?|$)/i;
   const CLI_UA_RE = /(curl|wget|python-requests|python-urllib|httpx|aiohttp|node-fetch|undici|postmanruntime|go-http-client|httpie|libwww-perl|sqlmap|nikto)/i;
 
   function isIpBanned(ip: string): boolean {
@@ -803,9 +804,15 @@ async function startServer(): Promise<void> {
     const origin = String(req.headers['origin'] || '');
     const referer = String(req.headers['referer'] || '');
     const secFetchSite = String(req.headers['sec-fetch-site'] || '');
-    const originOk = ALLOWED_ORIGIN_RE.test(origin) || ALLOWED_ORIGIN_RE.test(referer);
+    const originOk = ALLOWED_ORIGIN_RE.test(origin) || ALLOWED_REFERER_RE.test(referer);
     const fetchSiteOk = !secFetchSite || secFetchSite === 'same-origin';
-    if (!ua || CLI_UA_RE.test(ua) || !originOk || !fetchSiteOk) {
+    if (CLI_UA_RE.test(ua)) {
+      abuseBans.set(ip, Date.now() + 30 * 60_000);
+      console.warn(`[SECURITY] Immediately banned CLI UA IP ${ip} for 30m: ${ua.slice(0, 60)}`);
+      res.status(403).json({ error: 'Browser origin required' });
+      return false;
+    }
+    if (!ua || !originOk || !fetchSiteOk) {
       recordAbuseStrike(ip, 'non-browser-request');
       res.status(403).json({ error: 'Browser origin required' });
       return false;
