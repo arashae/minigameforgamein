@@ -1014,9 +1014,9 @@ async function startServer(): Promise<void> {
           !Number.isFinite(untrustedClicks) ||
           untrustedClicks >= 8 ||
           !Number.isFinite(ocSwaps) ||
-          (Number.isFinite(sub45msClicks) && sub45msClicks >= 15) ||
+          (Number.isFinite(sub45msClicks) && (sub45msClicks >= 100 || (sub45msClicks >= 25 && untrustedClicks >= 2))) ||
           (Number.isFinite(maxClicksIn1s) && maxClicksIn1s >= 22) ||
-          (Number.isFinite(ocBurstMax) && ocBurstMax >= 20) ||
+          (Number.isFinite(ocBurstMax) && ocBurstMax >= 35) ||
           (waves >= 8 && Number.isFinite(totalClicks) && totalClicks < waves) ||
           (waves >= 6 && ocSwaps > waves * 65);
         if (hardBot) {
@@ -1374,9 +1374,9 @@ async function startServer(): Promise<void> {
     const invested = b.invested !== undefined && b.invested !== '' ? Math.trunc(Number(b.invested)) : 0;
     if (
       !Number.isFinite(waves) || waves < 0 || waves > MAX_WAVES ||
-      !Number.isFinite(orders) || orders < 0 || orders > 200_000 ||
-      !Number.isFinite(money) || money < 0 || money > 2_000_000 ||
-      !Number.isFinite(invested) || invested < 0 || invested > 2_000_000
+      !Number.isFinite(orders) || orders < 0 || orders > MAX_ORDERS ||
+      !Number.isFinite(money) || money < 0 || money > MAX_MONEY ||
+      !Number.isFinite(invested) || invested < 0 || invested > MAX_MONEY
     ) {
       res.status(400).json({ error: 'Invalid numeric score fields' });
       return;
@@ -1431,9 +1431,9 @@ async function startServer(): Promise<void> {
     const invested = b.invested !== undefined && b.invested !== '' ? Math.trunc(Number(b.invested)) : (existing.invested ?? 0);
     if (
       !Number.isFinite(waves) || waves < 0 || waves > MAX_WAVES ||
-      !Number.isFinite(orders) || orders < 0 || orders > 200_000 ||
-      !Number.isFinite(money) || money < 0 || money > 2_000_000 ||
-      !Number.isFinite(invested) || invested < 0 || invested > 2_000_000
+      !Number.isFinite(orders) || orders < 0 || orders > MAX_ORDERS ||
+      !Number.isFinite(money) || money < 0 || money > MAX_MONEY ||
+      !Number.isFinite(invested) || invested < 0 || invested > MAX_MONEY
     ) {
       res.status(400).json({ error: 'Invalid numeric score fields' });
       return;

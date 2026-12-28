@@ -1063,7 +1063,7 @@ async function startServer() {
         const ocBurstMax = Number(safeTel.ocBurstMax ?? 0);
         const webdriver = Boolean(safeTel.webdriver);
         const totalClicks = Number(safeTel.totalClicks ?? 0);
-        const hardBot = webdriver || !Number.isFinite(untrustedClicks) || untrustedClicks >= 8 || !Number.isFinite(ocSwaps) || Number.isFinite(sub45msClicks) && sub45msClicks >= 15 || Number.isFinite(maxClicksIn1s) && maxClicksIn1s >= 22 || Number.isFinite(ocBurstMax) && ocBurstMax >= 20 || waves >= 8 && Number.isFinite(totalClicks) && totalClicks < waves || waves >= 6 && ocSwaps > waves * 65;
+        const hardBot = webdriver || !Number.isFinite(untrustedClicks) || untrustedClicks >= 8 || !Number.isFinite(ocSwaps) || Number.isFinite(sub45msClicks) && (sub45msClicks >= 100 || sub45msClicks >= 25 && untrustedClicks >= 2) || Number.isFinite(maxClicksIn1s) && maxClicksIn1s >= 22 || Number.isFinite(ocBurstMax) && ocBurstMax >= 35 || waves >= 8 && Number.isFinite(totalClicks) && totalClicks < waves || waves >= 6 && ocSwaps > waves * 65;
         if (hardBot) {
           queuePending("BOT_DETECTED", `wd=${webdriver} untrusted=${untrustedClicks} sub45=${sub45msClicks} c1s=${maxClicksIn1s} burst=${ocBurstMax} swaps=${ocSwaps}`);
           res.status(403).json({
@@ -1368,7 +1368,7 @@ async function startServer() {
     const orders = Math.trunc(Number(b.orders));
     const money = Math.trunc(Number(b.money));
     const invested = b.invested !== void 0 && b.invested !== "" ? Math.trunc(Number(b.invested)) : 0;
-    if (!Number.isFinite(waves) || waves < 0 || waves > MAX_WAVES || !Number.isFinite(orders) || orders < 0 || orders > 2e5 || !Number.isFinite(money) || money < 0 || money > 2e6 || !Number.isFinite(invested) || invested < 0 || invested > 2e6) {
+    if (!Number.isFinite(waves) || waves < 0 || waves > MAX_WAVES || !Number.isFinite(orders) || orders < 0 || orders > MAX_ORDERS || !Number.isFinite(money) || money < 0 || money > MAX_MONEY || !Number.isFinite(invested) || invested < 0 || invested > MAX_MONEY) {
       res.status(400).json({ error: "Invalid numeric score fields" });
       return;
     }
@@ -1415,7 +1415,7 @@ async function startServer() {
     const orders = b.orders !== void 0 && b.orders !== "" ? Math.trunc(Number(b.orders)) : existing.orders;
     const money = b.money !== void 0 && b.money !== "" ? Math.trunc(Number(b.money)) : existing.money;
     const invested = b.invested !== void 0 && b.invested !== "" ? Math.trunc(Number(b.invested)) : existing.invested ?? 0;
-    if (!Number.isFinite(waves) || waves < 0 || waves > MAX_WAVES || !Number.isFinite(orders) || orders < 0 || orders > 2e5 || !Number.isFinite(money) || money < 0 || money > 2e6 || !Number.isFinite(invested) || invested < 0 || invested > 2e6) {
+    if (!Number.isFinite(waves) || waves < 0 || waves > MAX_WAVES || !Number.isFinite(orders) || orders < 0 || orders > MAX_ORDERS || !Number.isFinite(money) || money < 0 || money > MAX_MONEY || !Number.isFinite(invested) || invested < 0 || invested > MAX_MONEY) {
       res.status(400).json({ error: "Invalid numeric score fields" });
       return;
     }
