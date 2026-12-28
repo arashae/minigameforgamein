@@ -796,7 +796,7 @@ async function loadScoresFromDisk() {
       const name = sanitizeName(r.name);
       const phone = r.phone !== void 0 ? sanitizePhone(r.phone) : null;
       if (r.phone !== void 0 && !phone) continue;
-      if (!name || !isValidId(r.id) || typeof r.money !== "number" || !Number.isInteger(r.money) || r.money < 0 || r.money > 1e6 || typeof r.waves !== "number" || !Number.isInteger(r.waves) || r.waves < 0 || r.waves > 100 || typeof r.orders !== "number" || !Number.isInteger(r.orders) || r.orders < 0 || r.orders > 1e5 || typeof r.dateEpochMs !== "number" || !Number.isFinite(r.dateEpochMs) || r.dateEpochMs <= 0) {
+      if (!name || !isValidId(r.id) || typeof r.money !== "number" || !Number.isInteger(r.money) || r.money < 0 || r.money > MAX_MONEY || typeof r.waves !== "number" || !Number.isInteger(r.waves) || r.waves < 0 || r.waves > MAX_WAVES || typeof r.orders !== "number" || !Number.isInteger(r.orders) || r.orders < 0 || r.orders > MAX_ORDERS || typeof r.dateEpochMs !== "number" || !Number.isFinite(r.dateEpochMs) || r.dateEpochMs <= 0) {
         continue;
       }
       const university = sanitizeUniversity(r.university);
@@ -1368,7 +1368,7 @@ async function startServer() {
     const orders = Math.trunc(Number(b.orders));
     const money = Math.trunc(Number(b.money));
     const invested = b.invested !== void 0 && b.invested !== "" ? Math.trunc(Number(b.invested)) : 0;
-    if (!Number.isFinite(waves) || waves < 0 || waves > 200 || !Number.isFinite(orders) || orders < 0 || orders > 2e5 || !Number.isFinite(money) || money < 0 || money > 2e6 || !Number.isFinite(invested) || invested < 0 || invested > 2e6) {
+    if (!Number.isFinite(waves) || waves < 0 || waves > MAX_WAVES || !Number.isFinite(orders) || orders < 0 || orders > 2e5 || !Number.isFinite(money) || money < 0 || money > 2e6 || !Number.isFinite(invested) || invested < 0 || invested > 2e6) {
       res.status(400).json({ error: "Invalid numeric score fields" });
       return;
     }
@@ -1415,7 +1415,7 @@ async function startServer() {
     const orders = b.orders !== void 0 && b.orders !== "" ? Math.trunc(Number(b.orders)) : existing.orders;
     const money = b.money !== void 0 && b.money !== "" ? Math.trunc(Number(b.money)) : existing.money;
     const invested = b.invested !== void 0 && b.invested !== "" ? Math.trunc(Number(b.invested)) : existing.invested ?? 0;
-    if (!Number.isFinite(waves) || waves < 0 || waves > 200 || !Number.isFinite(orders) || orders < 0 || orders > 2e5 || !Number.isFinite(money) || money < 0 || money > 2e6 || !Number.isFinite(invested) || invested < 0 || invested > 2e6) {
+    if (!Number.isFinite(waves) || waves < 0 || waves > MAX_WAVES || !Number.isFinite(orders) || orders < 0 || orders > 2e5 || !Number.isFinite(money) || money < 0 || money > 2e6 || !Number.isFinite(invested) || invested < 0 || invested > 2e6) {
       res.status(400).json({ error: "Invalid numeric score fields" });
       return;
     }

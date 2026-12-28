@@ -680,15 +680,15 @@ async function loadScoresFromDisk(): Promise<void> {
         typeof r.money !== 'number' ||
         !Number.isInteger(r.money) ||
         r.money < 0 ||
-        r.money > 1_000_000 ||
+        r.money > MAX_MONEY ||
         typeof r.waves !== 'number' ||
         !Number.isInteger(r.waves) ||
         r.waves < 0 ||
-        r.waves > 100 ||
+        r.waves > MAX_WAVES ||
         typeof r.orders !== 'number' ||
         !Number.isInteger(r.orders) ||
         r.orders < 0 ||
-        r.orders > 100_000 ||
+        r.orders > MAX_ORDERS ||
         typeof r.dateEpochMs !== 'number' ||
         !Number.isFinite(r.dateEpochMs) ||
         r.dateEpochMs <= 0
@@ -1373,7 +1373,7 @@ async function startServer(): Promise<void> {
     const money = Math.trunc(Number(b.money));
     const invested = b.invested !== undefined && b.invested !== '' ? Math.trunc(Number(b.invested)) : 0;
     if (
-      !Number.isFinite(waves) || waves < 0 || waves > 200 ||
+      !Number.isFinite(waves) || waves < 0 || waves > MAX_WAVES ||
       !Number.isFinite(orders) || orders < 0 || orders > 200_000 ||
       !Number.isFinite(money) || money < 0 || money > 2_000_000 ||
       !Number.isFinite(invested) || invested < 0 || invested > 2_000_000
@@ -1430,7 +1430,7 @@ async function startServer(): Promise<void> {
     const money = b.money !== undefined && b.money !== '' ? Math.trunc(Number(b.money)) : existing.money;
     const invested = b.invested !== undefined && b.invested !== '' ? Math.trunc(Number(b.invested)) : (existing.invested ?? 0);
     if (
-      !Number.isFinite(waves) || waves < 0 || waves > 200 ||
+      !Number.isFinite(waves) || waves < 0 || waves > MAX_WAVES ||
       !Number.isFinite(orders) || orders < 0 || orders > 200_000 ||
       !Number.isFinite(money) || money < 0 || money > 2_000_000 ||
       !Number.isFinite(invested) || invested < 0 || invested > 2_000_000
