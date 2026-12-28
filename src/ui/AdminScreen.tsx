@@ -1,16 +1,20 @@
 import { useState } from 'react';
 import type { ScoreRecord } from '../config/gameConfig';
 import {
+  approveAdminPending,
   createAdminScore,
   createAdminUtmSource,
   deleteAdminScore,
+  dismissAdminPending,
   deleteAdminUtmSource,
   updateAdminScore,
+  fetchAdminPending,
   fetchAdminPreregisters,
   fetchAdminScores,
   fetchAdminUtmSources,
   getEntryScore,
   normalizeDigits,
+  type PendingRunEntry,
   type PreregisterEntry,
   type UtmSourceStat,
 } from '../ports/scoreStore';
@@ -39,6 +43,7 @@ export function AdminScreen({ onBack }: AdminScreenProps) {
   const [query, setQuery] = useState('');
   const [utmSources, setUtmSources] = useState<UtmSourceStat[]>([]);
   const [preregisters, setPreregisters] = useState<PreregisterEntry[]>([]);
+  const [pending, setPending] = useState<PendingRunEntry[]>([]);
   const [utmFilter, setUtmFilter] = useState<string>('');
   const [utmSlug, setUtmSlug] = useState('');
   const [utmLabel, setUtmLabel] = useState('');
@@ -143,12 +148,14 @@ export function AdminScreen({ onBack }: AdminScreenProps) {
       setScores(data.scores);
       setAllScores(data.allScores ?? data.scores);
       setStats(data.stats);
-      const [utmList, preregList] = await Promise.all([
+      const [utmList, preregList, pendingList] = await Promise.all([
         fetchAdminUtmSources(adminKey.trim()).catch(() => []),
         fetchAdminPreregisters(adminKey.trim()).catch(() => []),
+        fetchAdminPending(adminKey.trim()).catch(() => []),
       ]);
       setUtmSources(utmList);
       setPreregisters(preregList);
+      setPending(pendingList);
     } catch {
       setError('Invalid admin key or server unavailable.');
     } finally {
@@ -402,6 +409,61 @@ export function AdminScreen({ onBack }: AdminScreenProps) {
               </button>
             </div>
             {scoreMsg && <p className="text-[10.5px] font-semibold text-[#72001D]">{scoreMsg}</p>}
+            {pending.length > 0 && (
+              <div className="mb-2 rounded-xl border border-amber-300 bg-amber-50/70 p-2">
+                <div className="mb-1.5 flex items-center justify-between text-[11px] font-extrabold text-amber-900">
+                  <span>Pending / Rejected Runs ({pending.length})</span>
+                </div>
+                <div className="max-h-[220px] space-y-1.5 overflow-y-auto">
+                  {pending.map((p) => (
+                    <div key={p.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-amber-200 bg-white px-2.5 py-1.5 text-[10.5px]">
+                      <div className="min-w-0 flex-1">
+                        <div className="font-bold text-[#292929]">{p.name} <span className="font-normal text-[#5C5C5C]" dir="ltr">{p.phone}</span></div>
+                        <div className="text-[#5C5C5C]" dir="ltr">
+                          {p.score.toLocaleString()} pts · W{p.waves} · {p.orders} ord · ${p.money} · inv ${p.invested}
+                        </div>
+                        <div className="text-[10px] text-amber-800" dir="ltr">{p.rejectCode}: {p.rejectReason}</div>
+                      </div>
+                      <div className="flex shrink-0 gap-1">
+                        <button
+                          type="button"
+                          onClick={async () => {
+                            try {
+                              const data = await approveAdminPending(adminKey.trim(), p.id);
+                              setScores(data.scores);
+                              setAllScores(data.allScores);
+                              setStats(data.stats);
+                              setPending(data.pending);
+                              setScoreMsg(`Approved ${p.name}.`);
+                            } catch (err) {
+                              setScoreMsg(err instanceof Error ? err.message : 'Approve failed.');
+                            }
+                          }}
+                          className="rounded-md bg-emerald-600 px-2 py-1 text-[10px] font-bold text-white"
+                        >
+                          Approve
+                        </button>
+                        <button
+                          type="button"
+                          onClick={async () => {
+                            try {
+                              const next = await dismissAdminPending(adminKey.trim(), p.id);
+                              setPending(next);
+                              setScoreMsg(`Dismissed ${p.name}.`);
+                            } catch (err) {
+                              setScoreMsg(err instanceof Error ? err.message : 'Dismiss failed.');
+                            }
+                          }}
+                          className="rounded-md border border-[#C50032]/40 px-2 py-1 text-[10px] font-bold text-[#C50032]"
+                        >
+                          Dismiss
+                        </button>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
             {editorOpen && (
               <form onSubmit={(e) => void handleSaveScore(e)} className="grid grid-cols-2 gap-1.5 pt-1 text-[11px]">
                 <input required dir="auto" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} placeholder="Name *" className="col-span-2 min-h-[34px] rounded-lg border border-[#E3C7CE] px-2.5 focus:border-[#72001D] focus:outline-none" />

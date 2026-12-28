@@ -12,7 +12,7 @@ interface GameOverScreenProps {
   totalOrders: number;
   rank: number;
   lossReason?: string;
-  saveStatus?: 'saving' | 'saved' | 'failed' | 'blocked_bot' | 'needs_profile';
+  saveStatus?: 'saving' | 'saved' | 'failed' | 'blocked_bot' | 'pending_review' | 'needs_profile';
   onRetrySubmit?: () => void;
   onPlayAgain: () => void;
   onLeaderboard: () => void;
@@ -104,6 +104,11 @@ export function GameOverScreen({
         {saveStatus === 'blocked_bot' && (
           <div role="alert" dir="rtl" className="mb-2.5 rounded-xl border border-[#C50032]/50 bg-[#FFF1F3] px-3 py-2.5 text-start text-[11.5px] font-bold leading-relaxed text-[#72001D]">
             استفاده از هوش مصنوعی، بات یا ابزارهای خودکار در این مسابقه مجاز نیست. این امتیاز ثبت نشد — رفتار بازی ذخیره و بررسی می‌شود؛ لطفاً یک دست جدید بدون ابزار کمکی بازی کنید.
+          </div>
+        )}
+        {saveStatus === 'pending_review' && (
+          <div role="status" dir="rtl" className="mb-2.5 rounded-xl border border-amber-400/60 bg-amber-50 px-3 py-2.5 text-start text-[11.5px] font-bold leading-relaxed text-amber-900">
+            امتیاز شما ذخیره شد و برای بررسی فنی در صف تایید قرار گرفت؛ پس از تایید در جدول نمایش داده می‌شود.
           </div>
         )}
         {saveStatus === 'failed' && (

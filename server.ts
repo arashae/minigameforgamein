@@ -42,6 +42,10 @@ if (!ADMIN_KEY || ADMIN_KEY.length < 16) {
 }
 const RUN_HMAC_SECRET = process.env.RUN_HMAC_SECRET || crypto.randomBytes(32).toString('hex');
 const demandModel = createDemandModel(DEFAULT_CONFIG);
+const MAX_WAVES = 300;
+const MAX_ORDERS = 500_000;
+const MAX_MONEY = 5_000_000;
+const MAX_PENDING_RUNS = 500;
 const USED_RUNS_TTL_MS = 24 * 60 * 60 * 1000;
 const usedRunIds = new Map<string, number>();
 const adminAuthBuckets = new Map<string, RateBucket>();
@@ -53,6 +57,63 @@ const PREREG_FILE = path.resolve(DATA_DIR, 'preregisters.json');
 const USED_RUNS_FILE = path.resolve(DATA_DIR, 'used-runs.json');
 const UTM_FILE = path.resolve(DATA_DIR, 'utm-sources.json');
 const BOARD_META_FILE = path.resolve(DATA_DIR, 'board-meta.json');
+const PENDING_RUNS_FILE = path.resolve(DATA_DIR, 'pending-runs.json');
+
+interface PendingRun {
+  id: string;
+  name: string;
+  phone: string;
+  university?: string;
+  major?: string;
+  referralCode?: string;
+  referredBy?: string;
+  utmSource?: string;
+  waves: number;
+  orders: number;
+  money: number;
+  invested: number;
+  score: number;
+  hasRunToken: boolean;
+  runDurationMs?: number;
+  telemetry?: Record<string, unknown>;
+  rejectCode: string;
+  rejectReason: string;
+  ip: string;
+  dateEpochMs: number;
+}
+let pendingRuns: PendingRun[] = [];
+let pendingFlushQueue: Promise<void> = Promise.resolve();
+function schedulePendingFlush(): Promise<void> {
+  pendingFlushQueue = pendingFlushQueue
+    .then(async () => {
+      if (!PENDING_RUNS_FILE.startsWith(DATA_DIR + path.sep)) throw new Error('Invalid pending file path');
+      await fs.mkdir(DATA_DIR, { recursive: true, mode: 0o700 });
+      const tmp = `${PENDING_RUNS_FILE}.${process.pid}.${Date.now()}.tmp`;
+      await fs.writeFile(tmp, JSON.stringify(pendingRuns, null, 2), { encoding: 'utf8', mode: 0o600 });
+      await fs.rename(tmp, PENDING_RUNS_FILE);
+    })
+    .catch((err) => console.error('[pending] flush failed:', err instanceof Error ? err.message : err));
+  return pendingFlushQueue;
+}
+async function loadPendingRunsFromDisk(): Promise<void> {
+  try {
+    const raw = await fs.readFile(PENDING_RUNS_FILE, 'utf8');
+    const parsed: unknown = JSON.parse(raw);
+    if (Array.isArray(parsed)) pendingRuns = parsed.slice(0, MAX_PENDING_RUNS) as PendingRun[];
+  } catch {
+    // First run
+  }
+}
+function recordPendingRun(entry: PendingRun): void {
+  const existingIdx = pendingRuns.findIndex((p) => p.id === entry.id);
+  if (existingIdx !== -1) {
+    pendingRuns[existingIdx] = entry;
+  } else {
+    pendingRuns.unshift(entry);
+    if (pendingRuns.length > MAX_PENDING_RUNS) pendingRuns.length = MAX_PENDING_RUNS;
+  }
+  void schedulePendingFlush();
+}
 let boardResetAt = 0;
 async function loadBoardMetaFromDisk(): Promise<void> {
   try {
@@ -443,7 +504,7 @@ function getRunCeilings(waves: number): { maxOrders: number; maxMoney: number } 
 }
 
 function isScorePlausible(waves: number, orders: number, money: number, invested = 0): boolean {
-  if (waves < 0 || waves > 100) return false;
+  if (waves < 0 || waves > MAX_WAVES) return false;
   const { maxOrders, maxMoney } = getRunCeilings(waves);
   if (orders > maxOrders) return false;
   if (money > maxMoney) return false;
@@ -681,6 +742,7 @@ async function startServer(): Promise<void> {
   await loadUsedRunsFromDisk();
   await loadUtmSourcesFromDisk();
   await loadBoardMetaFromDisk();
+  await loadPendingRunsFromDisk();
 
   const app = express();
   app.disable('x-powered-by');
@@ -861,47 +923,92 @@ async function startServer(): Promise<void> {
     const waves = typeof body.waves === 'number' ? Math.trunc(body.waves) : NaN;
     const orders = typeof body.orders === 'number' ? Math.trunc(body.orders) : NaN;
 
+    if (!name || !phone || !Number.isFinite(money) || money < 0 || !Number.isFinite(waves) || waves < 0 || !Number.isFinite(orders) || orders < 0) {
+      res.status(400).json({ error: 'Score validation failed', code: 'VALIDATION_FAILED' });
+      return;
+    }
+
+    const id = isValidId(body.id) ? body.id : crypto.randomUUID();
+    // Idempotent retry: return 200 OK with the already-saved score instead of 409
+    const existingScore = scores.find((s) => s.id === id);
+    if (existingScore) {
+      res.status(200).json({ score: toPublicScore(existingScore), scores: toPublicScores(scores), alreadySaved: true });
+      return;
+    }
+
+    const university = sanitizeUniversity(body.university);
+    const major = sanitizeUniversity(body.major);
+    const rawInvested = body.invested === undefined ? 0 : body.invested;
+    const invested =
+      typeof rawInvested === 'number' && Number.isFinite(rawInvested) && rawInvested >= 0
+        ? Math.trunc(rawInvested)
+        : 0;
+    const safeTel = body.telemetry && typeof body.telemetry === 'object'
+      ? (body.telemetry as Record<string, unknown>)
+      : undefined;
+    const referralCodePreview = sanitizeRefCode(body.referralCode);
+    const submittedReferredByPreview = sanitizeRefCode(body.referredBy);
+    const utmSourcePreview = sanitizeUtmSource(body.utmSource) || DEFAULT_UTM_SOURCE;
+    const queuePending = (rejectCode: string, rejectReason: string, runDurationMs?: number) => {
+      recordPendingRun({
+        id,
+        name,
+        phone,
+        ...(university ? { university } : {}),
+        ...(major ? { major } : {}),
+        ...(referralCodePreview ? { referralCode: referralCodePreview } : {}),
+        ...(submittedReferredByPreview ? { referredBy: submittedReferredByPreview } : {}),
+        utmSource: utmSourcePreview,
+        waves,
+        orders,
+        money,
+        invested,
+        score: computeCompositeScore(waves, orders, money, invested, 0),
+        hasRunToken: body.runToken !== undefined,
+        ...(runDurationMs !== undefined ? { runDurationMs } : {}),
+        ...(safeTel ? { telemetry: safeTel } : {}),
+        rejectCode,
+        rejectReason,
+        ip: getClientIp(req),
+        dateEpochMs: Date.now(),
+      });
+    };
+
     if (
-      !name ||
-      !phone ||
-      !Number.isFinite(money) ||
-      money < 0 ||
-      money > 1_000_000 ||
-      !Number.isFinite(waves) ||
-      waves < 0 ||
-      waves > 100 ||
-      !Number.isFinite(orders) ||
-      orders < 0 ||
-      orders > 100_000 ||
+      money > MAX_MONEY ||
+      waves > MAX_WAVES ||
+      orders > MAX_ORDERS ||
       !isScorePlausible(waves, orders, money)
     ) {
-      const c = Number.isFinite(waves) && waves >= 0 && waves <= 100 ? getRunCeilings(waves) : null;
+      const c = waves <= MAX_WAVES ? getRunCeilings(waves) : null;
       console.warn('[scores] rejected(base):', { waves, orders, money, maxOrders: c?.maxOrders, maxMoney: c?.maxMoney });
-      res.status(400).json({ error: 'Score validation failed' });
+      queuePending('VALIDATION_FAILED', `ceiling waves=${waves} orders=${orders}/${c?.maxOrders ?? 'cap'} money=${money}/${c?.maxMoney ?? 'cap'}`);
+      res.status(400).json({ error: 'Score validation failed', code: 'VALIDATION_FAILED', savedForReview: true });
       return;
     }
 
     if (IS_PROD && body.runToken === undefined) {
-      res.status(403).json({ error: 'Missing run token' });
+      queuePending('RUN_TOKEN_MISSING', 'Missing run token (likely offline at run start)');
+      res.status(403).json({ error: 'Missing run token', code: 'RUN_TOKEN_MISSING', savedForReview: true });
       return;
     }
 
     if (body.runToken !== undefined || body.telemetry !== undefined) {
-      const tel = body.telemetry as Record<string, unknown> | undefined;
-      if (!tel || typeof tel !== 'object') {
+      if (!safeTel) {
         if (IS_PROD && waves >= 4) {
-          res.status(403).json({ error: 'Missing input telemetry' });
+          queuePending('MISSING_TELEMETRY', 'Missing input telemetry');
+          res.status(403).json({ error: 'Missing input telemetry', code: 'MISSING_TELEMETRY', savedForReview: true });
           return;
         }
       } else {
-        const untrustedClicks = Number(tel.untrustedClicks ?? 0);
-        const minDeltaMs = tel.minDeltaMs === null || tel.minDeltaMs === undefined ? null : Number(tel.minDeltaMs);
-        const maxClicksIn1s = Number(tel.maxClicksIn1s ?? 0);
-        const ocSwaps = Number(tel.ocSwaps ?? 0);
-        const sub45msClicks = Number(tel.sub45msClicks ?? 0);
-        const ocBurstMax = Number(tel.ocBurstMax ?? 0);
-        const webdriver = Boolean(tel.webdriver);
-        const totalClicks = Number(tel.totalClicks ?? 0);
+        const untrustedClicks = Number(safeTel.untrustedClicks ?? 0);
+        const minDeltaMs = safeTel.minDeltaMs === null || safeTel.minDeltaMs === undefined ? null : Number(safeTel.minDeltaMs);
+        const maxClicksIn1s = Number(safeTel.maxClicksIn1s ?? 0);
+        const ocSwaps = Number(safeTel.ocSwaps ?? 0);
+        const sub45msClicks = Number(safeTel.sub45msClicks ?? 0);
+        const ocBurstMax = Number(safeTel.ocBurstMax ?? 0);
+        const webdriver = Boolean(safeTel.webdriver);
+        const totalClicks = Number(safeTel.totalClicks ?? 0);
         const hardBot =
           webdriver ||
           !Number.isFinite(untrustedClicks) ||
@@ -913,9 +1020,11 @@ async function startServer(): Promise<void> {
           (waves >= 8 && Number.isFinite(totalClicks) && totalClicks < waves) ||
           (waves >= 6 && ocSwaps > waves * 65);
         if (hardBot) {
+          queuePending('BOT_DETECTED', `wd=${webdriver} untrusted=${untrustedClicks} sub45=${sub45msClicks} c1s=${maxClicksIn1s} burst=${ocBurstMax} swaps=${ocSwaps}`);
           res.status(403).json({
             error: 'Automated input or AI tool detected. Please play manually without automation.',
             code: 'BOT_DETECTED',
+            savedForReview: true,
           });
           return;
         }
@@ -939,34 +1048,28 @@ async function startServer(): Promise<void> {
       }
     }
 
+    let pendingRunTokenToConsume: { runId: string; expiresAt: number } | null = null;
     if (body.runToken !== undefined) {
       const vt = verifyRunToken(body.runToken);
       if (!vt.ok || !vt.runId || !vt.issuedAt) {
-        res.status(403).json({ error: 'Invalid run token' });
+        queuePending('RUN_TOKEN_INVALID', 'Invalid or rotated run token signature');
+        res.status(403).json({ error: 'Invalid run token', code: 'RUN_TOKEN_INVALID', savedForReview: true });
         return;
       }
       pruneUsedRuns();
       if (usedRunIds.has(vt.runId)) {
-        res.status(409).json({ error: 'Run token already used' });
+        res.status(409).json({ error: 'Run token already used', code: 'RUN_TOKEN_REUSED' });
         return;
       }
       const nowMs = Date.now();
       const elapsedMs = nowMs - vt.issuedAt;
-      // Reject stale (>24h) or impossibly fast run tokens
       if (elapsedMs > USED_RUNS_TTL_MS || elapsedMs < Math.max(10_000, waves * 12_000)) {
-        res.status(400).json({ error: 'Run duration implausible' });
+        queuePending('RUN_DURATION_IMPLAUSIBLE', `elapsedMs=${elapsedMs} waves=${waves}`, elapsedMs);
+        res.status(400).json({ error: 'Run duration implausible', code: 'RUN_DURATION_IMPLAUSIBLE', savedForReview: true });
         return;
       }
       (req as Request & { _runDurationMs?: number })._runDurationMs = elapsedMs;
-      usedRunIds.set(vt.runId, vt.issuedAt + USED_RUNS_TTL_MS);
-      void scheduleUsedRunsFlush();
-    }
-
-    const id = isValidId(body.id) ? body.id : crypto.randomUUID();
-    // Avoid duplicate insertion for the same id
-    if (scores.some((s) => s.id === id)) {
-      res.status(409).json({ error: 'Score already submitted' });
-      return;
+      pendingRunTokenToConsume = { runId: vt.runId, expiresAt: vt.issuedAt + USED_RUNS_TTL_MS };
     }
 
     const editSecret =
@@ -974,21 +1077,16 @@ async function startServer(): Promise<void> {
         ? body.editSecret
         : null;
 
-    const university = sanitizeUniversity(body.university);
-    const major = sanitizeUniversity(body.major);
-    const rawInvested = body.invested === undefined ? 0 : body.invested;
-    const invested =
-      typeof rawInvested === 'number' && Number.isFinite(rawInvested) && rawInvested >= 0
-        ? Math.trunc(rawInvested)
-        : NaN;
     if (!Number.isFinite(invested) || !isScorePlausible(waves, orders, money, invested)) {
       const c = getRunCeilings(waves);
       console.warn('[scores] rejected(invested):', { waves, orders, money, invested, maxOrders: c.maxOrders, maxMoney: c.maxMoney });
-      res.status(400).json({ error: 'Score validation failed' });
+      queuePending('VALIDATION_FAILED', `invested=${invested} money=${money} maxMoney=${c.maxMoney}`);
+      res.status(400).json({ error: 'Score validation failed', code: 'VALIDATION_FAILED', savedForReview: true });
       return;
     }
     if (waves >= 8 && invested < 30) {
-      res.status(403).json({ error: 'Implausible upgrade investment' });
+      queuePending('IMPLAUSIBLE_INVESTMENT', `waves=${waves} invested=${invested}`);
+      res.status(403).json({ error: 'Implausible upgrade investment', code: 'IMPLAUSIBLE_INVESTMENT', savedForReview: true });
       return;
     }
     const referralCode = sanitizeRefCode(body.referralCode);
@@ -1057,6 +1155,14 @@ async function startServer(): Promise<void> {
       upsertReferralIdentity(referralCode, name, phone);
     }
 
+    if (pendingRunTokenToConsume) {
+      usedRunIds.set(pendingRunTokenToConsume.runId, pendingRunTokenToConsume.expiresAt);
+      void scheduleUsedRunsFlush();
+    }
+    if (pendingRuns.some((p) => p.id === id)) {
+      pendingRuns = pendingRuns.filter((p) => p.id !== id);
+      void schedulePendingFlush();
+    }
     scores = pruneScores([...scores, record]);
     void scheduleFlush();
 
@@ -1372,6 +1478,77 @@ async function startServer(): Promise<void> {
     scores = [...scores.slice(0, idx), ...scores.slice(idx + 1)];
     void scheduleFlush();
     res.json(buildAdminScoresPayload());
+  });
+
+  app.get('/api/admin/pending', (req: Request, res: Response) => {
+    if (!checkAdminAuth(req, res)) return;
+    res.setHeader('Cache-Control', 'no-store');
+    res.json({ pending: pendingRuns });
+  });
+
+  app.post('/api/admin/pending/:id/approve', (req: Request, res: Response) => {
+    if (!checkAdminAuth(req, res)) return;
+    const id = String(req.params.id || '');
+    const idx = pendingRuns.findIndex((p) => p.id === id);
+    if (idx === -1) {
+      res.status(404).json({ error: 'Pending run not found' });
+      return;
+    }
+    const p = pendingRuns[idx];
+    if (scores.some((s) => s.id === p.id)) {
+      pendingRuns.splice(idx, 1);
+      void schedulePendingFlush();
+      res.json({ pending: pendingRuns, ...buildAdminScoresPayload() });
+      return;
+    }
+    const priorReferredBy = firstReferredByByPhone().get(p.phone);
+    const referredBy =
+      priorReferredBy ??
+      (p.referredBy && p.referredBy !== p.referralCode && !isOwnReferralCode(p.referredBy, p.phone)
+        ? p.referredBy
+        : undefined);
+    const referredBonus = referredBy && isKnownReferrer(referredBy, p.phone) ? REFERRED_BONUS_POINTS : 0;
+    const referralCount = p.referralCode ? referralUseCountForPhone(p.phone) : 0;
+    const referralBonus = Math.min(referralCount, MAX_COUNTED_REFERRALS) * REFERRER_BONUS_POINTS + referredBonus;
+    const record: StoredScore = {
+      id: p.id,
+      name: p.name,
+      phone: p.phone,
+      ...(p.university ? { university: p.university } : {}),
+      ...(p.major ? { major: p.major } : {}),
+      ...(p.referralCode ? { referralCode: p.referralCode } : {}),
+      ...(referredBy ? { referredBy } : {}),
+      ...(referralBonus > 0 ? { referralBonus } : {}),
+      ...(referralCount > 0 ? { referralCount } : {}),
+      utmSource: p.utmSource || DEFAULT_UTM_SOURCE,
+      ...(p.runDurationMs !== undefined ? { runDurationMs: p.runDurationMs } : {}),
+      ...(p.telemetry ? { botTelemetry: p.telemetry } : {}),
+      flagReason: `approved:${p.rejectCode}`,
+      invested: p.invested,
+      score: computeCompositeScore(p.waves, p.orders, p.money, p.invested, referralBonus),
+      money: p.money,
+      waves: p.waves,
+      orders: p.orders,
+      dateEpochMs: p.dateEpochMs,
+    };
+    scores = pruneScores([...scores, record]);
+    pendingRuns.splice(idx, 1);
+    void scheduleFlush();
+    void schedulePendingFlush();
+    res.json({ score: record, pending: pendingRuns, ...buildAdminScoresPayload() });
+  });
+
+  app.delete('/api/admin/pending/:id', (req: Request, res: Response) => {
+    if (!checkAdminAuth(req, res)) return;
+    const id = String(req.params.id || '');
+    const idx = pendingRuns.findIndex((p) => p.id === id);
+    if (idx === -1) {
+      res.status(404).json({ error: 'Pending run not found' });
+      return;
+    }
+    pendingRuns.splice(idx, 1);
+    void schedulePendingFlush();
+    res.json({ pending: pendingRuns });
   });
 
   app.get('/api/admin/export.csv', (req: Request, res: Response) => {

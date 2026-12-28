@@ -23,7 +23,66 @@ export interface InputTelemetry {
 export interface ScoreSyncResult {
   readonly scores: ScoreRecord[];
   readonly isShared: boolean;
-  readonly rejectedReason?: 'bot';
+  readonly rejectedReason?: 'bot' | 'review';
+}
+
+const OUTBOX_STORAGE_KEY = 'gamein_outbox_v1';
+const MAX_OUTBOX_ITEMS = 10;
+
+export interface OutboxItem {
+  record: ScoreRecord;
+  editSecret: string;
+  runToken?: string | null;
+  telemetry?: InputTelemetry;
+  queuedAt: number;
+}
+
+function loadOutbox(): OutboxItem[] {
+  try {
+    const raw = localStorage.getItem(OUTBOX_STORAGE_KEY);
+    if (!raw) return [];
+    const parsed: unknown = JSON.parse(raw);
+    return Array.isArray(parsed) ? (parsed as OutboxItem[]).slice(0, MAX_OUTBOX_ITEMS) : [];
+  } catch {
+    return [];
+  }
+}
+
+function saveOutbox(items: OutboxItem[]): void {
+  try {
+    if (items.length === 0) localStorage.removeItem(OUTBOX_STORAGE_KEY);
+    else localStorage.setItem(OUTBOX_STORAGE_KEY, JSON.stringify(items.slice(0, MAX_OUTBOX_ITEMS)));
+  } catch {
+    // ignore storage quota errors
+  }
+}
+
+function enqueueOutbox(item: OutboxItem): void {
+  const id = item.record.id;
+  const rest = loadOutbox().filter((x) => x.record.id !== id);
+  saveOutbox([item, ...rest]);
+}
+
+function removeOutbox(id: string | undefined): void {
+  if (!id) return;
+  const prev = loadOutbox();
+  const next = prev.filter((x) => x.record.id !== id);
+  if (next.length !== prev.length) saveOutbox(next);
+}
+
+let outboxFlushing = false;
+export async function flushScoreOutbox(store: ScoreStorePort): Promise<void> {
+  if (outboxFlushing || typeof fetch !== 'function') return;
+  const items = loadOutbox();
+  if (items.length === 0) return;
+  outboxFlushing = true;
+  try {
+    for (const item of items) {
+      await store.submitScore(item.record, item.editSecret, undefined, item.runToken ?? null, item.telemetry);
+    }
+  } finally {
+    outboxFlushing = false;
+  }
 }
 
 export interface ScoreStorePort {
@@ -439,6 +498,7 @@ export function createLocalStorageScoreStore(
     if (typeof fetch !== 'function') {
       return { scores: updatedLocal, isShared: false };
     }
+    enqueueOutbox({ record: enriched, editSecret, runToken, telemetry, queuedAt: Date.now() });
 
     const payload = JSON.stringify({
       id: enriched.id,
@@ -469,18 +529,20 @@ export function createLocalStorageScoreStore(
           timeoutMs,
         );
         if (res.status === 409) {
+          removeOutbox(enriched.id);
           return fetchLeaderboard(timeoutMs);
         }
         if (res.status === 400 || res.status === 403) {
           let isBot = false;
-          if (res.status === 403) {
-            try {
-              const errBody = (await res.json()) as { code?: unknown };
-              isBot = errBody?.code === 'BOT_DETECTED';
-            } catch {
-              isBot = false;
-            }
+          let savedForReview = false;
+          try {
+            const errBody = (await res.json()) as { code?: unknown; savedForReview?: unknown };
+            isBot = errBody?.code === 'BOT_DETECTED';
+            savedForReview = errBody?.savedForReview === true;
+          } catch {
+            isBot = false;
           }
+          removeOutbox(enriched.id);
           if (enriched.id) {
             saveLocal(loadLocal().filter((r) => r.id !== enriched.id));
           }
@@ -488,7 +550,7 @@ export function createLocalStorageScoreStore(
           return {
             scores: board.scores,
             isShared: false,
-            ...(isBot ? { rejectedReason: 'bot' as const } : {}),
+            ...(isBot ? { rejectedReason: 'bot' as const } : savedForReview ? { rejectedReason: 'review' as const } : {}),
           };
         }
         if (!res.ok) {
@@ -508,6 +570,7 @@ export function createLocalStorageScoreStore(
         if (!data || !Array.isArray(data.scores)) {
           return { scores: updatedLocal, isShared: false };
         }
+        removeOutbox(enriched.id);
         return {
           scores: data.scores as ScoreRecord[],
           isShared: true,
@@ -1009,4 +1072,59 @@ export async function deleteAdminScore(adminKey: string, id: string): Promise<Ad
     throw new Error(err.error || `HTTP ${res.status}`);
   }
   return (await res.json()) as AdminScoresResponse;
+}
+
+export interface PendingRunEntry {
+  id: string;
+  name: string;
+  phone: string;
+  university?: string;
+  major?: string;
+  waves: number;
+  orders: number;
+  money: number;
+  invested: number;
+  score: number;
+  rejectCode: string;
+  rejectReason: string;
+  hasRunToken: boolean;
+  dateEpochMs: number;
+}
+
+export async function fetchAdminPending(adminKey: string): Promise<PendingRunEntry[]> {
+  const res = await fetchWithTimeout(
+    `${import.meta.env.BASE_URL}api/admin/pending`,
+    { headers: { Accept: 'application/json', 'X-Admin-Key': adminKey } },
+    8000,
+  );
+  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  const data = (await res.json()) as { pending?: PendingRunEntry[] };
+  return Array.isArray(data.pending) ? data.pending : [];
+}
+
+export async function approveAdminPending(
+  adminKey: string,
+  id: string,
+): Promise<AdminScoresResponse & { pending: PendingRunEntry[] }> {
+  const res = await fetchWithTimeout(
+    `${import.meta.env.BASE_URL}api/admin/pending/${encodeURIComponent(id)}/approve`,
+    { method: 'POST', headers: { Accept: 'application/json', 'X-Admin-Key': adminKey } },
+    8000,
+  );
+  if (!res.ok) {
+    const err = (await res.json().catch(() => ({}))) as { error?: string };
+    throw new Error(err.error || `HTTP ${res.status}`);
+  }
+  return (await res.json()) as AdminScoresResponse & { pending: PendingRunEntry[] };
+}
+
+export async function dismissAdminPending(adminKey: string, id: string): Promise<PendingRunEntry[]> {
+  const res = await fetchWithTimeout(
+    `${import.meta.env.BASE_URL}api/admin/pending/${encodeURIComponent(id)}`,
+    { method: 'DELETE', headers: { Accept: 'application/json', 'X-Admin-Key': adminKey } },
+    8000,
+  );
+  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  const data = (await res.json()) as { pending?: PendingRunEntry[] };
+  return Array.isArray(data.pending) ? data.pending : [];
 }

@@ -40,6 +40,7 @@ import {
   captureReferredByFromUrl,
   createEditSecret,
   createLocalStorageScoreStore,
+  flushScoreOutbox,
   createScoreId,
   deduplicateByPhone,
   getOrCreateReferralCode,
@@ -375,6 +376,12 @@ export default function App() {
   // Stable platform ports & deterministic demand model
   const demandModel = useMemo(() => createDemandModel(config), [config]);
   const scoreStore = useMemo(() => createLocalStorageScoreStore(config), [config]);
+  useEffect(() => {
+    void flushScoreOutbox(scoreStore);
+    const onOnline = () => void flushScoreOutbox(scoreStore);
+    window.addEventListener('online', onOnline);
+    return () => window.removeEventListener('online', onOnline);
+  }, [scoreStore]);
   const rngRef = useRef(createSessionRng());
   const clockRef = useRef<BrowserClock | null>(null);
   const audioRef = useRef<WebAudioSink | null>(null);
@@ -394,7 +401,7 @@ export default function App() {
   const runTokenPromiseRef = useRef<Promise<string | null> | null>(null);
   const lastSubmitRef = useRef<{ record: ScoreRecord; editSecret: string; telemetry: InputTelemetry; runToken: string | null; nowMs: number } | null>(null);
   const pendingSubmissionRef = useRef<PendingSubmission | null>(null);
-  const [saveStatus, setSaveStatus] = useState<'saving' | 'saved' | 'failed' | 'blocked_bot' | 'needs_profile'>('saved');
+  const [saveStatus, setSaveStatus] = useState<'saving' | 'saved' | 'failed' | 'blocked_bot' | 'pending_review' | 'needs_profile'>('saved');
   const inputTelemetryRef = useRef<{
     totalClicks: number;
     untrustedClicks: number;
@@ -687,7 +694,7 @@ export default function App() {
       if (res.isShared && record.referredBy) markReferralUsed();
       setScores(res.scores);
       setIsSharedBoard(res.isShared);
-      setSaveStatus(res.rejectedReason === 'bot' ? 'blocked_bot' : res.isShared ? 'saved' : 'failed');
+      setSaveStatus(res.rejectedReason === 'bot' ? 'blocked_bot' : res.rejectedReason === 'review' ? 'pending_review' : res.isShared ? 'saved' : 'failed');
       if (lastRunRef.current?.id === record.id) {
         // The server adds any referral bonus to the submission, so the
         // saved record's score is the final one to show.
