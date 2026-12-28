@@ -1013,11 +1013,15 @@ async function startServer(): Promise<void> {
           webdriver ||
           !Number.isFinite(untrustedClicks) ||
           untrustedClicks >= 8 ||
+          (waves >= 8 && untrustedClicks >= 3) ||
           !Number.isFinite(ocSwaps) ||
           (Number.isFinite(sub45msClicks) && (sub45msClicks >= 100 || (sub45msClicks >= 25 && untrustedClicks >= 2))) ||
           (Number.isFinite(maxClicksIn1s) && maxClicksIn1s >= 22) ||
           (Number.isFinite(ocBurstMax) && ocBurstMax >= 35) ||
           (waves >= 8 && Number.isFinite(totalClicks) && totalClicks < waves) ||
+          (waves >= 15 && (!Number.isFinite(totalClicks) || totalClicks < waves * 3)) ||
+          (waves >= 15 && ocSwaps < waves * 1.5) ||
+          (waves >= 20 && orders > waves * 320) ||
           (waves >= 6 && ocSwaps > waves * 65);
         if (hardBot) {
           queuePending('BOT_DETECTED', `wd=${webdriver} untrusted=${untrustedClicks} sub45=${sub45msClicks} c1s=${maxClicksIn1s} burst=${ocBurstMax} swaps=${ocSwaps}`);
@@ -1063,7 +1067,7 @@ async function startServer(): Promise<void> {
       }
       const nowMs = Date.now();
       const elapsedMs = nowMs - vt.issuedAt;
-      if (elapsedMs > USED_RUNS_TTL_MS || elapsedMs < Math.max(10_000, waves * 12_000)) {
+      if (elapsedMs > USED_RUNS_TTL_MS || elapsedMs < Math.max(10_000, waves * (waves >= 10 ? 22_000 : 12_000))) {
         queuePending('RUN_DURATION_IMPLAUSIBLE', `elapsedMs=${elapsedMs} waves=${waves}`, elapsedMs);
         res.status(400).json({ error: 'Run duration implausible', code: 'RUN_DURATION_IMPLAUSIBLE', savedForReview: true });
         return;
